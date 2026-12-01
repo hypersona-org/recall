@@ -228,10 +228,10 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
 .project { max-width: 1040px; margin: 0 auto; }
 .back { display: inline-flex; align-items: center; margin-top: 30px; text-decoration: none; color: var(--fg); height: 34px; }
 .meta { display: flex; gap: 10px; align-items: center; margin: 22px 0 4px; font-size: 13.5px; }
-.split { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; align-items: start; }
-.main, aside { display: grid; gap: 16px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; }
+.main, aside { display: grid; gap: 24px; }
 .head { display: flex; justify-content: space-between; align-items: center; }
-.progress { display: grid; grid-template-columns: 180px 1fr auto; gap: 24px; align-items: center; padding: 18px; }
+.progress { display: grid; grid-template-columns: 180px 1fr auto; gap: 28px; align-items: center; padding: 22px 24px; }
 .progress b { display: block; font-weight: 500; }
 .progress small { font-size: 12.5px; }
 .percent { font-size: 30px; font-weight: 500; letter-spacing: -0.02em; }
@@ -239,11 +239,11 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
 .block { display: block; font-size: 12.5px; }
 .muted-fg { color: var(--fg); opacity: 0.75; }
 .check { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--green-soft); color: var(--green); flex: none; }
-.note { font-size: 12.5px; margin: 0; padding: 10px 18px 14px; }
-.updates { padding: 0 18px; gap: 14px; display: grid; }
+.note { font-size: 12.5px; margin: 0; padding: 12px 24px 18px; }
+.updates { padding: 0 24px; gap: 18px; display: grid; }
 .update { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
 .update .face { margin-top: 2px; }
-.sendbox { display: flex; gap: 8px; align-items: center; margin: 14px 18px 0; padding: 6px 6px 6px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.sendbox { display: flex; gap: 8px; align-items: center; margin: 18px 24px 0; padding: 6px 6px 6px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
 .sendbox input { flex: 1; border: 0; outline: 0; background: none; font-size: 14px; min-width: 0; }
 .menu .sub { padding-left: 28px; }
 .menu a { display: flex; gap: 10px; align-items: center; text-decoration: none; color: inherit; }

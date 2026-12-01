@@ -73,11 +73,11 @@ const line = (t: Row<Task>) => t.data.status === 'Done' || t.data.status === 'Cl
 
 <style scoped>
 .filters { display: flex; gap: 10px; align-items: center; margin-bottom: 24px; flex-wrap: wrap; }
-.columns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: start; }
-.col { border-radius: 18px; padding: 12px 10px; display: grid; gap: 10px; min-height: 120px; }
+.columns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; align-items: start; }
+.col { border-radius: 20px; padding: 14px 12px; display: grid; gap: 12px; min-height: 120px; }
 .col header { display: flex; align-items: center; gap: 8px; padding: 4px 6px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; }
-.tcard { padding: 14px; display: grid; gap: 8px; cursor: grab; }
+.tcard { padding: 16px 18px; display: grid; gap: 10px; cursor: grab; }
 .tcard b { font-weight: 500; font-size: 14.5px; }
 .tcard .done { color: var(--muted); }
 .tags { display: flex; gap: 8px; align-items: center; }

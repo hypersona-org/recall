@@ -106,11 +106,11 @@ const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'nu
 </template>
 
 <style scoped>
-.split { display: grid; grid-template-columns: 1fr 448px; gap: 32px; align-items: start; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: start; }
 aside { margin-top: 128px; }
-.away { display: flex; gap: 12px; align-items: center; padding: 10px 16px; margin-bottom: 20px; text-decoration: none; }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.pcard { display: grid; gap: 6px; padding: 18px; text-decoration: none; }
+.away { display: flex; gap: 12px; align-items: center; padding: 10px 16px; margin-bottom: 28px; text-decoration: none; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.pcard { display: grid; gap: 8px; padding: 22px 24px; text-decoration: none; }
 .pcard header { display: flex; justify-content: space-between; align-items: center; }
 .pcard p { margin: 0; }
 .progress { display: flex; gap: 8px; align-items: center; margin: 10px 0 6px; font-size: 13px; }

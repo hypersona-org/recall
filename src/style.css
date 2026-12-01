@@ -60,16 +60,16 @@ a { color: inherit; }
 /* Page heading. */
 .eyebrow { display: inline-flex; gap: 8px; align-items: center; background: var(--card); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; }
 .eyebrow .live { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
-h1 { font: 400 68px/1 var(--serif); letter-spacing: -0.02em; margin: 22px 0 18px; }
-.lede { color: var(--muted); font-size: 16px; margin: 0 0 18px; max-width: 760px; }
+h1 { font: 400 68px/1 var(--serif); letter-spacing: -0.02em; margin: 26px 0 20px; }
+.lede { color: var(--muted); font-size: 16px; line-height: 1.6; margin: 0 0 32px; max-width: 680px; }
 h2 { font-size: 16px; font-weight: 600; margin: 0; }
 
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
 .glass { background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgb(255 255 255 / 0.9); box-shadow: 0 8px 30px rgb(23 19 41 / 0.06); }
-.section { padding: 16px 18px; }
+.section { padding: 20px 24px; }
 .section > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .rows > * + * { border-top: 1px solid var(--line); }
-.row { display: flex; gap: 12px; align-items: center; padding: 12px 18px; }
+.row { display: flex; gap: 14px; align-items: center; padding: 14px 24px; }
 .grow { flex: 1; min-width: 0; }
 
 .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 12px; white-space: nowrap; }

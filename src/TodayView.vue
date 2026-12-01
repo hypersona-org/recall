@@ -8,10 +8,10 @@ setInterval(() => { now.value = new Date() }, 60000)
 const title = computed(() => `${now.value.toLocaleDateString('en-GB', { weekday: 'long' })}, ${now.value.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`)
 const projectName = (key?: string) => props.board.rows.projects.value.find((p) => p.key === key)?.data.name
 
-type Item = { at: string, kind: 'Event' | 'Task' | 'Ask', title: string, line: string, who?: string, key: string, done?: boolean }
+type Item = { at: string, end?: string, kind: 'Event' | 'Task', title: string, line: string, who?: string, key: string, done?: boolean }
 const items = computed<Item[]>(() => {
   const events = props.board.rows.events.value.filter((e) => isToday(e.data.start, now.value)).map((e) => ({
-    at: e.data.start, kind: 'Event' as const, key: e.key, title: e.data.summary,
+    at: e.data.start, end: e.data.end, kind: 'Event' as const, key: e.key, title: e.data.summary,
     line: [e.data.end ? `${clock(e.data.start)} to ${clock(e.data.end)}` : clock(e.data.start), e.data.location].filter(Boolean).join(' · '),
   }))
   const tasks = props.board.rows.tasks.value
@@ -21,19 +21,62 @@ const items = computed<Item[]>(() => {
       who: t.data.claimedBy, done: t.data.status === 'Done',
       line: [t.data.status === 'Done' ? `Done by ${t.data.claimedBy ?? 'you'}` : projectName(t.data.project), t.data.command, t.data.for && t.data.status !== 'Done' ? `next for ${t.data.for}` : undefined].filter(Boolean).join(' · '),
     }))
-  const asks = props.board.waiting.value.filter((a) => isToday(a.data.dateCreated, now.value)).map((a) => ({
-    at: a.data.dateCreated, kind: 'Ask' as const, key: a.key, title: `${a.data.from} asks: ${a.data.question}`, who: a.data.from, line: [projectName(props.board.rows.tasks.value.find((t) => t.key === a.data.task)?.data.project), clock(a.data.dateCreated)].filter(Boolean).join(' · '),
+  // What agents finished in the same hour shows as one line, so a busy hour stays readable.
+  const open = tasks.filter((t) => !t.done)
+  const finished = new Map<number, typeof tasks>()
+  for (const t of tasks.filter((t) => t.done)) {
+    const hour = new Date(t.at).getHours()
+    finished.set(hour, [...(finished.get(hour) ?? []), t])
+  }
+  const done = [...finished.values()].map((group) => (group.length === 1 ? group[0] : {
+    ...group[0], key: `done-${group[0].key}`, title: `${group.length} tasks done`, who: undefined, done: false,
+    line: group.map((t) => t.title).join(', '),
   }))
-  return [...events, ...tasks, ...asks].sort((a, b) => a.at.localeCompare(b.at))
+  return [...events, ...open, ...done].sort((a, b) => a.at.localeCompare(b.at))
 })
+/** Asks are about now, not about the hour they were asked, so they wait above the day. */
+const asks = computed(() => props.board.waiting.value.map((a) => ({
+  ask: a, where: projectName(props.board.rows.tasks.value.find((t) => t.key === a.data.task)?.data.project),
+})))
 
-const hours = computed(() => {
-  const all = items.value.map((i) => new Date(i.at).getHours())
-  const from = Math.min(9, ...all)
-  const to = Math.max(17, ...all, now.value.getHours())
-  return Array.from({ length: to - from + 1 }, (_, i) => from + i)
+// The planner is a time grid: an item sits at its minute, an event is as tall as it lasts, and items that would
+// overlap share the width in lanes.
+const HOUR = 80
+const MIN_HEIGHT = 50
+const minuteOf = (iso: string) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes() }
+const range = computed(() => {
+  const starts = items.value.map((i) => minuteOf(i.at))
+  const ends = items.value.map((i) => (i.end ? minuteOf(i.end) : minuteOf(i.at) + 30))
+  const nowMinute = minuteOf(now.value.toISOString())
+  // From the hour of the first thing on the day to the hour after the last, and never less than six hours.
+  const from = Math.floor(Math.min(...starts, nowMinute) / 60)
+  const to = Math.max(from + 6, Math.ceil(Math.max(...ends, nowMinute + 30) / 60))
+  return { from, to }
 })
-const at = (hour: number) => items.value.filter((i) => new Date(i.at).getHours() === hour)
+const hours = computed(() => Array.from({ length: range.value.to - range.value.from }, (_, i) => range.value.from + i))
+const y = (minute: number) => ((minute - range.value.from * 60) / 60) * HOUR
+const placed = computed(() => {
+  const boxes = items.value.map((i) => {
+    const top = y(minuteOf(i.at))
+    const height = Math.max(MIN_HEIGHT, i.end ? y(minuteOf(i.end)) - top : 0)
+    return { item: i, top, height, lane: 0, lanes: 1 }
+  }).sort((a, b) => a.top - b.top)
+  // Group boxes that overlap on screen, then give each its first free lane in the group.
+  let group: typeof boxes = []
+  let bottom = -1
+  const close = () => { const lanes = Math.max(...group.map((b) => b.lane)) + 1; group.forEach((b) => { b.lanes = lanes }); group = [] }
+  for (const box of boxes) {
+    if (group.length && box.top >= bottom) close()
+    const taken = group.filter((b) => b.top + b.height > box.top).map((b) => b.lane)
+    while (taken.includes(box.lane)) box.lane++
+    group.push(box)
+    bottom = Math.max(bottom, box.top + box.height)
+  }
+  if (group.length) close()
+  return boxes
+})
+const nowTop = computed(() => y(minuteOf(now.value.toISOString())))
+const gridHeight = computed(() => hours.value.length * HOUR)
 
 const due = computed(() => props.board.rows.tasks.value.filter((t) => isToday(t.data.due, now.value)))
 const away = computed(() => {
@@ -65,7 +108,7 @@ const optionsOf = (key: string) => {
 }
 /** Only the person answers an ask: the answer is its own kind. */
 const answer = (ask: string, text: string) => props.board.answers.insert({ ask, text, dateCreated: new Date().toISOString() })
-const KIND_TONE = { Event: 'sky', Task: 'green', Ask: 'rose' }
+const KIND_TONE = { Event: 'sky', Task: 'green' }
 </script>
 
 <template>
@@ -79,20 +122,24 @@ const KIND_TONE = { Event: 'sky', Task: 'green', Ask: 'rose' }
         <input v-model="asking" placeholder='Ask about your day, such as "Move the dentist call to after lunch"' aria-label="Ask your agents" />
         <button class="primary pillbtn" type="submit">Ask</button>
       </form>
+      <section v-if="asks.length" class="card asks">
+        <header class="section asks-head"><h2>Waiting on you</h2><span class="muted">Agents may ask. Only you answer.</span></header>
+        <div v-for="{ ask: a, where } in asks" :key="a.key" class="row ask-row">
+          <span class="face" :style="{ background: colour(a.data.from) }"></span>
+          <span class="grow"><b>{{ a.data.question }}</b><small class="muted"><span class="mono">{{ a.data.from }}</span>{{ where ? ` · ${where}` : '' }} · {{ clock(a.data.dateCreated) }}</small></span>
+          <button v-for="(o, n) in optionsOf(a.key)" :key="o" class="pillbtn" :class="n === 0 ? 'primary' : 'ghost'" type="button" @click="answer(a.key, o)">{{ o }}</button>
+        </div>
+      </section>
       <div class="card timeline glass">
-        <div v-for="h in hours" :key="h" class="hour">
-          <span class="mono muted">{{ String(h).padStart(2, '0') }}:00</span>
-          <div class="slot">
-            <div v-if="h === now.getHours()" class="now"><span></span><b class="mono">{{ clock(now.toISOString()) }}</b></div>
-            <div v-for="i in at(h)" :key="i.key" class="item" :class="`k-${i.kind}`">
-              <span v-if="i.who" class="face" :style="{ background: colour(i.who) }"></span>
-              <span class="grow"><b :style="i.done ? 'text-decoration: line-through; color: var(--muted)' : ''">{{ i.title }}</b><small class="muted">{{ i.line }}</small></span>
-              <span class="badge" :class="`t-${KIND_TONE[i.kind]}`">{{ i.kind }}</span>
-              <template v-if="i.kind === 'Ask'">
-                <button v-for="(o, n) in optionsOf(i.key)" :key="o" class="pillbtn" :class="n === 0 ? 'primary' : 'ghost'" type="button" @click="answer(i.key, o)">{{ o }}</button>
-              </template>
-            </div>
+        <div class="grid" :style="{ height: `${gridHeight}px` }">
+          <div v-for="h in hours" :key="h" class="hour" :style="{ top: `${y(h * 60)}px` }"><span class="mono muted">{{ String(h).padStart(2, '0') }}:00</span></div>
+          <div v-for="b in placed" :key="b.item.key" class="item" :class="[`k-${b.item.kind}`, { short: b.height <= MIN_HEIGHT }]"
+            :style="{ top: `${b.top}px`, height: `${b.height - 6}px`, left: `calc(${(b.lane / b.lanes) * 100}% + ${b.lane ? 4 : 0}px)`, width: `calc(${100 / b.lanes}% - ${b.lane || b.lanes > 1 ? 4 : 0}px)` }">
+            <span v-if="b.item.who" class="face" :style="{ background: colour(b.item.who) }"></span>
+            <span class="grow text"><b :class="{ done: b.item.done }">{{ b.item.title }}</b><small class="muted">{{ b.item.line }}</small></span>
+            <span class="badge" :class="`t-${KIND_TONE[b.item.kind]}`">{{ b.item.kind }}</span>
           </div>
+          <div class="now" :style="{ top: `${nowTop}px` }"><span></span><b class="mono">{{ clock(now.toISOString()) }}</b></div>
         </div>
       </div>
     </section>
@@ -123,23 +170,39 @@ const KIND_TONE = { Event: 'sky', Task: 'green', Ask: 'rose' }
 </template>
 
 <style scoped>
-.today { display: grid; grid-template-columns: 1fr 474px; gap: 24px; align-items: start; }
-aside { display: grid; gap: 16px; margin-top: 30px; }
-.askbar { display: flex; gap: 10px; align-items: center; height: 50px; padding: 0 8px 0 16px; border-radius: 16px; margin-bottom: 14px; }
+.today { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: start; }
+aside { display: grid; gap: 24px; margin-top: 34px; }
+.askbar { display: flex; gap: 10px; align-items: center; height: 50px; padding: 0 8px 0 16px; border-radius: 16px; margin-bottom: 24px; }
 .askbar input { flex: 1; border: 0; outline: 0; background: none; font-size: 14.5px; }
-.timeline { padding: 16px 18px; border-radius: 18px; }
-.hour { display: grid; grid-template-columns: 64px 1fr; min-height: 44px; }
-.slot { display: grid; gap: 8px; padding-bottom: 8px; }
-.item { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 9px 14px; border-radius: 12px; border-left: 3px solid; }
-.item b { display: block; font-weight: 500; }
-.item small { display: block; font-size: 12.5px; }
-.k-Event { background: var(--sky-soft); border-color: var(--sky); }
-.k-Task { background: var(--green-soft); border-color: var(--green); }
-.k-Ask { background: var(--rose-soft); border-color: var(--rose); }
-.item .badge { background: rgba(255, 255, 255, 0.75); }
-.item .pillbtn { height: 28px; }
-.now { display: flex; align-items: center; gap: 8px; color: #f03e3e; }
+.timeline { padding: 22px 24px 22px 18px; border-radius: 22px; }
+.grid { position: relative; margin-left: 64px; }
+.hour { position: absolute; left: -64px; right: 0; height: 0; border-top: 1px solid var(--line); }
+.hour span { position: absolute; top: -8px; left: 0; font-size: 11.5px; background: var(--card); padding-right: 8px; }
+.item { position: absolute; display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: 12px; overflow: hidden; box-sizing: border-box; }
+.item::before { content: ''; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--bar); }
+.item { padding-left: 18px; }
+.item.short { align-items: center; padding-top: 0; padding-bottom: 0; }
+.item.short::before { top: 12px; bottom: 12px; }
+.item .text { min-width: 0; }
+.item b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item b.done { text-decoration: line-through; color: var(--muted); }
+.item small { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .badge { background: rgba(255, 255, 255, 0.75); flex: none; }
+.item .pillbtn { height: 28px; flex: none; }
+.k-Event { background: var(--sky-soft); --bar: var(--sky); }
+.k-Task { background: var(--green-soft); --bar: var(--green); }
+.k-Ask { background: var(--rose-soft); --bar: var(--rose); }
+.now { position: absolute; left: -64px; right: 0; display: flex; align-items: center; gap: 6px; color: #f03e3e; z-index: 0; pointer-events: none; transform: translateY(-50%); }
+.item { z-index: 1; }
 .now span { flex: 1; height: 2px; background: #ffa8a8; position: relative; }
 .now span::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #f03e3e; }
+.now b { order: -1; width: 52px; background: var(--card); font-size: 11.5px; }
+.asks { margin-bottom: 24px; }
+.asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 6px; }
+.asks-head span { font-size: 13px; }
+.ask-row { border-top: 1px solid var(--line); }
+.ask-row b { display: block; font-weight: 500; }
+.ask-row small { display: block; font-size: 12.5px; margin-top: 2px; }
+.ask-row .pillbtn { flex: none; }
 @media (max-width: 1100px) { .today { grid-template-columns: 1fr; } }
 </style>
