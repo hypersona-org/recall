@@ -1,4 +1,4 @@
-// Recall's kinds. The board kinds (Project, Task, Update, Ask, Answer, Decision) are Recall's own package, published
+// Recall's kinds. The board kinds (Project, Task, Update, Ask, Answer, Decision, Line, Run, Review) are Recall's own package, published
 // from this repository under a developer name; Memory (notes 1.1.0) and Event (calendar 1.0.0) ship with Hypersona.
 //
 //   node scripts/shape.mjs --base https://app.hypersona.org --developer laurens          writes shape/board.ttl
@@ -30,6 +30,7 @@ if (values.bind) {
   const shared = (slug, version, name) => [`${slug}/${version}`, name, `https://hypersona.org/shapehub/${slug}/${version}#${name}`, slug, version]
   const KINDS = [
     board('Project'), board('Task'), board('Update'), board('Ask'), board('Answer'), board('Decision'),
+    board('Line'), board('Run'), board('Review'),
     shared('notes', '1.1.0', 'MemoryDetails'), shared('calendar', '1.0.0', 'Event'),
   ]
   const read = async (path) => {

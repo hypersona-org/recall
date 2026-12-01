@@ -3,7 +3,7 @@
 // and a shape never grants permission to read or write anything.
 import type { ShapeBinding } from '@hypersona-org/sdk'
 
-export type TaskStatus = "Open" | "Claimed" | "Done" | "Dropped"
+export type TaskStatus = "Open" | "Claimed" | "Review" | "Done" | "Dropped"
 
 export interface Task {
   name: string
@@ -13,6 +13,7 @@ export interface Task {
   for?: string
   claimedBy?: string
   project?: string
+  line?: string
   command?: string
   repeats?: string
   due?: string
@@ -30,11 +31,12 @@ export const taskShape: ShapeBinding<Task> = {
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},
     description: {"iri":"https://schema.org/description","kind":"string","required":false},
-    status: {"iri":"https://app.hypersona.org/shapes/laurens/board#status","kind":"enum","required":true,"values":{"Open":"https://app.hypersona.org/shapes/laurens/board#Open","Claimed":"https://app.hypersona.org/shapes/laurens/board#Claimed","Done":"https://app.hypersona.org/shapes/laurens/board#Done","Dropped":"https://app.hypersona.org/shapes/laurens/board#Dropped"}},
+    status: {"iri":"https://app.hypersona.org/shapes/laurens/board#status","kind":"enum","required":true,"values":{"Open":"https://app.hypersona.org/shapes/laurens/board#Open","Claimed":"https://app.hypersona.org/shapes/laurens/board#Claimed","Review":"https://app.hypersona.org/shapes/laurens/board#Review","Done":"https://app.hypersona.org/shapes/laurens/board#Done","Dropped":"https://app.hypersona.org/shapes/laurens/board#Dropped"}},
     from: {"iri":"https://app.hypersona.org/shapes/laurens/board#from","kind":"string","required":true,"minLength":1},
     for: {"iri":"https://app.hypersona.org/shapes/laurens/board#for","kind":"string","required":false,"minLength":1},
     claimedBy: {"iri":"https://app.hypersona.org/shapes/laurens/board#claimedBy","kind":"string","required":false,"minLength":1},
     project: {"iri":"https://app.hypersona.org/shapes/laurens/board#project","kind":"iri","required":false},
+    line: {"iri":"https://app.hypersona.org/shapes/laurens/board#line","kind":"iri","required":false},
     command: {"iri":"https://app.hypersona.org/shapes/laurens/board#command","kind":"string","required":false,"minLength":1},
     repeats: {"iri":"https://app.hypersona.org/shapes/laurens/board#repeats","kind":"string","required":false,"minLength":1},
     due: {"iri":"https://schema.org/scheduledTime","kind":"dateTime","required":false},

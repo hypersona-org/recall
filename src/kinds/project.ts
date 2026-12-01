@@ -12,6 +12,8 @@ export interface Project {
   members?: string[]
   due?: string
   attachments?: string[]
+  lines?: string[]
+  spec?: string
   from: string
   dateCreated: string
   dateModified?: string
@@ -29,6 +31,8 @@ export const projectShape: ShapeBinding<Project> = {
     members: {"iri":"https://app.hypersona.org/shapes/laurens/board#member","kind":"string","required":false,"minLength":1,"many":true},
     due: {"iri":"https://schema.org/endDate","kind":"string","required":false},
     attachments: {"iri":"https://app.hypersona.org/shapes/laurens/board#attachment","kind":"iri","required":false,"many":true},
+    lines: {"iri":"https://app.hypersona.org/shapes/laurens/board#line","kind":"iri","required":false,"many":true},
+    spec: {"iri":"https://app.hypersona.org/shapes/laurens/board#spec","kind":"iri","required":false},
     from: {"iri":"https://app.hypersona.org/shapes/laurens/board#from","kind":"string","required":true,"minLength":1},
     dateCreated: {"iri":"https://schema.org/dateCreated","kind":"dateTime","required":true},
     dateModified: {"iri":"https://schema.org/dateModified","kind":"dateTime","required":false},

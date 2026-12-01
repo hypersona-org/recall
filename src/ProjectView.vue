@@ -3,6 +3,7 @@ import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, onUnmounted, ref, watchEffect } from 'vue'
 import AskCard from './AskCard.vue'
 import Compose, { type Making } from './Compose.vue'
+import TaskBoard from './TaskBoard.vue'
 import { ago, clock, colour, column, isToday, openWith, type Attachment, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board, projectKey: string }>()
@@ -21,7 +22,7 @@ const updates = computed(() => props.board.rows.updates.value
   .filter((u) => u.data.project === props.projectKey || inProject(u.data.task))
   .sort((a, b) => a.data.dateCreated.localeCompare(b.data.dateCreated)))
 
-const STATUS = { Open: ['Open', 'slate'], Working: ['Working', 'sky'], 'Waiting on you': ['Asks you', 'amber'], Done: ['Done', 'green'] } as const
+const STATUS = { Open: ['To do', 'slate'], Working: ['Working', 'sky'], 'Waiting on you': ['Asks you', 'amber'], Review: ['Review', 'violet'], Done: ['Done', 'green'] } as const
 const status = (t: Row<Task>) => STATUS[column(t, props.board.waiting.value)]
 const STAGE_TONE = { Idea: 'slate', Planning: 'amber', Building: 'rose', Finished: 'green' } as const
 
@@ -87,10 +88,31 @@ const mine = computed(() => tasks.value.filter((t) => t.data.status === 'Open' &
 const since = computed(() => project.value && new Date(project.value.data.dateCreated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))
 const when = (iso: string) => (isToday(iso) ? `today ${clock(iso)}` : ago(iso))
 const outside = (event: MouseEvent) => {
-  if (!(event.target as HTMLElement).closest('[data-menu]')) { menuFor.value = undefined; handing.value = false }
+  if (!(event.target as HTMLElement).closest('[data-menu]')) { menuFor.value = undefined; handing.value = false; lining.value = false }
 }
 addEventListener('click', outside)
 onUnmounted(() => removeEventListener('click', outside))
+// The board is the project's main view; the list keeps progress, decisions, attachments and updates together.
+const view = ref<'board' | 'list'>('board')
+// Lines this project uses: each is the persona's, so the same line can work on several projects.
+const lines = computed(() => (project.value?.data.lines ?? []).map((k) => props.board.rows.lines.value.find((l) => l.key === k)).filter((l) => !!l))
+const otherLines = computed(() => props.board.rows.lines.value.filter((l) => !project.value?.data.lines?.includes(l.key)))
+const lining = ref(false)
+function useLine(key: string) {
+  if (!project.value) return
+  props.board.projects.update(project.value.key, { lines: [...new Set([...(project.value.data.lines ?? []), key])], dateModified: new Date().toISOString() })
+  lining.value = false
+}
+const speccing = ref(false)
+const specLink = ref('')
+function setSpec() {
+  const iri = specLink.value.trim()
+  if (!project.value || !/^https?:\/\//.test(iri)) return
+  props.board.projects.update(project.value.key, { spec: iri, dateModified: new Date().toISOString() })
+  speccing.value = false
+}
+const specTitle = ref('')
+watchEffect(async () => { const s = project.value?.data.spec; specTitle.value = s ? (await props.board.describe(s)).title : '' })
 const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key === ask)
 </script>
 
@@ -104,7 +126,33 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
     <h1>{{ project.data.name }}</h1>
     <p v-if="project.data.description" class="lede">{{ project.data.description }}</p>
 
-    <div class="split">
+    <div class="toolbar">
+      <nav class="segment" aria-label="View">
+        <button type="button" :aria-pressed="view === 'board'" @click="view = 'board'">Board</button>
+        <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'">List</button>
+      </nav>
+      <span class="lines-label muted">Lines</span>
+      <a v-for="l in lines" :key="l.key" class="line-chip" :href="`#/line/${encodeURIComponent(l.key)}`"><span aria-hidden="true">≡</span>{{ l.data.name }}</a>
+      <div style="position: relative" data-menu>
+        <button class="ghost pillbtn" type="button" :aria-expanded="lining" @click.stop="lining = !lining">＋ Use a line</button>
+        <div v-if="lining" class="menu glass" role="menu" style="left: 0; right: auto">
+          <p class="label">Your lines. The same line can work on several projects.</p>
+          <button v-for="l in otherLines" :key="l.key" role="menuitem" type="button" @click="useLine(l.key)"><span class="grow"><b>{{ l.data.name }}</b><small>{{ l.data.purpose }}</small></span></button>
+          <a role="menuitem" href="#/lines/new"><span class="grow"><b>＋ Start a line</b><small>Name the work, how it is done and how you check it</small></span></a>
+        </div>
+      </div>
+      <span class="grow"></span>
+      <span class="spec">
+        <span class="muted">Spec</span>
+        <a v-if="project.data.spec && !speccing" :href="project.data.spec" target="_blank" rel="noopener">{{ specTitle || 'Open' }}</a>
+        <form v-if="speccing" class="spec-form" @submit.prevent="setSpec"><input v-model="specLink" class="field" type="url" required placeholder="Address of the spec document" aria-label="Spec address" /><button class="primary pillbtn" type="submit">Set</button></form>
+        <button v-else class="link muted" type="button" @click="speccing = true; specLink = project.data.spec ?? ''">{{ project.data.spec ? 'Change' : 'Add the spec' }}</button>
+      </span>
+    </div>
+    <p v-if="view === 'board'" class="hint muted">Every task here is done through one line. Agents read the spec and the line's context first.</p>
+    <TaskBoard v-if="view === 'board'" :board="board" :tasks="tasks" @add="making = { task: project.key }" />
+
+    <div v-else class="split">
       <div class="main">
         <section class="card glass progress">
           <span><b>Progress</b><small class="muted">{{ done }} of {{ tasks.length }} tasks done</small></span>
@@ -225,9 +273,18 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
 </template>
 
 <style scoped>
-.project { max-width: 1040px; margin: 0 auto; }
+.project { max-width: 1320px; margin: 0 auto; }
+.split { max-width: 1040px; }
 .back { display: inline-flex; align-items: center; margin-top: 30px; text-decoration: none; color: var(--fg); height: 34px; }
 .meta { display: flex; gap: 10px; align-items: center; margin: 22px 0 4px; font-size: 13.5px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.lines-label { font-size: 12.5px; margin-left: 10px; }
+.line-chip { display: inline-flex; gap: 5px; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--sky-soft); color: var(--sky); font-size: 12.5px; font-weight: 500; text-decoration: none; }
+.spec { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; }
+.spec a { color: var(--fg); font-size: 12.5px; }
+.spec-form { display: flex; gap: 6px; }
+.spec-form .field { height: 30px; width: 260px; }
+.hint { font-size: 13px; margin: 0 0 20px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; }
 .main, aside { display: grid; gap: 24px; }
 .head { display: flex; justify-content: space-between; align-items: center; }

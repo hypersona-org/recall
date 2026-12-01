@@ -8,12 +8,15 @@ import { answerShape, type Answer } from './kinds/answer'
 import { askShape, type Ask } from './kinds/ask'
 import { decisionShape, type Decision } from './kinds/decision'
 import { eventShape, type Event } from './kinds/event'
+import { lineShape, type Line, type LineReview } from './kinds/line'
 import { memoryDetailsShape, type MemoryDetails } from './kinds/memoryDetails'
 import { projectShape, type Project } from './kinds/project'
+import { reviewShape, type Review } from './kinds/review'
+import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
 
-export type { Answer, Ask, Decision, Event, MemoryDetails, Project, Task, Update }
+export type { Answer, Ask, Decision, Event, Line, LineReview, MemoryDetails, Project, Review, Run, Task, Update }
 export type Memory = FileData<MemoryDetails>
 
 export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
@@ -40,12 +43,13 @@ export const session = new OAuthSession({
   // The consent page shows one purpose for the whole request, so the server refuses two different ones: name it once.
   access: [
     {
-      datatypes: [projectShape.iri, taskShape.iri, updateShape.iri, decisionShape.iri, answerShape.iri],
+      datatypes: [projectShape.iri, taskShape.iri, updateShape.iri, decisionShape.iri, answerShape.iri, lineShape.iri, reviewShape.iri],
       actions: [...CHANGE],
       purpose: 'Run the board you share with your agents: answer what they ask, fix what they remember, and see your day',
     },
-    // Agents ask; Recall only reads the asks, and never writes one in an agent's name.
-    { datatypes: [askShape.iri], actions: ['read'] },
+    // Agents ask and run; Recall only reads asks and runs, and never writes one in an agent's name. Reviews, like
+    // answers, are the person's: Recall writes them.
+    { datatypes: [askShape.iri, runShape.iri], actions: ['read'] },
     { datatypes: [MEMORY, MEMORY_1_0], actions: [...CHANGE] },
     { datatypes: [eventShape.iri, ...Object.values(FILE_KINDS)], actions: ['read'] },
   ],
@@ -62,12 +66,15 @@ export interface Board {
   asks: Synced<Ask>
   answers: Synced<Answer>
   decisions: Synced<Decision>
+  lines: Synced<Line>
+  runs: Synced<Run>
+  reviews: Synced<Review>
   memories: Synced<Memory>
   /** Memories agents saved in the older notes 1.0.0 kind, without details. */
   oldMemories: Synced<FileData<Record<string, never>>>
   rows: {
     projects: Rows<Project>, tasks: Rows<Task>, updates: Rows<Update>, asks: Rows<Ask>, answers: Rows<Answer>,
-    decisions: Rows<Decision>, memories: Rows<Memory>, oldMemories: Rows<FileData<Record<string, never>>>, events: Rows<Event>
+    decisions: Rows<Decision>, lines: Rows<Line>, runs: Rows<Run>, reviews: Rows<Review>, memories: Rows<Memory>, oldMemories: Rows<FileData<Record<string, never>>>, events: Rows<Event>
   }
   /** Asks the person has not answered yet. */
   waiting: ComputedRef<Row<Ask>[]>
@@ -106,11 +113,14 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   const asks = openSync(client, askShape, { anywhere: true, ...common })
   const answers = openSync(client, answerShape, { container: 'Answers', references: ['ask'], ...common })
   const decisions = openSync(client, decisionShape, { container: 'Decisions', references: ['project', 'task', 'ask'], ...common })
+  const lines = openSync(client, lineShape, { container: 'Lines', ...common })
+  const runs = openSync(client, runShape, { anywhere: true, ...common })
+  const reviews = openSync(client, reviewShape, { container: 'Reviews', references: ['run', 'task', 'comment'], ...common })
   const memories = openFileSync(client, memoryKind, { container: 'Memories', ...common })
   const oldMemories = openFileSync(client, oldMemoryKind, { anywhere: true, ...common })
   const events = openSync(client, eventShape, { anywhere: true, ...common })
 
-  const all = [projects, tasks, updates, asks, answers, decisions, memories, oldMemories, events] as Synced<unknown>[]
+  const all = [projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, oldMemories, events] as Synced<unknown>[]
   const rowsOf = <T>(synced: Synced<T>): Rows<T> => {
     const rows = shallowRef<Row<T>[]>([])
     const refresh = () => { rows.value = [...synced.rows.toArray] }
@@ -120,7 +130,8 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   }
   const rows = {
     projects: rowsOf(projects), tasks: rowsOf(tasks), updates: rowsOf(updates), asks: rowsOf(asks),
-    answers: rowsOf(answers), decisions: rowsOf(decisions), memories: rowsOf(memories), oldMemories: rowsOf(oldMemories),
+    answers: rowsOf(answers), decisions: rowsOf(decisions), lines: rowsOf(lines), runs: rowsOf(runs), reviews: rowsOf(reviews),
+    memories: rowsOf(memories), oldMemories: rowsOf(oldMemories),
     events: rowsOf(events),
   }
   const pending = shallowRef(0)
@@ -145,7 +156,7 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   return {
     name: connection.name ?? 'Personal',
     storage: connection.storage,
-    projects, tasks, updates, asks, answers, decisions, memories, oldMemories,
+    projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, oldMemories,
     rows, waiting, pending, live,
     describe(iri) {
       let found = described.get(iri)
@@ -201,12 +212,52 @@ export function ago(iso: string | undefined, now = Date.now()): string {
 }
 
 /** The column a task is in on the board. */
-export type Column = 'Open' | 'Working' | 'Waiting on you' | 'Done'
+export type Column = 'Open' | 'Working' | 'Waiting on you' | 'Review' | 'Done'
 export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
   if (task.data.status === 'Done' || task.data.status === 'Dropped') return 'Done'
   if (waiting.some((a) => a.data.task === task.key)) return 'Waiting on you'
+  if (task.data.status === 'Review') return 'Review'
   if (task.data.status === 'Claimed') return 'Working'
   return 'Open'
+}
+
+// Lines, runs and reviews.
+
+/** A task's runs, oldest first. */
+export const runsOf = (board: Board, task: string) => board.rows.runs.value
+  .filter((r) => r.data.task === task).sort((a, b) => a.data.started.localeCompare(b.data.started))
+/** The run a task in Review waits on: its last one. */
+export const lastRun = (board: Board, task: string) => runsOf(board, task).at(-1)
+export const lineOf = (board: Board, key?: string) => (key ? board.rows.lines.value.find((l) => l.key === key) : undefined)
+/** The projects that use a line. */
+export const projectsUsing = (board: Board, line: string) => board.rows.projects.value.filter((p) => p.data.lines?.includes(line))
+/** A task's comments: the updates on it, oldest first. */
+export const commentsOn = (board: Board, task: string) => board.rows.updates.value
+  .filter((u) => u.data.task === task).sort((a, b) => a.data.dateCreated.localeCompare(b.data.dateCreated))
+/** Whether a run passed all of its line's checks, by what the agent says. */
+export function passes(run: Row<Run>, line?: Row<Line>) {
+  const checks = line?.data.checks ?? []
+  const passed = new Set(run.data.checksPassed ?? [])
+  return { passed: checks.filter((c) => passed.has(c)).length, total: checks.length }
+}
+
+/**
+ * The person's review of a task's last run. Approving finishes the task. Sending back posts the comment as an update
+ * to the agent, so it waits in the agent's queue, and gives the task back to that agent for its next run.
+ */
+export function review(board: Board, task: Row<Task>, run: Row<Run>, verdict: 'Approved' | 'SentBack', checks: string[], comment: string) {
+  const now = new Date().toISOString()
+  const text = comment.trim()
+  const note = text ? board.updates.insert({
+    text, from: 'you', to: run.data.agent, task: task.key, dateCreated: now, ...(task.data.project ? { project: task.data.project } : {}),
+  }) : undefined
+  board.reviews.insert({
+    run: run.key, task: task.key, verdict, dateCreated: now,
+    ...(checks.length ? { checksConfirmed: checks } : {}), ...(note ? { comment: note.key } : {}),
+  })
+  board.tasks.update(task.key, verdict === 'Approved'
+    ? { status: 'Done', dateModified: now, ...(run.data.link ? { result: run.data.link } : {}) }
+    : { status: 'Claimed', claimedBy: run.data.agent, dateModified: now })
 }
 
 /** A steady colour per agent name, from the Recall palette. */

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ago, clock, colour, isToday, tone, type Board } from './store'
+import ReviewCard from './ReviewCard.vue'
+import { ago, clock, colour, isToday, lastRun, tone, type Board } from './store'
 
 const props = defineProps<{ board: Board }>()
 const now = ref(new Date())
@@ -34,6 +35,12 @@ const items = computed<Item[]>(() => {
   }))
   return [...events, ...open, ...done].sort((a, b) => a.at.localeCompare(b.at))
 })
+/** Results waiting for the person's review, oldest first: the first is open, the rest open one at a time. */
+const reviews = computed(() => props.board.rows.tasks.value
+  .filter((t) => t.data.status === 'Review' && lastRun(props.board, t.key))
+  .sort((a, b) => (a.data.dateModified ?? a.data.dateCreated).localeCompare(b.data.dateModified ?? b.data.dateCreated)))
+const expanded = ref<string>()
+const openKey = computed(() => (reviews.value.some((t) => t.key === expanded.value) ? expanded.value : reviews.value[0]?.key))
 /** Asks are about now, not about the hour they were asked, so they wait above the day. */
 const asks = computed(() => props.board.waiting.value.map((a) => ({
   ask: a, where: projectName(props.board.rows.tasks.value.find((t) => t.key === a.data.task)?.data.project),
@@ -91,7 +98,7 @@ const away = computed(() => {
 const summary = computed(() => {
   const n = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
   const events = items.value.filter((i) => i.kind === 'Event').length
-  return `${n(events, 'event')}, ${n(due.value.length, 'task')} due and ${n(props.board.waiting.value.length, 'ask')} waiting for you.`
+  return `${n(reviews.value.length, 'result')} to review, ${n(props.board.waiting.value.length, 'ask')} waiting for you, ${n(events, 'event')} and ${n(due.value.length, 'task')} due.`
 })
 
 const asking = ref('')
@@ -122,14 +129,11 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
         <input v-model="asking" placeholder='Ask about your day, such as "Move the dentist call to after lunch"' aria-label="Ask your agents" />
         <button class="primary pillbtn" type="submit">Ask</button>
       </form>
-      <section v-if="asks.length" class="card asks">
-        <header class="section asks-head"><h2>Waiting on you</h2><span class="muted">Agents may ask. Only you answer.</span></header>
-        <div v-for="{ ask: a, where } in asks" :key="a.key" class="row ask-row">
-          <span class="face" :style="{ background: colour(a.data.from) }"></span>
-          <span class="grow"><b>{{ a.data.question }}</b><small class="muted"><span class="mono">{{ a.data.from }}</span>{{ where ? ` · ${where}` : '' }} · {{ clock(a.data.dateCreated) }}</small></span>
-          <button v-for="(o, n) in optionsOf(a.key)" :key="o" class="pillbtn" :class="n === 0 ? 'primary' : 'ghost'" type="button" @click="answer(a.key, o)">{{ o }}</button>
-        </div>
+      <section v-if="reviews.length" class="reviews">
+        <header class="review-head"><h2>Ready for your review</h2><span class="muted">{{ reviews.length }} result{{ reviews.length === 1 ? '' : 's' }} · checks come from each line</span></header>
+        <ReviewCard v-for="t in reviews" :key="t.key" :board="board" :task="t" :open="t.key === openKey" @expand="expanded = t.key" />
       </section>
+      <h2 class="day-head">Your day</h2>
       <div class="card timeline glass">
         <div class="grid" :style="{ height: `${gridHeight}px` }">
           <div v-for="h in hours" :key="h" class="hour" :style="{ top: `${y(h * 60)}px` }"><span class="mono muted">{{ String(h).padStart(2, '0') }}:00</span></div>
@@ -144,6 +148,14 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
       </div>
     </section>
     <aside>
+      <section v-if="asks.length" class="card glass asks">
+        <header class="section asks-head"><h2>Waiting on you</h2><span class="muted">Agents may ask. Only you answer.</span></header>
+        <div v-for="{ ask: a, where } in asks" :key="a.key" class="ask-row">
+          <span class="who"><span class="face" :style="{ background: colour(a.data.from) }"></span><small class="muted"><span class="mono">{{ a.data.from }}</span>{{ where ? ` · ${where}` : '' }} · {{ clock(a.data.dateCreated) }}</small></span>
+          <b>{{ a.data.question }}</b>
+          <span class="choices"><button v-for="(o, n) in optionsOf(a.key)" :key="o" class="pillbtn" :class="n === 0 ? 'primary' : 'ghost'" type="button" @click="answer(a.key, o)">{{ o }}</button></span>
+        </div>
+      </section>
       <section class="card glass">
         <header class="section" style="display: flex; justify-content: space-between"><h2>Due today</h2><span class="muted">{{ due.length }}</span></header>
         <div class="rows">
@@ -197,12 +209,18 @@ aside { display: grid; gap: 24px; margin-top: 34px; }
 .now span { flex: 1; height: 2px; background: #ffa8a8; position: relative; }
 .now span::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #f03e3e; }
 .now b { order: -1; width: 52px; background: var(--card); font-size: 11.5px; }
-.asks { margin-bottom: 24px; }
-.asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 6px; }
-.asks-head span { font-size: 13px; }
-.ask-row { border-top: 1px solid var(--line); }
-.ask-row b { display: block; font-weight: 500; }
-.ask-row small { display: block; font-size: 12.5px; margin-top: 2px; }
-.ask-row .pillbtn { flex: none; }
+.asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 6px; flex-wrap: wrap; }
+.asks-head span { font-size: 12.5px; }
+.ask-row { border-top: 1px solid var(--line); padding: 16px 24px 18px; display: grid; gap: 8px; }
+.ask-row .who { display: flex; gap: 8px; align-items: center; }
+.ask-row b { font-weight: 500; line-height: 1.45; }
+.ask-row small { font-size: 12.5px; }
+.ask-row .choices { margin-top: 2px; }
+.reviews { display: grid; gap: 16px; margin-bottom: 40px; }
+.review-head, .day-head { display: flex; align-items: baseline; gap: 12px; }
+.review-head h2, .day-head { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.review-head span { font-size: 12.5px; }
+.day-head { margin-bottom: 14px; }
+@media (max-width: 760px) { .review-head { flex-direction: column; gap: 4px; } }
 @media (max-width: 1100px) { .today { grid-template-columns: 1fr; } }
 </style>

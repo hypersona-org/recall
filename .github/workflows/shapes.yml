@@ -1,4 +1,4 @@
-# Checks the board shape package (Project, Task, Update, Ask, Answer, Decision) on pull requests and publishes it from main, on staging and production.
+# Checks the board shape package (Project, Task, Update, Ask, Answer, Decision, Line, Run, Review) on pull requests and publishes it from main, on staging and production.
 # A published version never changes, so a version that is already there is left alone.
 # Secrets: HYPERSONA_PUBLISH_TOKEN (production) and HYPERSONA_STAGING_PUBLISH_TOKEN (staging), publish credentials
 # from the developer area. Variable: SHAPE_DEVELOPER, the developer name the packages are published under.

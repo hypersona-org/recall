@@ -18,6 +18,13 @@ const name = ref('')
 const text = ref('')
 const project = ref(inProject.value)
 const forAgent = ref('')
+const line = ref('')
+/** The lines a task can be done through: the project's own when it has some, else all of the persona's. */
+const lines = computed(() => {
+  const used = props.board.rows.projects.value.find((p) => p.key === project.value)?.data.lines ?? []
+  const all = props.board.rows.lines.value
+  return used.length ? all.filter((l) => used.includes(l.key)) : all
+})
 const command = ref('')
 const due = ref('')
 const memoryKind = ref<'Preference' | 'Fact' | 'Project' | 'Person'>('Preference')
@@ -33,6 +40,7 @@ function save() {
       ...(text.value.trim() ? { description: text.value.trim() } : {}),
       ...(project.value ? { project: project.value } : {}),
       ...(forAgent.value ? { for: forAgent.value } : {}),
+      ...(line.value ? { line: line.value } : {}),
       ...(command.value.trim() ? { command: command.value.trim() } : {}),
       ...(due.value ? { due: new Date(due.value).toISOString() } : {}),
     })
@@ -75,6 +83,12 @@ function save() {
           <select v-model="project" class="field">
             <option value="">No project</option>
             <option v-for="p in board.rows.projects.value" :key="p.key" :value="p.key">{{ p.data.name }}</option>
+          </select>
+        </label>
+        <label v-if="kind === 'task' && lines.length">Line
+          <select v-model="line" class="field">
+            <option value="">No line, a one-off task</option>
+            <option v-for="l in lines" :key="l.key" :value="l.key">{{ l.data.name }}</option>
           </select>
         </label>
         <div v-if="kind === 'task'" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px">

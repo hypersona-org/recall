@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import AgentsView from './AgentsView.vue'
 import BoardView from './BoardView.vue'
+import LineEditor from './LineEditor.vue'
+import LinesView from './LinesView.vue'
 import Compose, { type Making } from './Compose.vue'
 import MemoryView from './MemoryView.vue'
 import ProjectView from './ProjectView.vue'
@@ -17,11 +19,15 @@ const route = ref(location.hash || '#/today')
 addEventListener('hashchange', () => { route.value = location.hash || '#/today'; scrollTo(0, 0) })
 onMounted(async () => { board.value = await open(() => { lost.value = true }); opening.value = false })
 
-const page = computed(() => route.value.split('/')[1] ?? 'today')
+const page = computed(() => (route.value.split('/')[1] ?? 'today').split('?')[0])
 const projectKey = computed(() => (page.value === 'project' ? decodeURIComponent(route.value.split('/').slice(2).join('/')) : undefined))
-const section = computed(() => (page.value === 'board' || page.value === 'project' ? 'projects' : page.value))
+const lineKey = computed(() => (page.value === 'line' ? decodeURIComponent(route.value.split('/').slice(2).join('/')) : undefined))
+const newLine = computed(() => route.value.startsWith('#/lines/new'))
+const section = computed(() => (page.value === 'board' || page.value === 'project' ? 'projects' : page.value === 'line' || page.value.startsWith('lines') ? 'lines' : page.value))
 const ICON = `${import.meta.env.BASE_URL}icon.svg`
-const NAV = [['today', 'Today'], ['projects', 'Projects'], ['agents', 'Agents'], ['memory', 'Memory'], ['timeline', 'Timeline']]
+const NAV = [['today', 'Today'], ['projects', 'Projects'], ['lines', 'Lines'], ['agents', 'Agents'], ['memory', 'Memory'], ['timeline', 'Timeline']]
+/** The phone tab bar has room for five. */
+const TABS = NAV.filter(([id]) => id !== 'timeline')
 
 const making = ref<Making>()
 const newOpen = ref(false)
@@ -65,6 +71,9 @@ addEventListener('click', close)
               <button role="menuitem" type="button" @click="make('task')">
                 <span class="icon t-sky">✓</span><span class="grow"><b>Task</b><small>Something to do, for you or for an agent to claim</small></span>
               </button>
+              <a role="menuitem" href="#/lines/new" @click="newOpen = false">
+                <span class="icon t-sky">≡</span><span class="grow"><b>Line</b><small>Work agents do again and again, the same way</small></span>
+              </a>
               <button role="menuitem" type="button" @click="make('project')">
                 <span class="icon t-rose">◆</span><span class="grow"><b>Project</b><small>A goal with tasks, decisions and attached files</small></span>
               </button>
@@ -91,6 +100,9 @@ addEventListener('click', close)
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />
       <BoardView v-else-if="page === 'board'" :board="board" @make="make" />
       <ProjectView v-else-if="page === 'project' && projectKey" :key="projectKey" :board="board" :project-key="projectKey" />
+      <LineEditor v-else-if="newLine" :key="route" :board="board" :example="route.includes('?example')" />
+      <LinesView v-else-if="page === 'lines'" :board="board" />
+      <LineEditor v-else-if="page === 'line' && lineKey" :key="lineKey" :board="board" :line-key="lineKey" />
       <AgentsView v-else-if="page === 'agents'" :board="board" />
       <MemoryView v-else-if="page === 'memory'" :board="board" @make="make" />
       <TimelineView v-else-if="page === 'timeline'" :board="board" />
@@ -99,10 +111,11 @@ addEventListener('click', close)
         <a href="https://github.com/hypersona-org/recall">Source on GitHub</a>
       </footer>
       <nav class="tabs glass" aria-label="Recall">
-        <a v-for="[id, label] in NAV.slice(0, 4)" :key="id" :href="`#/${id}`" :aria-current="section === id ? 'page' : undefined">
+        <a v-for="[id, label] in TABS" :key="id" :href="`#/${id}`" :aria-current="section === id ? 'page' : undefined">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path v-if="id === 'today'" d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" />
             <path v-else-if="id === 'projects'" d="M4 5h7v6H4zM13 5h7v14h-7zM4 13h7v6H4z" />
+            <path v-else-if="id === 'lines'" d="M4 6h16M4 12h16M4 18h10" />
             <path v-else-if="id === 'agents'" d="M6 10a6 6 0 0112 0v4a6 6 0 01-12 0zM10 11v2M14 11v2" />
             <path v-else d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
           </svg>{{ label }}
