@@ -1,15 +1,19 @@
-# Checks the board shape package (Project, Task, Update, Ask, Answer, Decision, Line, Run, Review) on pull requests and publishes it from main, on staging and production.
-# A published version never changes, so a version that is already there is left alone.
+# The board shape package (Project, Task, Update, Ask, Answer, Decision, Line, Run, Review), from hypersona.json.
+# - Pull requests and main: the package is checked on production, and saved as a draft on staging, which only the
+#   developer's own account can use. Publishing the draft again replaces it, so every change is tried there first.
+# - A tag (v*): the version is released. Staging fixes its draft; production publishes it. A published version never
+#   changes, so a version that is already there is left alone. Then the app's binding must match what production serves.
 # Secrets: HYPERSONA_PUBLISH_TOKEN (production) and HYPERSONA_STAGING_PUBLISH_TOKEN (staging), publish credentials
-# from the developer area. Variable: SHAPE_DEVELOPER, the developer name the packages are published under.
+# from the developer area, both for the developer named in hypersona.json.
 name: Shapes
 
 on:
   push:
     branches: [main]
-    paths: [shape/**, scripts/shape.mjs, src/kinds/**, .github/workflows/shapes.yml]
+    tags: ['v*']
+    paths: [hypersona.json, shape/**, src/kinds/**, .github/workflows/shapes.yml]
   pull_request:
-    paths: [shape/**, scripts/shape.mjs, src/kinds/**, .github/workflows/shapes.yml]
+    paths: [hypersona.json, shape/**, src/kinds/**, .github/workflows/shapes.yml]
   workflow_dispatch:
 
 permissions:
@@ -32,7 +36,7 @@ jobs:
     env:
       HYPERSONA_BASE_URL: ${{ matrix.base }}
       HYPERSONA_PUBLISH_TOKEN: ${{ secrets[matrix.secret] }}
-      SHAPE_DEVELOPER: ${{ vars.SHAPE_DEVELOPER || 'laurens' }}
+      RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -40,32 +44,35 @@ jobs:
           node-version: 24.20.0
           cache: npm
       - run: npm ci
-      - name: Write the package for ${{ matrix.name }}
-        run: npm run shape
-      # A published version never changes, and the service refuses to check or publish it again, so both steps run
-      # only while the version is not there yet. Main runs again on every change to the app's binding or workflow.
       - name: Is the version published
         id: published
         run: |
-          address="$HYPERSONA_BASE_URL/shapes/$SHAPE_DEVELOPER/board/1.0.0"
+          address="$HYPERSONA_BASE_URL/shapes/$(jq -r .developer hypersona.json)/$(jq -r .publish.name hypersona.json)/$(jq -r .publish.version hypersona.json)"
+          # A draft answers only its own account, so an address that answers without a credential is published.
           if curl -sf -o /dev/null "$address"; then
-            echo "$address is already published. A version never changes, so nothing to check or publish."
+            echo "$address is already published. A version never changes, so there is nothing to check or publish."
             echo "already=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Check
-        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true'
-        run: npx hypersona shapes check shape/board.ttl
-      - name: Publish
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true'
-        run: npx hypersona shapes publish shape/board.ttl
+        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && matrix.name == 'production' && env.RELEASE != 'true'
+        run: npx hypersona shapes check
+      - name: Save as a draft
+        # A pull request from a fork gets no secrets, so the token is empty and nothing is sent.
+        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && matrix.name == 'staging' && env.RELEASE != 'true'
+        run: npx hypersona shapes publish --draft
+      - name: Release on staging
+        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && matrix.name == 'staging' && env.RELEASE == 'true'
+        run: npx hypersona shapes release
+      - name: Publish on production
+        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && matrix.name == 'production' && env.RELEASE == 'true'
+        run: npx hypersona shapes publish
       # Each instance of the service learns a new version on its own, so the files of a version published a moment
       # ago can still answer 404 for a short while: try for up to a minute.
       - name: The app's binding matches what production serves
-        if: matrix.name == 'production' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.name == 'production' && env.RELEASE == 'true'
         run: |
           for attempt in 1 2 3 4 5 6; do
-            if npm run shape -- --bind; then break; fi
-            if [ "$attempt" = 6 ]; then exit 1; fi
+            if npx hypersona shapes pull --check; then exit 0; fi
             sleep 10
           done
-          git diff --exit-code src/kinds/
+          exit 1

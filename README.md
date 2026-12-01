@@ -38,14 +38,14 @@ Only Recall writes `Review`s and `Answer`s: the person reviews and answers, agen
 
 ## The kinds
 
-`shape/board.template.ttl` is Recall's own `board` 1.0.0 package: `Project`, `Task`, `Update`, `Ask`, `Answer`, `Decision`, `Line`, `Run` and `Review`, with links between them and `attachment` links to anything else in the persona. A package's address starts with the Hypersona it is published on, so `npm run shape -- --base <url> --developer <name>` writes `shape/board.ttl` for one of them. Memories are Hypersona's own `Memory` kind (notes 1.1.0) and events its `Event` kind (calendar 1.0.0).
+`hypersona.json` names Recall's own `board` 1.0.0 package, and `shape/board.ttl` holds its kinds: `Project`, `Task`, `Update`, `Ask`, `Answer`, `Decision`, `Line`, `Run` and `Review`, with links between them and `attachment` links to anything else in the persona. The file uses relative IRIs (`<#Task>`, terms `<../board#>`), so it publishes to any Hypersona; `npx hypersona shapes build --base <url>` prints the package as it is sent there. Memories are Hypersona's own `Memory` kind (notes 1.1.0) and events its `Event` kind (calendar 1.0.0), both dependencies in the manifest.
 
-`.github/workflows/shapes.yml` checks the package on every pull request and publishes it from `main` to staging and production, with the publish credentials in the repository secrets. A published version never changes: to change the kinds, raise the version.
+`.github/workflows/shapes.yml` checks the package on production for every pull request and change on `main`, and saves it on staging as a draft (`hypersona shapes publish --draft`), which only the developer's own account can use. A tag `v*` releases it: `hypersona shapes release` on staging and `hypersona shapes publish` on production, then checks that `src/kinds/` matches what production serves. The publish credentials are in the repository secrets. A published version never changes: to change the kinds, raise the version.
 
-`src/kinds/` is generated from what production serves, never written by hand:
+`src/kinds/` is the typed bindings generated from what production serves, never written by hand:
 
 ```shell
-npm run shape -- --base https://app.hypersona.org --developer laurens --bind
+npm run kinds   # hypersona shapes pull
 ```
 
 ## How it works

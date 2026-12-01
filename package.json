@@ -6,13 +6,13 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "shape": "node scripts/shape.mjs",
     "dev": "vite --port 5173 --strictPort",
     "build": "vue-tsc --noEmit && vite build",
-    "preview": "vite preview --port 5173 --strictPort"
+    "preview": "vite preview --port 5173 --strictPort",
+    "kinds": "hypersona shapes pull"
   },
   "dependencies": {
-    "@hypersona-org/sdk": "0.1.1",
+    "@hypersona-org/sdk": "0.2.0",
     "@tanstack/db": "1.0.0-rc.1.6",
     "@tanstack/offline-transactions": "1.2.1",
     "vue": "^3.5.25"

@@ -2,10 +2,12 @@
 @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
 @prefix schema: <https://schema.org/> .
-@prefix bd:     <https://app.hypersona.org/shapes/laurens/board#> .
-@prefix board:  <https://app.hypersona.org/shapes/laurens/board/1.0.0#> .
+# Terms stay in the package's vocabulary across versions; shapes belong to this version.
+@prefix bd:     <../board#> .
+@prefix board:  <#> .
 
-# A board that a person and their agents share (Recall). BASE and DEV are filled in by scripts/shape.mjs. It lives in the person's persona, so any agent that
+# A board that a person and their agents share (Recall). hypersona.json names it; the CLI resolves the relative IRIs against
+# the version's address on the Hypersona it is sent to. It lives in the person's persona, so any agent that
 # speaks MCP can join it, whatever its vendor, and the person turns one off on Hypersona.
 #
 # - A Project is one goal: its tasks, the members working on it, and its progress.
@@ -31,14 +33,6 @@
 # Members are named by the name they go by on the board, such as "you", "claude" or "claude-code". Hypersona does not
 # run, schedule or wake agents: a repeating task is a rule the board app or the agent reads.
 
-<https://app.hypersona.org/shapes/laurens/board> a hsd:Package ;
-    hsd:slug "board" ;
-    hsd:packageVersion "1.0.0" ;
-    rdfs:label "Board" ;
-    rdfs:comment "Projects, tasks, updates, asks, answers and decisions that a person and their agents share." ;
-    hsd:icon "tasks" ;
-    hsd:contains board:Project, board:ProjectStage, board:Task, board:TaskStatus, board:Update, board:Ask, board:Answer,
-        board:Decision, board:Line, board:LineReview, board:Run, board:RunOutcome, board:Review, board:ReviewVerdict .
 
 board:ProjectStage a hsd:Enumeration ;
     rdfs:label "ProjectStage" ;
