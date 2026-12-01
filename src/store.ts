@@ -68,7 +68,7 @@ export interface Board {
     projects: Rows<Project>, tasks: Rows<Task>, updates: Rows<Update>, asks: Rows<Ask>, answers: Rows<Answer>,
     decisions: Rows<Decision>, memories: Rows<Memory>, oldMemories: Rows<FileData<Record<string, never>>>, events: Rows<Event>
   }
-  /** Asks no answer settles yet. */
+  /** Asks the person has not answered yet. */
   waiting: ComputedRef<Row<Ask>[]>
   pending: ShallowRef<number>
   live: ShallowRef<boolean>
@@ -132,10 +132,11 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   addEventListener('online', () => { all.forEach((s) => s.retryNow()); status() })
 
   const waiting = computed(() => {
+    // Only an Answer clears an ask. Agents may write a Decision that names an ask it settles, and decidedBy is a name
+    // the client writes, so a Decision alone must not take an ask off the person's list.
     const answered = new Set(rows.answers.value.map((a) => a.data.ask))
-    const settled = new Set(rows.decisions.value.map((d) => d.data.ask).filter(Boolean))
     return rows.asks.value
-      .filter((a) => !answered.has(a.key) && !settled.has(a.key))
+      .filter((a) => !answered.has(a.key))
       .sort((a, b) => b.data.dateCreated.localeCompare(a.data.dateCreated))
   })
 
