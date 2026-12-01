@@ -3,7 +3,7 @@
 // (runs, comments and reviews), and the review at the bottom while a result waits for one.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
-import { clock, colour, column, commentsOn, lineOf, passes, review, runsOf, type Attachment, type Board, type Task } from './store'
+import { clock, colour, column, commentsOn, lineOf, passes, review, runsOf, safeLink, type Attachment, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board, task: Row<Task> }>()
 const emit = defineEmits<{ close: [] }>()
@@ -11,6 +11,7 @@ const project = computed(() => props.board.rows.projects.value.find((p) => p.key
 const line = computed(() => lineOf(props.board, props.task.data.line))
 const runs = computed(() => runsOf(props.board, props.task.key))
 const run = computed(() => runs.value.at(-1))
+const link = computed(() => safeLink(run.value?.data.link))
 const agent = computed(() => run.value?.data.agent ?? props.task.data.claimedBy ?? props.task.data.for)
 const where = computed(() => column(props.task, props.board.waiting.value))
 const checks = computed(() => line.value?.data.checks ?? [])
@@ -35,7 +36,7 @@ const activity = computed<Entry[]>(() => {
     if (i === 0) out.push({ at: r.data.started, kind: 'event', who: r.data.agent, key: `took-${r.key}`, text: `${r.data.agent} took it${line.value ? ' from the line' : ''}` })
     if (r.data.outcome !== 'Running' || r.data.summary) {
       out.push({ at: r.data.ended ?? r.data.started, kind: 'run', who: r.data.agent, key: r.key, text: r.data.summary ?? 'Working on it.',
-        tag: [`Run ${i + 1}`, r.data.outcome === 'Failed' ? 'rose' : 'amber'], extra: checks.value.length ? passes(r, line.value) : undefined, link: r.data.link })
+        tag: [`Run ${i + 1}`, r.data.outcome === 'Failed' ? 'rose' : 'amber'], extra: checks.value.length ? passes(r, line.value) : undefined, link: safeLink(r.data.link) })
     }
   })
   for (const c of commentsOn(props.board, props.task.key)) {
@@ -79,7 +80,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
         <template v-if="agent"><dt>Agent</dt><dd><span class="face" :style="{ background: colour(agent) }"></span><span class="mono">{{ agent }}</span></dd></template>
         <template v-if="task.data.description"><dt>About</dt><dd>{{ task.data.description }}</dd></template>
         <template v-if="context.length"><dt>Context</dt><dd class="wrap"><span v-for="c in context" :key="c.iri" class="ref"><span aria-hidden="true">{{ KIND_ICON[c.kind ?? ''] ?? '◇' }}</span>{{ memoryTitle(c) }}</span></dd></template>
-        <template v-if="run?.data.link"><dt>Result</dt><dd><a class="result-link" :href="run.data.link" target="_blank" rel="noopener"><span class="mono">{{ linkLabel(run.data.link) }}</span><span class="open">{{ isGitHub(run.data.link) ? 'Open with GitHub' : 'Open' }}</span></a></dd></template>
+        <template v-if="link"><dt>Result</dt><dd><a class="result-link" :href="link" target="_blank" rel="noopener"><span class="mono">{{ linkLabel(link) }}</span><span class="open">{{ isGitHub(link) ? 'Open with GitHub' : 'Open' }}</span></a></dd></template>
       </dl>
     </header>
     <nav class="tabs-row" aria-label="Card">

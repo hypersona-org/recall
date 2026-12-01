@@ -4,7 +4,7 @@ import { computed, onUnmounted, ref, watchEffect } from 'vue'
 import AskCard from './AskCard.vue'
 import Compose, { type Making } from './Compose.vue'
 import TaskBoard from './TaskBoard.vue'
-import { ago, clock, colour, column, isToday, openWith, type Attachment, type Board, type Task } from './store'
+import { ago, clock, colour, column, isToday, openWith, safeLink, type Attachment, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board, projectKey: string }>()
 const project = computed(() => props.board.rows.projects.value.find((p) => p.key === props.projectKey))
@@ -144,7 +144,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
       <span class="grow"></span>
       <span class="spec">
         <span class="muted">Spec</span>
-        <a v-if="project.data.spec && !speccing" :href="project.data.spec" target="_blank" rel="noopener">{{ specTitle || 'Open' }}</a>
+         <a v-if="safeLink(project.data.spec) && !speccing" :href="safeLink(project.data.spec)" target="_blank" rel="noopener">{{ specTitle || 'Open' }}</a>
         <form v-if="speccing" class="spec-form" @submit.prevent="setSpec"><input v-model="specLink" class="field" type="url" required placeholder="Address of the spec document" aria-label="Spec address" /><button class="primary pillbtn" type="submit">Set</button></form>
         <button v-else class="link muted" type="button" @click="speccing = true; specLink = project.data.spec ?? ''">{{ project.data.spec ? 'Change' : 'Add the spec' }}</button>
       </span>

@@ -211,6 +211,20 @@ export function ago(iso: string | undefined, now = Date.now()): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
+/**
+ * A link from agent-written data that the screens may open: https only, or http on this machine. Anything else, such as
+ * a javascript: or data: address, which a shape's uri type still accepts, gives undefined and is not shown as a link.
+ */
+export function safeLink(url: string | undefined): string | undefined {
+  if (!url) return undefined
+  try {
+    const u = new URL(url)
+    if (u.protocol === 'https:') return u.href
+    if (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return u.href
+  } catch { /* not an address */ }
+  return undefined
+}
+
 /** The column a task is in on the board. */
 export type Column = 'Open' | 'Working' | 'Waiting on you' | 'Review' | 'Done'
 export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
@@ -256,7 +270,7 @@ export function review(board: Board, task: Row<Task>, run: Row<Run>, verdict: 'A
     ...(checks.length ? { checksConfirmed: checks } : {}), ...(note ? { comment: note.key } : {}),
   })
   board.tasks.update(task.key, verdict === 'Approved'
-    ? { status: 'Done', dateModified: now, ...(run.data.link ? { result: run.data.link } : {}) }
+    ? { status: 'Done', dateModified: now, ...(safeLink(run.data.link) ? { result: safeLink(run.data.link) } : {}) }
     : { status: 'Claimed', claimedBy: run.data.agent, dateModified: now })
 }
 

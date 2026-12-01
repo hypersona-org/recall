@@ -4,11 +4,12 @@
 // task back to the agent for its next run.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, ref, watch } from 'vue'
-import { clock, colour, commentsOn, lastRun, lineOf, review, runsOf, type Board, type Task } from './store'
+import { clock, colour, commentsOn, lastRun, lineOf, review, runsOf, safeLink, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board, task: Row<Task>, open?: boolean }>()
 const emit = defineEmits<{ expand: [] }>()
 const run = computed(() => lastRun(props.board, props.task.key))
+const link = computed(() => safeLink(run.value?.data.link))
 const runs = computed(() => runsOf(props.board, props.task.key))
 const line = computed(() => lineOf(props.board, props.task.data.line))
 const project = computed(() => props.board.rows.projects.value.find((p) => p.key === props.task.data.project))
@@ -59,8 +60,8 @@ const openWithName = (url: string) => (host(url) === 'github.com' ? 'Open with G
       <section class="part">
         <h4>What {{ run.data.agent }} did</h4>
         <p class="summary">{{ run.data.summary ?? 'The agent left no summary.' }}</p>
-        <a v-if="run.data.link" class="result-link" :href="run.data.link" target="_blank" rel="noopener">
-          <span class="mono">{{ linkLabel(run.data.link) }}</span><span class="open">{{ openWithName(run.data.link) }}</span>
+        <a v-if="link" class="result-link" :href="link" target="_blank" rel="noopener">
+          <span class="mono">{{ linkLabel(link) }}</span><span class="open">{{ openWithName(link) }}</span>
         </a>
       </section>
       <section v-if="checks.length" class="part">
