@@ -42,20 +42,30 @@ jobs:
       - run: npm ci
       - name: Write the package for ${{ matrix.name }}
         run: npm run shape
-      - name: Check
-        if: env.HYPERSONA_PUBLISH_TOKEN != ''
-        run: npx hypersona shapes check shape/board.ttl
-      - name: Publish
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.HYPERSONA_PUBLISH_TOKEN != ''
+      # A published version never changes, and the service refuses to check or publish it again, so both steps run
+      # only while the version is not there yet. Main runs again on every change to the app's binding or workflow.
+      - name: Is the version published
+        id: published
         run: |
           address="$HYPERSONA_BASE_URL/shapes/$SHAPE_DEVELOPER/board/1.0.0"
           if curl -sf -o /dev/null "$address"; then
-            echo "$address is already published. A version never changes, so nothing to do."
-          else
-            npx hypersona shapes publish shape/board.ttl
+            echo "$address is already published. A version never changes, so nothing to check or publish."
+            echo "already=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Check
+        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true'
+        run: npx hypersona shapes check shape/board.ttl
+      - name: Publish
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true'
+        run: npx hypersona shapes publish shape/board.ttl
+      # Each instance of the service learns a new version on its own, so the files of a version published a moment
+      # ago can still answer 404 for a short while: try for up to a minute.
       - name: The app's binding matches what production serves
         if: matrix.name == 'production' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
-          npm run shape -- --bind
+          for attempt in 1 2 3 4 5 6; do
+            if npm run shape -- --bind; then break; fi
+            if [ "$attempt" = 6 ]; then exit 1; fi
+            sleep 10
+          done
           git diff --exit-code src/kinds/
