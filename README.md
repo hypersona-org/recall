@@ -51,6 +51,7 @@ npm run shape -- --base https://app.hypersona.org --developer laurens --bind
 ## How it works
 
 - `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). Recall asks to keep the board kinds, lines, reviews and your answers, only to read asks, runs, events and attached files, and to keep memories. The person decides, kind by kind, and can switch persona or change Recall's access from the persona menu.
+- **Install it.** It is a PWA: add it to your home screen or install it from the browser's address bar, and the app opens offline too. `vite-plugin-pwa` writes the manifest and a service worker that caches only the app's own files and its fonts; your data syncs through `openSync`, never through that cache.
 - `openSync` keeps a copy of each kind on the device, shows each change at once and stores it in the background, also offline. A live stream shows what agents change within a moment.
 
 ## Licence

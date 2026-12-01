@@ -1,9 +1,36 @@
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // BASE_PATH is set by the Pages workflow, so the app works at https://hypersona-org.github.io/recall/.
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
-  plugins: [vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('hypersona-') } } })],
+  plugins: [
+    vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('hypersona-') } } }),
+    VitePWA({
+      // Installable, and the app shell opens offline. Only the build's own files and the fonts are cached: the data
+      // lives in the person's Hypersona and syncs on its own, so no request to Hypersona goes through the cache.
+      registerType: 'autoUpdate',
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'Recall', short_name: 'Recall', description: 'A board you share with your agents, in your own Hypersona.',
+        theme_color: '#f8f7fa', background_color: '#f8f7fa', display: 'standalone', start_url: '.', scope: '.',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        navigateFallback: 'index.html',
+        runtimeCaching: [
+          { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'font-styles' } },
+          { urlPattern: /^https:\/\/fonts\.gstatic\.com\//, handler: 'CacheFirst',
+            options: { cacheName: 'font-files', expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } } },
+        ],
+      },
+    }),
+  ],
   build: { target: 'es2022' },
 })
