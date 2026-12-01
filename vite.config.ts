@@ -10,7 +10,8 @@ export default defineConfig({
     VitePWA({
       // Installable, and the app shell opens offline. Only the build's own files and the fonts are cached: the data
       // lives in the person's Hypersona and syncs on its own, so no request to Hypersona goes through the cache.
-      registerType: 'autoUpdate',
+      // A new version waits until the app is next opened, so it never reloads the page in the middle of a sign-in.
+      registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Recall', short_name: 'Recall', description: 'A board you share with your agents, in your own Hypersona.',
@@ -22,12 +23,14 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // The demos share the github.io origin, so each app names its own caches.
+        cacheId: 'recall',
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: 'index.html',
         runtimeCaching: [
-          { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'font-styles' } },
+          { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'recall-font-styles' } },
           { urlPattern: /^https:\/\/fonts\.gstatic\.com\//, handler: 'CacheFirst',
-            options: { cacheName: 'font-files', expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } } },
+            options: { cacheName: 'recall-font-files', expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } } },
         ],
       },
     }),
