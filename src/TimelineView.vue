@@ -1,0 +1,64 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { clock, colour, type Board } from './store'
+
+const props = defineProps<{ board: Board }>()
+type Entry = { key: string, at: string, who: string, text: string, where?: string, tone: string, kind: string }
+const projectName = (key?: string) => props.board.rows.projects.value.find((p) => p.key === key)?.data.name
+const taskProject = (key?: string) => projectName(props.board.rows.tasks.value.find((t) => t.key === key)?.data.project)
+/** Everything that happened on the board, newest first: updates, tasks made and finished, asks, answers, decisions, memories. */
+const entries = computed<Entry[]>(() => {
+  const b = props.board.rows
+  return [
+    ...b.updates.value.map((u) => ({ key: u.key, at: u.data.dateCreated, who: u.data.from, text: u.data.text, where: projectName(u.data.project) ?? taskProject(u.data.task), tone: 'sky', kind: 'Update' })),
+    ...b.tasks.value.map((t) => ({ key: `${t.key}#new`, at: t.data.dateCreated, who: t.data.from, text: `Added "${t.data.name}"${t.data.for ? ` for ${t.data.for}` : ''}`, where: projectName(t.data.project), tone: 'slate', kind: 'Task' })),
+    ...b.tasks.value.filter((t) => t.data.status === 'Done' && t.data.dateModified).map((t) => ({ key: `${t.key}#done`, at: t.data.dateModified!, who: t.data.claimedBy ?? 'you', text: `Finished "${t.data.name}"${t.data.result ? `: ${t.data.result}` : ''}`, where: projectName(t.data.project), tone: 'green', kind: 'Done' })),
+    ...b.asks.value.map((a) => ({ key: a.key, at: a.data.dateCreated, who: a.data.from, text: `Asked: ${a.data.question}`, where: taskProject(a.data.task), tone: 'amber', kind: 'Ask' })),
+    ...b.answers.value.map((a) => ({ key: a.key, at: a.data.dateCreated, who: 'you', text: `Answered: ${a.data.text}`, tone: 'violet', kind: 'Answer' })),
+    ...b.decisions.value.map((d) => ({ key: d.key, at: d.data.dateCreated, who: d.data.decidedBy, text: `Decided: ${d.data.text}`, where: projectName(d.data.project), tone: 'green', kind: 'Decision' })),
+    ...b.memories.value.filter((m) => m.data.learned).map((m) => ({ key: m.key, at: m.data.learned!, who: m.data.writer ?? 'you', text: `Remembered: ${m.data.body.split('\n')[0]}`, where: 'Memory', tone: 'rose', kind: 'Memory' })),
+  ].sort((x, y) => y.at.localeCompare(x.at))
+})
+const who = ref('')
+const people = computed(() => [...new Set(entries.value.map((e) => e.who))])
+const shown = computed(() => entries.value.filter((e) => !who.value || e.who === who.value).slice(0, 200))
+const days = computed(() => {
+  const groups = new Map<string, Entry[]>()
+  for (const e of shown.value) {
+    const day = new Date(e.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+    groups.set(day, [...(groups.get(day) ?? []), e])
+  }
+  return [...groups]
+})
+</script>
+
+<template>
+  <div class="timeline">
+    <h1 style="margin-top: 70px">Timeline</h1>
+    <p class="lede">What you and your agents did on the board, newest first.</p>
+    <div style="margin-bottom: 20px">
+      <select v-model="who" class="ghost pillbtn" aria-label="Who"><option value="">Everyone</option><option v-for="p in people" :key="p" :value="p">{{ p }}</option></select>
+    </div>
+    <section v-for="[day, list] in days" :key="day" class="card glass day">
+      <header class="section"><h2>{{ day }}</h2></header>
+      <div class="rows">
+        <div v-for="e in list" :key="e.key" class="row entry">
+          <span class="mono muted when">{{ clock(e.at) }}</span>
+          <span class="face" :style="{ background: colour(e.who) }"></span>
+          <span class="grow"><span class="mono">{{ e.who }}</span> {{ e.text }}<small v-if="e.where" class="muted"> · {{ e.where }}</small></span>
+          <span class="badge" :class="`t-${e.tone}`">{{ e.kind }}</span>
+        </div>
+      </div>
+    </section>
+    <p v-if="!days.length" class="card empty">Nothing on the board yet.</p>
+  </div>
+</template>
+
+<style scoped>
+.timeline { max-width: 960px; margin: 0 auto; }
+.day { margin-bottom: 16px; }
+.entry { align-items: flex-start; }
+.entry + .entry { border-top: 1px solid var(--line); }
+.when { width: 44px; padding-top: 3px; }
+select.ghost { appearance: auto; }
+</style>

@@ -1,0 +1,1 @@
+{"@context":{"Answer":{"@id":"https://hypersona.org/ns/board#Answer","@context":{"xsd":"http://www.w3.org/2001/XMLSchema#","ask":{"@id":"https://hypersona.org/ns/board#answers","@type":"@id"},"text":"https://schema.org/text","dateCreated":{"@id":"https://schema.org/dateCreated","@type":"xsd:dateTime"}}}}}

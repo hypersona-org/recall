@@ -1,0 +1,241 @@
+// Recall's data: the board kinds (projects, tasks, updates, asks, answers, decisions), memories and calendar events,
+// all in the person's own Hypersona. Agents write the same kinds over MCP, so the board is shared with them.
+// The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
+import { OAuthSession, bearerFetch, createClient } from '@hypersona-org/sdk'
+import { openFileSync, openSync, type FileData, type FileKind, type Row, type Synced } from '@hypersona-org/sdk/sync'
+import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
+import { answerShape, type Answer } from './kinds/answer'
+import { askShape, type Ask } from './kinds/ask'
+import { decisionShape, type Decision } from './kinds/decision'
+import { eventShape, type Event } from './kinds/event'
+import { memoryDetailsShape, type MemoryDetails } from './kinds/memoryDetails'
+import { projectShape, type Project } from './kinds/project'
+import { taskShape, type Task } from './kinds/task'
+import { updateShape, type Update } from './kinds/update'
+
+export type { Answer, Ask, Decision, Event, MemoryDetails, Project, Task, Update }
+export type Memory = FileData<MemoryDetails>
+
+export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
+const MEMORY = 'https://hypersona.org/shapehub/notes/1.1.0#Memory'
+const MEMORY_1_0 = 'https://hypersona.org/shapehub/notes/1.0.0#Memory'
+/** The kinds an attachment can be, so the Open with menu knows which apps read it. */
+export const FILE_KINDS = {
+  Deck: 'https://hypersona.org/shapehub/docs/1.0.0#Deck',
+  Document: 'https://hypersona.org/shapehub/docs/1.0.0#Document',
+  Photo: 'https://hypersona.org/shapehub/journal/1.0.0#Photo',
+}
+
+const memoryKind: FileKind<MemoryDetails> = {
+  iri: MEMORY, name: 'Memory', mediaType: 'text/markdown', details: memoryDetailsShape.properties,
+}
+const oldMemoryKind: FileKind<Record<string, never>> = { iri: MEMORY_1_0, name: 'Memory', mediaType: 'text/markdown' }
+
+const CHANGE = ['read', 'create', 'modify', 'delete'] as const
+export const session = new OAuthSession({
+  issuer: BASE,
+  clientId: import.meta.env.VITE_CLIENT_ID,
+  redirectUri: new URL(import.meta.env.BASE_URL, location.origin).href,
+  store: localStorage,
+  access: [
+    {
+      datatypes: [projectShape.iri, taskShape.iri, updateShape.iri, decisionShape.iri, answerShape.iri],
+      actions: [...CHANGE],
+      purpose: 'Run your board: projects, tasks, updates, decisions and your answers to agents',
+    },
+    // Agents ask; Recall only reads the asks, and never writes one in an agent's name.
+    { datatypes: [askShape.iri], actions: ['read'], purpose: 'Show what your agents ask you' },
+    { datatypes: [MEMORY, MEMORY_1_0], actions: [...CHANGE], purpose: 'Show and fix what your agents remember about you' },
+    { datatypes: [eventShape.iri, ...Object.values(FILE_KINDS)], actions: ['read'], purpose: 'Show your day and what is attached to your projects' },
+  ],
+})
+
+type Rows<T> = ShallowRef<Row<T>[]>
+
+export interface Board {
+  name: string
+  storage: string
+  projects: Synced<Project>
+  tasks: Synced<Task>
+  updates: Synced<Update>
+  asks: Synced<Ask>
+  answers: Synced<Answer>
+  decisions: Synced<Decision>
+  memories: Synced<Memory>
+  /** Memories agents saved in the older notes 1.0.0 kind, without details. */
+  oldMemories: Synced<FileData<Record<string, never>>>
+  rows: {
+    projects: Rows<Project>, tasks: Rows<Task>, updates: Rows<Update>, asks: Rows<Ask>, answers: Rows<Answer>,
+    decisions: Rows<Decision>, memories: Rows<Memory>, oldMemories: Rows<FileData<Record<string, never>>>, events: Rows<Event>
+  }
+  /** Asks no answer settles yet. */
+  waiting: ComputedRef<Row<Ask>[]>
+  pending: ShallowRef<number>
+  live: ShallowRef<boolean>
+  /** Reads an attached thing's kind and title, for the Attached list. */
+  describe(iri: string): Promise<Attachment>
+  /** Fetches an attached thing with this persona's access, to save it. */
+  download(a: Attachment): Promise<void>
+  disconnect(): Promise<void>
+}
+
+export interface Attachment {
+  iri: string
+  title: string
+  kind?: keyof typeof FILE_KINDS
+  mediaType?: string
+}
+
+export async function open(onLost: () => void): Promise<Board | undefined> {
+  if (new URLSearchParams(location.search).has('state')) {
+    await session.complete(location.href).catch(() => undefined)
+    history.replaceState(null, '', location.pathname)
+  }
+  const connection = session.connection()
+  const persona = connection && /\/p\/([^/]+)\/storage$/.exec(new URL(connection.storage).pathname)?.[1]
+  if (!connection || !persona) return undefined
+
+  const client = createClient({ base: BASE, persona: decodeURIComponent(persona), auth: session })
+  const authorized = bearerFetch(session, BASE)
+  const common = { onAuthRequired: onLost }
+  // Each kind has the plural home the server keeps for it, and the sync also finds the ones agents put elsewhere.
+  const projects = openSync(client, projectShape, { container: 'Projects', ...common })
+  const tasks = openSync(client, taskShape, { container: 'Tasks', references: ['project'], ...common })
+  const updates = openSync(client, updateShape, { container: 'Updates', references: ['task', 'project'], ...common })
+  const asks = openSync(client, askShape, { anywhere: true, ...common })
+  const answers = openSync(client, answerShape, { container: 'Answers', references: ['ask'], ...common })
+  const decisions = openSync(client, decisionShape, { container: 'Decisions', references: ['project', 'task', 'ask'], ...common })
+  const memories = openFileSync(client, memoryKind, { container: 'Memories', ...common })
+  const oldMemories = openFileSync(client, oldMemoryKind, { anywhere: true, ...common })
+  const events = openSync(client, eventShape, { anywhere: true, ...common })
+
+  const all = [projects, tasks, updates, asks, answers, decisions, memories, oldMemories, events] as Synced<unknown>[]
+  const rowsOf = <T>(synced: Synced<T>): Rows<T> => {
+    const rows = shallowRef<Row<T>[]>([])
+    const refresh = () => { rows.value = [...synced.rows.toArray] }
+    synced.rows.subscribeChanges(refresh)
+    synced.ready.then(refresh)
+    return rows
+  }
+  const rows = {
+    projects: rowsOf(projects), tasks: rowsOf(tasks), updates: rowsOf(updates), asks: rowsOf(asks),
+    answers: rowsOf(answers), decisions: rowsOf(decisions), memories: rowsOf(memories), oldMemories: rowsOf(oldMemories),
+    events: rowsOf(events),
+  }
+  const pending = shallowRef(0)
+  const live = shallowRef(false)
+  const status = () => {
+    pending.value = all.reduce((n, s) => n + s.pending(), 0)
+    live.value = tasks.live
+  }
+  all.forEach((s) => s.onStatus(status))
+  addEventListener('online', () => { all.forEach((s) => s.retryNow()); status() })
+
+  const waiting = computed(() => {
+    const answered = new Set(rows.answers.value.map((a) => a.data.ask))
+    const settled = new Set(rows.decisions.value.map((d) => d.data.ask).filter(Boolean))
+    return rows.asks.value
+      .filter((a) => !answered.has(a.key) && !settled.has(a.key))
+      .sort((a, b) => b.data.dateCreated.localeCompare(a.data.dateCreated))
+  })
+
+  const described = new Map<string, Promise<Attachment>>()
+  return {
+    name: connection.name ?? 'Personal',
+    storage: connection.storage,
+    projects, tasks, updates, asks, answers, decisions, memories, oldMemories,
+    rows, waiting, pending, live,
+    describe(iri) {
+      let found = described.get(iri)
+      if (!found) {
+        found = describe(authorized, iri)
+        described.set(iri, found)
+      }
+      return found
+    },
+    async download(a) {
+      const response = await authorized(a.iri, { cache: 'no-store' })
+      if (!response.ok) throw new Error(`Could not read ${a.title}`)
+      const url = URL.createObjectURL(await response.blob())
+      const link = Object.assign(document.createElement('a'), { href: url, download: a.title })
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    },
+    async disconnect() {
+      await Promise.all(all.map((s) => s.disconnect()))
+      session.disconnect()
+    },
+  }
+}
+
+/** A HEAD request says what an attached thing is: its kind from the Link header, its title from its name. */
+async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment> {
+  const fallback = decodeURIComponent(new URL(iri).pathname.split('/').filter(Boolean).at(-1) ?? iri)
+  if (!iri.startsWith(BASE)) return { iri, title: fallback }
+  try {
+    const response = await fetcher(iri, { method: 'HEAD', cache: 'no-store', credentials: 'omit' })
+    const link = response.headers.get('Link') ?? ''
+    const kind = (Object.keys(FILE_KINDS) as (keyof typeof FILE_KINDS)[])
+      .find((k) => link.includes(`<${FILE_KINDS[k]}>`))
+    const title = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)/)?.[1] ?? fallback
+    return { iri, title: title.replace(/\.(md|markdown)$/, ''), kind, mediaType: response.headers.get('Content-Type') ?? undefined }
+  } catch {
+    return { iri, title: fallback }
+  }
+}
+
+// Words for the screens.
+
+export const isToday = (iso: string | undefined, now = new Date()) => !!iso && new Date(iso).toDateString() === now.toDateString()
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+export function ago(iso: string | undefined, now = Date.now()): string {
+  if (!iso) return ''
+  const minutes = Math.round((now - new Date(iso).getTime()) / 60000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 60 * 24 && isToday(iso)) return `${Math.round(minutes / 60)} h ago`
+  if (minutes < 60 * 48) return 'yesterday'
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
+/** The column a task is in on the board. */
+export type Column = 'Open' | 'Working' | 'Waiting on you' | 'Done'
+export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
+  if (task.data.status === 'Done' || task.data.status === 'Dropped') return 'Done'
+  if (waiting.some((a) => a.data.task === task.key)) return 'Waiting on you'
+  if (task.data.status === 'Claimed') return 'Working'
+  return 'Open'
+}
+
+/** A steady colour per agent name, from the Recall palette. */
+/** The agents people use most get the colours the designs give them; any other name gets a steady one. */
+const KNOWN_AGENTS: Record<string, string> = { 'claude-code': '#e0734f', claude: '#c2410c', chatgpt: '#0f9d76', cursor: '#6366f1' }
+const AGENT_COLOURS = ['#e0734f', '#c2410c', '#0f9d76', '#6366f1', '#db2777', '#0284c7']
+export function colour(name: string): string {
+  if (name === 'you') return '#475569'
+  const known = KNOWN_AGENTS[name.toLowerCase()]
+  if (known) return known
+  let hash = 0
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+  return AGENT_COLOURS[hash % AGENT_COLOURS.length]
+}
+
+const PROJECT_TONES = ['rose', 'green', 'sky', 'amber', 'violet']
+export function tone(name: string | undefined): string {
+  if (!name) return 'slate'
+  // FNV-1a spreads short names over the tones better than a plain multiply.
+  let hash = 0x811c9dc5
+  for (const ch of name) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0
+  return PROJECT_TONES[hash % PROJECT_TONES.length]
+}
+
+/** The apps that read each attached kind, for the Open with menu (THU-677 will let the person pick their own). */
+const APP_HOST = BASE.replace('://app.', '://')
+export function openWith(a: Attachment): { name: string, line: string, href: string }[] {
+  const at = (sub: string) => APP_HOST.replace('://', `://${sub}.`)
+  const apps = a.kind === 'Deck' ? [{ name: 'Folio Slides', line: 'Opens decks · your default', href: `${at('slides')}/#${encodeURIComponent(a.iri)}` }]
+    : a.kind === 'Document' ? [{ name: 'Folio Docs', line: 'Opens documents · your default', href: `${at('docs')}/#${encodeURIComponent(a.iri)}` }]
+    : a.kind === 'Photo' ? [{ name: 'Chronicle', line: 'Shows photos on your timeline', href: `${at('chronicle')}/` }]
+    : []
+  return apps
+}
