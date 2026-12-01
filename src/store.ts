@@ -37,16 +37,17 @@ export const session = new OAuthSession({
   clientId: import.meta.env.VITE_CLIENT_ID,
   redirectUri: new URL(import.meta.env.BASE_URL, location.origin).href,
   store: localStorage,
+  // The consent page shows one purpose for the whole request, so the server refuses two different ones: name it once.
   access: [
     {
       datatypes: [projectShape.iri, taskShape.iri, updateShape.iri, decisionShape.iri, answerShape.iri],
       actions: [...CHANGE],
-      purpose: 'Run your board: projects, tasks, updates, decisions and your answers to agents',
+      purpose: 'Run the board you share with your agents: answer what they ask, fix what they remember, and see your day',
     },
     // Agents ask; Recall only reads the asks, and never writes one in an agent's name.
-    { datatypes: [askShape.iri], actions: ['read'], purpose: 'Show what your agents ask you' },
-    { datatypes: [MEMORY, MEMORY_1_0], actions: [...CHANGE], purpose: 'Show and fix what your agents remember about you' },
-    { datatypes: [eventShape.iri, ...Object.values(FILE_KINDS)], actions: ['read'], purpose: 'Show your day and what is attached to your projects' },
+    { datatypes: [askShape.iri], actions: ['read'] },
+    { datatypes: [MEMORY, MEMORY_1_0], actions: [...CHANGE] },
+    { datatypes: [eventShape.iri, ...Object.values(FILE_KINDS)], actions: ['read'] },
   ],
 })
 
