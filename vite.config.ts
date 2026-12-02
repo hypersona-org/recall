@@ -2,7 +2,7 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// BASE_PATH is set by the Pages workflow, so the app works at https://hypersona-org.github.io/recall/.
+// The app is served from the root of https://recall.hypersona.org/. BASE_PATH serves it from a subpath instead.
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [
@@ -23,7 +23,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The demos share the github.io origin, so each app names its own caches.
+        // Each app names its own caches, so apps that share an origin never mix them.
         cacheId: 'recall',
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: 'index.html',
