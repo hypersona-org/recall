@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A new line, or a line to change. Saving a change makes a new version, so each run says which version it followed.
 import { computed, ref, watchEffect } from 'vue'
-import { colour, projectsUsing, type Attachment, type Board, type LineReview } from './store'
+import { colour, projectsUsing, type Attachment, type Board, type LineReview, memoryText } from './store'
 
 const props = defineProps<{ board: Board, lineKey?: string, example?: boolean }>()
 const line = computed(() => (props.lineKey ? props.board.rows.lines.value.find((l) => l.key === props.lineKey) : undefined))
@@ -98,7 +98,7 @@ function save() {
           <div class="ref fixed"><span class="icon t-rose" aria-hidden="true">◆</span><span class="grow"><b>The project's spec</b><small class="muted">Always, for the project the task is on</small></span></div>
           <div v-for="(a, i) in described" :key="a.iri" class="ref">
             <span class="icon" :class="memory(a.iri) ? 't-violet' : 't-sky'" aria-hidden="true">{{ memory(a.iri) ? '✦' : '↗' }}</span>
-            <span class="grow"><b>{{ memory(a.iri)?.data.body ?? a.title }}</b><small class="muted">{{ memory(a.iri) ? 'Memory' : a.kind ?? 'Link' }}</small></span>
+            <span class="grow"><b>{{ memory(a.iri) ? memoryText(memory(a.iri)!.data.body).title : a.title }}</b><small class="muted">{{ memory(a.iri) ? 'Memory' : a.kind ?? 'Link' }}</small></span>
             <button class="link muted" type="button" @click="context = context.filter((_, n) => n !== i)">Remove</button>
           </div>
           <div class="adds">
@@ -107,7 +107,7 @@ function save() {
           </div>
           <select v-if="adding === 'memory'" class="field" aria-label="Memory" @change="addMemory(($event.target as HTMLSelectElement).value)">
             <option value="">Pick a memory</option>
-            <option v-for="m in board.rows.memories.value.filter((m) => !context.includes(m.key))" :key="m.key" :value="m.key">{{ m.data.body.slice(0, 80) }}</option>
+            <option v-for="m in board.rows.memories.value.filter((m) => !context.includes(m.key))" :key="m.key" :value="m.key">{{ memoryText(m.data.body).title.slice(0, 80) }}</option>
           </select>
           <div v-if="adding === 'link'" class="inline"><input v-model="link" class="field grow" type="url" placeholder="Address of a document in your Hypersona, or any link" aria-label="Address" @keydown.enter.prevent="addLink" /><button class="primary pillbtn" type="button" @click="addLink">Add</button></div>
         </section>

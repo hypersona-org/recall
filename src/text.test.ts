@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { memoryText } from './text'
+
+describe('memoryText', () => {
+  it('takes the title from front matter and leaves the front matter out', () => {
+    expect(memoryText('---\ntitle: Works from Gent on Fridays\nkind: fact\n---\nSet in November.\n'))
+      .toEqual({ title: 'Works from Gent on Fridays', text: 'Set in November.' })
+  })
+  it('uses a name with words, or the description when the name is a slug', () => {
+    expect(memoryText('---\nname: Coffee without sugar\n---\nbody').title).toBe('Coffee without sugar')
+    expect(memoryText('---\nname: coffee-order\ndescription: "Orders a flat white"\n---\nbody').title).toBe('Orders a flat white')
+    expect(memoryText('---\nname: coffee-order\n---\n').title).toBe('coffee order')
+  })
+  it('falls back to the first line with words after the front matter, like Hypersona names a text file', () => {
+    expect(memoryText('---\nmetadata: {}\n---\n\n# Sam is a sister\nBirthday 14 March'))
+      .toEqual({ title: 'Sam is a sister', text: 'Birthday 14 March' })
+    expect(memoryText('- Lives in Gent').title).toBe('Lives in Gent')
+  })
+  it('never shows the front matter fence as a title', () => {
+    expect(memoryText('---\n---\n').title).toBe('')
+    expect(memoryText('---').title).toBe('')
+    expect(memoryText(undefined).title).toBe('')
+  })
+  it('shortens a long title', () => {
+    expect(memoryText('x'.repeat(200)).title).toHaveLength(120)
+  })
+})
