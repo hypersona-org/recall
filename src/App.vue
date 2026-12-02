@@ -10,6 +10,7 @@ import ProjectView from './ProjectView.vue'
 import ProjectsView from './ProjectsView.vue'
 import TimelineView from './TimelineView.vue'
 import TodayView from './TodayView.vue'
+import SignedOut from './signed-out/SignedOut.vue'
 import { open, session, type Board } from './store'
 
 const board = shallowRef<Board>()
@@ -33,7 +34,6 @@ const making = ref<Making>()
 const newOpen = ref(false)
 const personaOpen = ref(false)
 const make = (what: Making) => { making.value = what; newOpen.value = false }
-const connect = (el: unknown) => { if (el) (el as { session: unknown }).session = session }
 const go = async (options: { persona?: 'ask', review?: boolean }) => { location.href = (await session.start(options)).href }
 const disconnect = async () => { await board.value?.disconnect(); location.reload() }
 const close = (event: MouseEvent) => {
@@ -45,7 +45,7 @@ addEventListener('click', close)
 <template>
   <div class="shell">
     <div class="glow" aria-hidden="true"></div>
-    <header class="bar">
+    <header v-if="board && !lost" class="bar">
       <a class="brand" href="#/today"><img :src="ICON" alt="" />Recall</a>
       <nav v-if="board" class="nav" aria-label="Recall">
         <a v-for="[id, label] in NAV" :key="id" :href="`#/${id}`" :aria-current="section === id ? 'page' : undefined">{{ label }}</a>
@@ -87,14 +87,7 @@ addEventListener('click', close)
     </header>
 
     <main v-if="opening" aria-busy="true"></main>
-    <main v-else-if="!board || lost" style="padding-top: 60px; max-width: 760px">
-      <span class="eyebrow"><span class="live"></span>Your agents, one board</span>
-      <h1>{{ lost ? 'Connect again' : 'Recall' }}</h1>
-      <p class="lede">Hand work to your agents and see it move while you are away. Tasks, asks and memories live in your own
-        Hypersona, so Claude, ChatGPT, Cursor or any agent you allow can pick them up. Agents may ask; only you answer.</p>
-      <hypersona-connect :ref="connect"></hypersona-connect>
-      <footer class="foot"><span>Synthetic data only in examples.</span><a href="https://github.com/hypersona-org/recall">Source on GitHub</a></footer>
-    </main>
+    <SignedOut v-else-if="!board || lost" :session="session" :lost="lost" />
     <template v-else>
       <TodayView v-if="page === 'today'" :board="board" />
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />
