@@ -17,7 +17,7 @@ export interface Review {
 export const reviewShape: ShapeBinding<Review> = {
   package: { slug: "board", version: "1.0.0" },
   name: "Review",
-  iri: "https://app.hypersona.org/shapes/laurens/board/1.0.0#Review",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.0.0#Review",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Review",
   properties: {
     run: {"iri":"https://app.hypersona.org/shapes/laurens/board#reviews","kind":"iri","required":true},

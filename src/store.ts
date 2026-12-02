@@ -3,7 +3,7 @@
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
 export { memoryText, safeLink } from './text'
 import { safeLink } from './text'
-import { OAuthSession, bearerFetch, createClient } from '@hypersona-org/sdk'
+import { OAuthSession, bearerFetch, compatibleWith, createClient } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type FileKind, type Row, type Synced } from '@hypersona-org/sdk/sync'
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { answerShape, type Answer } from './kinds/answer'
@@ -22,13 +22,13 @@ export type { Answer, Ask, Decision, Event, Line, LineReview, MemoryDetails, Pro
 export type Memory = FileData<MemoryDetails>
 
 export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
-const MEMORY = 'https://hypersona.org/shapehub/notes/1.1.0#Memory'
-const MEMORY_1_0 = 'https://hypersona.org/shapehub/notes/1.0.0#Memory'
+const MEMORY = 'https://hypersona.org/shapehub/notes@1.1.0#Memory'
+const MEMORY_1_0 = 'https://hypersona.org/shapehub/notes@1.0.0#Memory'
 /** The kinds an attachment can be, so the Open with menu knows which apps read it. */
 export const FILE_KINDS = {
-  Deck: 'https://hypersona.org/shapehub/docs/1.0.0#Deck',
-  Document: 'https://hypersona.org/shapehub/docs/1.0.0#Document',
-  Photo: 'https://hypersona.org/shapehub/journal/1.0.0#Photo',
+  Deck: 'https://hypersona.org/shapehub/docs@1.0.0#Deck',
+  Document: 'https://hypersona.org/shapehub/docs@1.0.0#Document',
+  Photo: 'https://hypersona.org/shapehub/journal@1.0.0#Photo',
 }
 
 const memoryKind: FileKind<MemoryDetails> = {
@@ -190,8 +190,10 @@ async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment>
   try {
     const response = await fetcher(iri, { method: 'HEAD', cache: 'no-store', credentials: 'omit' })
     const link = response.headers.get('Link') ?? ''
+    // The server names a kind in either spelling, todo/1.0.0#Todo or todo@1.0.0#Todo (THU-782): compare as shapes.
+    const linked = [...link.matchAll(/<([^>]+)>/g)].map((m) => m[1]!)
     const kind = (Object.keys(FILE_KINDS) as (keyof typeof FILE_KINDS)[])
-      .find((k) => link.includes(`<${FILE_KINDS[k]}>`))
+      .find((k) => linked.some((target) => compatibleWith(target, FILE_KINDS[k])))
     const title = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)/)?.[1] ?? fallback
     return { iri, title: title.replace(/\.(md|markdown)$/, ''), kind, mediaType: response.headers.get('Content-Type') ?? undefined }
   } catch {

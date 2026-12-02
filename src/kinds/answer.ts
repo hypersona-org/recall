@@ -12,7 +12,7 @@ export interface Answer {
 export const answerShape: ShapeBinding<Answer> = {
   package: { slug: "board", version: "1.0.0" },
   name: "Answer",
-  iri: "https://app.hypersona.org/shapes/laurens/board/1.0.0#Answer",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.0.0#Answer",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Answer",
   properties: {
     ask: {"iri":"https://app.hypersona.org/shapes/laurens/board#answers","kind":"iri","required":true},

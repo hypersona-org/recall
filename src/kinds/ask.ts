@@ -15,7 +15,7 @@ export interface Ask {
 export const askShape: ShapeBinding<Ask> = {
   package: { slug: "board", version: "1.0.0" },
   name: "Ask",
-  iri: "https://app.hypersona.org/shapes/laurens/board/1.0.0#Ask",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.0.0#Ask",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Ask",
   properties: {
     question: {"iri":"https://app.hypersona.org/shapes/laurens/board#question","kind":"string","required":true,"minLength":1},

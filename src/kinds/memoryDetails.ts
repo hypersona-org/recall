@@ -17,7 +17,7 @@ export interface MemoryDetails {
 export const memoryDetailsShape: ShapeBinding<MemoryDetails> = {
   package: { slug: "notes", version: "1.1.0" },
   name: "MemoryDetails",
-  iri: "https://hypersona.org/shapehub/notes/1.1.0#MemoryDetails",
+  iri: "https://hypersona.org/shapehub/notes@1.1.0#MemoryDetails",
   targetClass: "https://hypersona.org/ns/notes#MemoryDetails",
   properties: {
     kind: {"iri":"https://hypersona.org/ns/notes#memoryKind","kind":"enum","required":false,"values":{"Preference":"https://hypersona.org/ns/notes#Preference","Fact":"https://hypersona.org/ns/notes#Fact","Project":"https://hypersona.org/ns/notes#Project","Person":"https://hypersona.org/ns/notes#Person"}},
