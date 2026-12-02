@@ -39,10 +39,6 @@ jobs:
     concurrency:
       group: shapes-${{ matrix.name }}
       cancel-in-progress: false
-    env:
-      HYPERSONA_BASE_URL: ${{ matrix.base }}
-      HYPERSONA_PUBLISH_TOKEN: ${{ secrets[matrix.secret] }}
-      RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -50,34 +46,11 @@ jobs:
           node-version: 24.20.0
           cache: npm
       - run: npm ci
-      - name: Is the version published
-        id: published
-        run: |
-          address="$HYPERSONA_BASE_URL/shapes/$(jq -r .developer hypersona.json)/$(jq -r .publish.name hypersona.json)/$(jq -r .publish.version hypersona.json)"
-          # A draft answers at its address too, so ask for the version's status, which says draft or published.
-          status="$(curl -sf -H 'Accept: application/json' "$address" | jq -r '.status // empty' || true)"
-          if [ "$status" = published ]; then
-            echo "$address is already published. A version never changes, so there is nothing to check or publish."
-            echo "already=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Check
-        # A pull request from a fork gets no secrets, so the token is empty and nothing is sent.
-        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && github.event_name == 'pull_request'
-        run: npx hypersona shapes check
-      - name: Save as a draft
-        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && github.event_name != 'pull_request'
-        run: npx hypersona shapes publish --draft
-      - name: Release
-        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && env.RELEASE == 'true'
-        run: npx hypersona shapes release
-      # Each instance of the service learns a new version on its own, so the files of a version published a moment
-      # ago can still answer 404 for a short while: try for up to a minute.
-      - name: The app's binding matches what production serves
-        # The binding is read without a credential, so it can be checked only against a released version.
-        if: matrix.name == 'production' && github.event_name != 'pull_request' && (env.RELEASE == 'true' || steps.published.outputs.already == 'true')
-        run: |
-          for attempt in 1 2 3 4 5 6; do
-            if npx hypersona shapes pull --check; then exit 0; fi
-            sleep 10
-          done
-          exit 1
+      # Checks a pull request, saves main as a draft, releases a v tag, and leaves a published version alone. A pull
+      # request from a fork gets no secrets, so nothing is sent. The binding is read without a credential, so it is
+      # checked against production only, once the version is released.
+      - uses: hypersona-org/shapehub-action@8a76e11a6f5eda0d05619376694c62dc91c4ceea # main, until v1
+        with:
+          base: ${{ matrix.base }}
+          publish-key: ${{ secrets[matrix.secret] }}
+          verify-bindings: ${{ matrix.name == 'production' }}
