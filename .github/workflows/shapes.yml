@@ -35,6 +35,10 @@ jobs:
             base: https://app.staging.hypersona.org
             secret: HYPERSONA_STAGING_PUBLISH_TOKEN
     name: ${{ matrix.name }}
+    # A tag pushed with its main commit starts two runs: queue them per service, so the draft is saved before release.
+    concurrency:
+      group: shapes-${{ matrix.name }}
+      cancel-in-progress: false
     env:
       HYPERSONA_BASE_URL: ${{ matrix.base }}
       HYPERSONA_PUBLISH_TOKEN: ${{ secrets[matrix.secret] }}
@@ -50,8 +54,9 @@ jobs:
         id: published
         run: |
           address="$HYPERSONA_BASE_URL/shapes/$(jq -r .developer hypersona.json)/$(jq -r .publish.name hypersona.json)/$(jq -r .publish.version hypersona.json)"
-          # A draft answers only its own account, so an address that answers without a credential is published.
-          if curl -sf -o /dev/null "$address"; then
+          # A draft answers at its address too, so ask for the version's status, which says draft or published.
+          status="$(curl -sf -H 'Accept: application/json' "$address" | jq -r '.status // empty' || true)"
+          if [ "$status" = published ]; then
             echo "$address is already published. A version never changes, so there is nothing to check or publish."
             echo "already=true" >> "$GITHUB_OUTPUT"
           fi
