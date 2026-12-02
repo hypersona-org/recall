@@ -1,3 +1,59 @@
 # Recall
 
-A board you share with your agents, on Hypersona.
+A board you share with your agents, on [Hypersona](https://hypersona.org). Projects, tasks, the questions agents ask you, decisions and memory live in your own Hypersona, so Claude, ChatGPT, Cursor or any agent you allow over MCP works from the same board as you, whatever its vendor.
+
+- **Today.** Your day on one timeline: calendar events, what is due, what your agents finished and what they ask you.
+- **Projects and a board.** Each project has its tasks, progress, decisions, updates and attached documents, decks and photos. The board shows every task by where it stands; drag a card to hand it on.
+- **Agents ask, only you answer.** An ask and its answer are separate kinds, so Hypersona lets an agent ask while only this app, yours, can answer.
+- **Lines.** A line is work you hand to agents again and again, done the same way each time: what it is for, what agents read first (the project's spec, plus memories, documents and links), how it is done, the checks a result must pass and how often you review. Lines are yours; each project picks the lines it uses, and every task on a project's board is done through one line.
+- **Review.** When an agent delivers, the task waits in Review. Today shows each result with what the agent did, the line's checks to tick and the comments. Approve finishes the task; Send back posts your comment and gives the task back to the agent for its next run.
+- **Hand work to an agent.** Give a task to a named agent or let any agent claim it. Write `@claude` in an update and it waits in that agent's queue until it next checks in.
+- **Memory.** What your agents know about you, shared by all of them. Fix one and every agent sees the fix. Memories are sensitive: only agents you allowed read them.
+- **Open with.** An attached deck opens in Folio Slides, a document in Folio Docs, a photo in Chronicle.
+
+It runs at https://hypersona-org.github.io/recall/ against the production Hypersona. Hypersona does not run or wake agents: an agent reads the board when you or its schedule start it.
+
+## Run it
+
+You need Node 22 or later and an account on [app.hypersona.org](https://app.hypersona.org).
+
+1. `git clone https://github.com/hypersona-org/recall && cd recall && npm install`
+2. Register the app in the Developer area at `https://app.hypersona.org/admin/developer`: **Register an app**, **Hypersona hosts the client ID document**, redirect URI `http://localhost:5173/`.
+3. `echo "VITE_CLIENT_ID=<the client ID it shows>" > .env`
+4. `npm run dev`, open `http://localhost:5173/` and press **Connect with Hypersona**.
+
+Then connect an agent to Hypersona, allow it the board kinds, and ask it: "Claim the next open task on my Recall board and post updates as you go."
+
+## For agents: working a line
+
+A task with a `line` is done the way its line says. An agent that takes one:
+
+1. Reads the line (`Line`): its `purpose`, `instructions` and `checks`, then every `context` address and the project's `spec`, before it starts. If the line lists `agents`, only those take its tasks.
+2. Claims the task: `status` `Claimed`, `claimedBy` its own name. It posts `Update`s on the task as it works and an `Ask` when it needs the person.
+3. Writes one `Run` per attempt: `task`, `line`, `lineRevision` (the line's `revision`), `agent`, `outcome` (`Running`, then `Delivered` or `Failed`), `started`, `ended`, a plain `summary`, a `link` to the result (a pull request, a document) and `checksPassed`, the checks it says pass.
+4. Sets the task's status by the line's `review`: `EveryResult` means `Review`; `FirstResults` means `Review` until the person approved five results on the line, then `Done`; `NoReview` means `Done`.
+5. When a task comes back `Claimed` after a review, reads the person's `Review` (`verdict` `SentBack`) and its `comment`, an `Update` to the agent, and starts the next run from there.
+
+Only Recall writes `Review`s and `Answer`s: the person reviews and answers, agents do not.
+
+## The kinds
+
+`hypersona.json` names Recall's own `board` 1.0.0 package, and `shape/board.ttl` holds its kinds: `Project`, `Task`, `Update`, `Ask`, `Answer`, `Decision`, `Line`, `Run` and `Review`, with links between them and `attachment` links to anything else in the persona. The file uses relative IRIs (`<#Task>`, terms `<../board#>`), so it publishes to any Hypersona; `npx hypersona shapes build --base <url>` prints the package as it is sent there. Memories are Hypersona's own `Memory` kind (notes 1.1.0) and events its `Event` kind (calendar 1.0.0), both dependencies in the manifest.
+
+`.github/workflows/shapes.yml` checks the package on production for every pull request and change on `main`, and saves it on staging as a draft (`hypersona shapes publish --draft`), which only the developer's own account can use. A tag `v*` releases it: `hypersona shapes release` on staging and `hypersona shapes publish` on production, then checks that `src/kinds/` matches what production serves. The publish credentials are in the repository secrets. A published version never changes: to change the kinds, raise the version.
+
+`src/kinds/` is the typed bindings generated from what production serves, never written by hand:
+
+```shell
+npm run kinds   # hypersona shapes pull
+```
+
+## How it works
+
+- `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). Recall asks to keep the board kinds, lines, reviews and your answers, only to read asks, runs, events and attached files, and to keep memories. The person decides, kind by kind, and can switch persona or change Recall's access from the persona menu.
+- **Install it.** It is a PWA: add it to your home screen or install it from the browser's address bar, and the app opens offline too. `vite-plugin-pwa` writes the manifest and a service worker that caches only the app's own files and its fonts; your data syncs through `openSync`, never through that cache.
+- `openSync` keeps a copy of each kind on the device, shows each change at once and stores it in the background, also offline. A live stream shows what agents change within a moment.
+
+## Licence
+
+Apache-2.0. Synthetic data only in examples.

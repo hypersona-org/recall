@@ -1,0 +1,687 @@
+@prefix hsd:    <https://hypersona.org/sdk/domain#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix schema: <https://schema.org/> .
+# Terms stay in the package's vocabulary across versions; shapes belong to this version.
+@prefix bd:     <../board#> .
+@prefix board:  <#> .
+
+# A board that a person and their agents share (Recall). hypersona.json names it; the CLI resolves the relative IRIs against
+# the version's address on the Hypersona it is sent to. It lives in the person's persona, so any agent that
+# speaks MCP can join it, whatever its vendor, and the person turns one off on Hypersona.
+#
+# - A Project is one goal: its tasks, the members working on it, and its progress.
+# - A Task is work someone hands to someone: a person or an agent posts it, an agent claims it, works and leaves a
+#   result.
+# - An Update is a message on a task, or a mention of someone. An Update addressed to an agent (to) and not yet read
+#   (no readAt) is in that agent's queue: the agent finds it the next time it checks the board.
+# - An Ask is a question an agent puts to the person. An Answer is the person's reply. The kinds are apart so that a
+#   grant can let agents create Asks while only the person's own app may create Answers.
+# - A Decision records what was decided on a project or task, why, and by whom, often from an answered Ask.
+# - A Line is one kind of work agents take tasks from: how it is done, the context agents read first, the checks a good
+#   result passes, which agents may take its tasks, and whether results wait for the person's review. A line belongs
+#   to the person, not to one project: a project lists the lines it uses, and a task names the line it is done through.
+# - A Run is one attempt at a task by an agent: what it did, a link to what it made, and the checks it says pass.
+# - A Review is the person's verdict on a run: approved, or sent back. The note that goes with a send-back is an Update
+#   to the agent, so it reads like a comment and waits in the agent's queue. Runs and reviews are apart so that a grant
+#   can let agents write runs while only the person's own app writes reviews.
+#
+# Projects, tasks, updates (which double as comments) and decisions can attach anything else in the persona by its
+# address: a document, a deck, a photo, a file. The attached resource keeps its own kind and access, so a member that
+# may not read it learns only its address.
+#
+# Members are named by the name they go by on the board, such as "you", "claude" or "claude-code". Hypersona does not
+# run, schedule or wake agents: a repeating task is a rule the board app or the agent reads.
+
+
+board:ProjectStage a hsd:Enumeration ;
+    rdfs:label "ProjectStage" ;
+    hsd:member bd:Idea, bd:Planning, bd:Building, bd:Finished .
+bd:Idea rdfs:label "Idea" .
+bd:Planning rdfs:label "Planning" .
+bd:Building rdfs:label "Building" .
+bd:Finished rdfs:label "Finished" .
+
+board:Project a hsd:Shape ;
+    hsd:name "Project" ;
+    rdfs:label "Project" ;
+    hsd:targetClass bd:Project ;
+    hsd:property board:Project-name, board:Project-description, board:Project-stage, board:Project-member,
+        board:Project-due, board:Project-attachment, board:Project-line, board:Project-spec, board:Project-from,
+        board:Project-dateCreated, board:Project-dateModified .
+
+board:Project-name a hsd:Property ;
+    rdfs:label "name" ;
+    hsd:path schema:name ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+# The goal, in a sentence.
+board:Project-description a hsd:Property ;
+    rdfs:label "description" ;
+    hsd:path schema:description ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+board:Project-stage a hsd:Property ;
+    rdfs:label "stage" ;
+    hsd:path bd:stage ;
+    hsd:enumeration board:ProjectStage ;
+    hsd:maxCount 1 .
+
+# The members working on it, by their board name.
+board:Project-member a hsd:Property ;
+    rdfs:label "members" ;
+    hsd:path bd:member ;
+    hsd:datatype xsd:string ;
+    hsd:minLength 1 .
+
+board:Project-due a hsd:Property ;
+    rdfs:label "due" ;
+    hsd:path schema:endDate ;
+    hsd:datatype xsd:date ;
+    hsd:maxCount 1 .
+
+# Documents, decks, photos or files in the persona, by address.
+board:Project-attachment a hsd:Property ;
+    rdfs:label "attachments" ;
+    hsd:path bd:attachment ;
+    hsd:uri true .
+
+# The Lines this project uses, by address. A task added to the project can go through one of them.
+board:Project-line a hsd:Property ;
+    rdfs:label "lines" ;
+    hsd:path bd:line ;
+    hsd:uri true .
+
+# The project's spec, such as a document in the persona or a file in a repository, by address. Every line used in the
+# project gives it to agents as context.
+board:Project-spec a hsd:Property ;
+    rdfs:label "spec" ;
+    hsd:path bd:spec ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Project-from a hsd:Property ;
+    rdfs:label "from" ;
+    hsd:path bd:from ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Project-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Project-dateModified a hsd:Property ;
+    rdfs:label "dateModified" ;
+    hsd:path schema:dateModified ;
+    hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+
+board:TaskStatus a hsd:Enumeration ;
+    rdfs:label "TaskStatus" ;
+    hsd:member bd:Open, bd:Claimed, bd:Review, bd:Done, bd:Dropped .
+bd:Open rdfs:label "Open" .
+bd:Claimed rdfs:label "Claimed" .
+# A result waits for the person's review.
+bd:Review rdfs:label "Review" .
+bd:Done rdfs:label "Done" .
+bd:Dropped rdfs:label "Dropped" .
+
+board:Task a hsd:Shape ;
+    hsd:name "Task" ;
+    rdfs:label "Task" ;
+    hsd:targetClass bd:Task ;
+    hsd:property board:Task-name, board:Task-description, board:Task-status, board:Task-from, board:Task-for,
+        board:Task-claimedBy, board:Task-project, board:Task-line, board:Task-command, board:Task-repeats, board:Task-due,
+        board:Task-result, board:Task-attachment, board:Task-dateCreated, board:Task-dateModified .
+
+board:Task-name a hsd:Property ;
+    rdfs:label "name" ;
+    hsd:path schema:name ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Task-description a hsd:Property ;
+    rdfs:label "description" ;
+    hsd:path schema:description ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+board:Task-status a hsd:Property ;
+    rdfs:label "status" ;
+    hsd:path bd:status ;
+    hsd:enumeration board:TaskStatus ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+# Who posted it.
+board:Task-from a hsd:Property ;
+    rdfs:label "from" ;
+    hsd:path bd:from ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+# Who it is for. Absent: anyone on the board may claim it.
+board:Task-for a hsd:Property ;
+    rdfs:label "for" ;
+    hsd:path bd:for ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Task-claimedBy a hsd:Property ;
+    rdfs:label "claimedBy" ;
+    hsd:path bd:claimedBy ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+# The Project it belongs to, by address.
+board:Task-project a hsd:Property ;
+    rdfs:label "project" ;
+    hsd:path bd:project ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+# The Line it is done through, by address: its instructions, context and checks.
+board:Task-line a hsd:Property ;
+    rdfs:label "line" ;
+    hsd:path bd:line ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+# A saved command to follow, such as "/review": the name of an agent skill (notes AgentSkill) in the persona.
+board:Task-command a hsd:Property ;
+    rdfs:label "command" ;
+    hsd:path bd:command ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+# How it repeats, as an iCalendar RRULE such as "FREQ=WEEKLY;BYDAY=SU". The board makes the next one when it is due.
+board:Task-repeats a hsd:Property ;
+    rdfs:label "repeats" ;
+    hsd:path bd:repeats ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Task-due a hsd:Property ;
+    rdfs:label "due" ;
+    hsd:path schema:scheduledTime ;
+    hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+
+# What came of it, in plain words, or the address of what it made.
+board:Task-result a hsd:Property ;
+    rdfs:label "result" ;
+    hsd:path schema:result ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+# Documents, decks, photos or files in the persona that the task needs or made, by address.
+board:Task-attachment a hsd:Property ;
+    rdfs:label "attachments" ;
+    hsd:path bd:attachment ;
+    hsd:uri true .
+
+board:Task-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Task-dateModified a hsd:Property ;
+    rdfs:label "dateModified" ;
+    hsd:path schema:dateModified ;
+    hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+
+board:Update a hsd:Shape ;
+    hsd:name "Update" ;
+    rdfs:label "Update" ;
+    hsd:targetClass bd:Update ;
+    hsd:property board:Update-text, board:Update-from, board:Update-to, board:Update-task, board:Update-project,
+        board:Update-attachment, board:Update-readAt, board:Update-dateCreated .
+
+board:Update-text a hsd:Property ;
+    rdfs:label "text" ;
+    hsd:path schema:text ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Update-from a hsd:Property ;
+    rdfs:label "from" ;
+    hsd:path bd:from ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+# Who it is addressed to. Until readAt is set, it waits in their queue.
+board:Update-to a hsd:Property ;
+    rdfs:label "to" ;
+    hsd:path bd:to ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Update-task a hsd:Property ;
+    rdfs:label "task" ;
+    hsd:path bd:task ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Update-project a hsd:Property ;
+    rdfs:label "project" ;
+    hsd:path bd:project ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Update-attachment a hsd:Property ;
+    rdfs:label "attachments" ;
+    hsd:path bd:attachment ;
+    hsd:uri true .
+
+board:Update-readAt a hsd:Property ;
+    rdfs:label "readAt" ;
+    hsd:path bd:readAt ;
+    hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+
+board:Update-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Ask a hsd:Shape ;
+    hsd:name "Ask" ;
+    rdfs:label "Ask" ;
+    hsd:targetClass bd:Ask ;
+    hsd:property board:Ask-question, board:Ask-from, board:Ask-task, board:Ask-options, board:Ask-attachment,
+        board:Ask-dateCreated .
+
+board:Ask-question a hsd:Property ;
+    rdfs:label "question" ;
+    hsd:path bd:question ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Ask-from a hsd:Property ;
+    rdfs:label "from" ;
+    hsd:path bd:from ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Ask-task a hsd:Property ;
+    rdfs:label "task" ;
+    hsd:path bd:task ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+# Answers the agent offers, such as "Yes, push it" and "No". The person may also answer in their own words.
+board:Ask-options a hsd:Property ;
+    rdfs:label "options" ;
+    hsd:path bd:option ;
+    hsd:datatype xsd:string ;
+    hsd:minLength 1 .
+
+# What the ask is about, such as a draft deck to look at, by address.
+board:Ask-attachment a hsd:Property ;
+    rdfs:label "attachments" ;
+    hsd:path bd:attachment ;
+    hsd:uri true .
+
+board:Ask-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Answer a hsd:Shape ;
+    hsd:name "Answer" ;
+    rdfs:label "Answer" ;
+    hsd:targetClass bd:Answer ;
+    hsd:property board:Answer-ask, board:Answer-text, board:Answer-dateCreated .
+
+board:Answer-ask a hsd:Property ;
+    rdfs:label "ask" ;
+    hsd:path bd:answers ;
+    hsd:uri true ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Answer-text a hsd:Property ;
+    rdfs:label "text" ;
+    hsd:path schema:text ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Answer-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Decision a hsd:Shape ;
+    hsd:name "Decision" ;
+    rdfs:label "Decision" ;
+    hsd:targetClass bd:Decision ;
+    hsd:property board:Decision-text, board:Decision-because, board:Decision-decidedBy, board:Decision-project,
+        board:Decision-task, board:Decision-ask, board:Decision-attachment, board:Decision-dateCreated .
+
+# What was decided, in a sentence.
+board:Decision-text a hsd:Property ;
+    rdfs:label "text" ;
+    hsd:path schema:text ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Decision-because a hsd:Property ;
+    rdfs:label "because" ;
+    hsd:path bd:because ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+board:Decision-decidedBy a hsd:Property ;
+    rdfs:label "decidedBy" ;
+    hsd:path bd:decidedBy ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Decision-project a hsd:Property ;
+    rdfs:label "project" ;
+    hsd:path bd:project ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Decision-task a hsd:Property ;
+    rdfs:label "task" ;
+    hsd:path bd:task ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+# The Ask it settles, when it came from one.
+board:Decision-ask a hsd:Property ;
+    rdfs:label "ask" ;
+    hsd:path bd:settles ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Decision-attachment a hsd:Property ;
+    rdfs:label "attachments" ;
+    hsd:path bd:attachment ;
+    hsd:uri true .
+
+board:Decision-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:LineReview a hsd:Enumeration ;
+    rdfs:label "LineReview" ;
+    hsd:member bd:EveryResult, bd:FirstResults, bd:NoReview .
+# Every result waits in Review until the person approves it.
+bd:EveryResult rdfs:label "EveryResult" .
+# The first five results wait for review; once five are approved, results go straight to Done.
+bd:FirstResults rdfs:label "FirstResults" .
+# Results go straight to Done.
+bd:NoReview rdfs:label "NoReview" .
+
+board:Line a hsd:Shape ;
+    hsd:name "Line" ;
+    rdfs:label "Line" ;
+    hsd:targetClass bd:Line ;
+    hsd:property board:Line-name, board:Line-purpose, board:Line-instructions, board:Line-context, board:Line-check,
+        board:Line-agent, board:Line-review, board:Line-revision, board:Line-from, board:Line-dateCreated,
+        board:Line-dateModified .
+
+board:Line-name a hsd:Property ;
+    rdfs:label "name" ;
+    hsd:path schema:name ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+# One sentence agents and the person read first.
+board:Line-purpose a hsd:Property ;
+    rdfs:label "purpose" ;
+    hsd:path schema:description ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+# How the work is done, in Markdown. Agents follow it.
+board:Line-instructions a hsd:Property ;
+    rdfs:label "instructions" ;
+    hsd:path bd:instructions ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+# What agents read before they start a task, by address: memories, documents, links. The spec of the task's project
+# comes with it too.
+board:Line-context a hsd:Property ;
+    rdfs:label "context" ;
+    hsd:path bd:context ;
+    hsd:uri true .
+
+# What a good result looks like, one check each. The person ticks them when they review.
+board:Line-check a hsd:Property ;
+    rdfs:label "checks" ;
+    hsd:path bd:check ;
+    hsd:datatype xsd:string ;
+    hsd:minLength 1 .
+
+# The agents that may take its tasks, by their board name. Absent: any agent on the board.
+board:Line-agent a hsd:Property ;
+    rdfs:label "agents" ;
+    hsd:path bd:agent ;
+    hsd:datatype xsd:string ;
+    hsd:minLength 1 .
+
+board:Line-review a hsd:Property ;
+    rdfs:label "review" ;
+    hsd:path bd:review ;
+    hsd:enumeration board:LineReview ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+# Goes up by one each time the line changes, so a run can say which version it followed.
+board:Line-revision a hsd:Property ;
+    rdfs:label "revision" ;
+    hsd:path bd:revision ;
+    hsd:datatype xsd:integer ;
+    hsd:maxCount 1 .
+
+board:Line-from a hsd:Property ;
+    rdfs:label "from" ;
+    hsd:path bd:from ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Line-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Line-dateModified a hsd:Property ;
+    rdfs:label "dateModified" ;
+    hsd:path schema:dateModified ;
+    hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+
+board:RunOutcome a hsd:Enumeration ;
+    rdfs:label "RunOutcome" ;
+    hsd:member bd:Running, bd:Delivered, bd:Failed .
+# The agent is still working.
+bd:Running rdfs:label "Running" .
+# The agent finished and left a result.
+bd:Delivered rdfs:label "Delivered" .
+# The agent stopped without a result it stands behind.
+bd:Failed rdfs:label "Failed" .
+
+board:Run a hsd:Shape ;
+    hsd:name "Run" ;
+    rdfs:label "Run" ;
+    hsd:targetClass bd:Run ;
+    hsd:property board:Run-task, board:Run-line, board:Run-lineRevision, board:Run-agent, board:Run-outcome,
+        board:Run-summary, board:Run-link, board:Run-checkPassed, board:Run-started, board:Run-ended .
+
+board:Run-task a hsd:Property ;
+    rdfs:label "task" ;
+    hsd:path bd:task ;
+    hsd:uri true ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Run-line a hsd:Property ;
+    rdfs:label "line" ;
+    hsd:path bd:line ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+# The line's revision the agent followed.
+board:Run-lineRevision a hsd:Property ;
+    rdfs:label "lineRevision" ;
+    hsd:path bd:lineRevision ;
+    hsd:datatype xsd:integer ;
+    hsd:maxCount 1 .
+
+board:Run-agent a hsd:Property ;
+    rdfs:label "agent" ;
+    hsd:path bd:agent ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Run-outcome a hsd:Property ;
+    rdfs:label "outcome" ;
+    hsd:path bd:outcome ;
+    hsd:enumeration board:RunOutcome ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+# What the agent did, in plain words.
+board:Run-summary a hsd:Property ;
+    rdfs:label "summary" ;
+    hsd:path schema:text ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+# What it made, such as a pull request, by address.
+board:Run-link a hsd:Property ;
+    rdfs:label "link" ;
+    hsd:path schema:url ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+# The line's checks the agent says this run passes, word for word.
+board:Run-checkPassed a hsd:Property ;
+    rdfs:label "checksPassed" ;
+    hsd:path bd:checkPassed ;
+    hsd:datatype xsd:string ;
+    hsd:minLength 1 .
+
+board:Run-started a hsd:Property ;
+    rdfs:label "started" ;
+    hsd:path schema:startTime ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Run-ended a hsd:Property ;
+    rdfs:label "ended" ;
+    hsd:path schema:endTime ;
+    hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+
+board:ReviewVerdict a hsd:Enumeration ;
+    rdfs:label "ReviewVerdict" ;
+    hsd:member bd:Approved, bd:SentBack .
+bd:Approved rdfs:label "Approved" .
+bd:SentBack rdfs:label "SentBack" .
+
+board:Review a hsd:Shape ;
+    hsd:name "Review" ;
+    rdfs:label "Review" ;
+    hsd:targetClass bd:Review ;
+    hsd:property board:Review-run, board:Review-task, board:Review-verdict, board:Review-checkConfirmed,
+        board:Review-comment, board:Review-dateCreated .
+
+board:Review-run a hsd:Property ;
+    rdfs:label "run" ;
+    hsd:path bd:reviews ;
+    hsd:uri true ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Review-task a hsd:Property ;
+    rdfs:label "task" ;
+    hsd:path bd:task ;
+    hsd:uri true ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Review-verdict a hsd:Property ;
+    rdfs:label "verdict" ;
+    hsd:path bd:verdict ;
+    hsd:enumeration board:ReviewVerdict ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+# The line's checks the person confirmed, word for word.
+board:Review-checkConfirmed a hsd:Property ;
+    rdfs:label "checksConfirmed" ;
+    hsd:path bd:checkConfirmed ;
+    hsd:datatype xsd:string ;
+    hsd:minLength 1 .
+
+# The Update that carries the person's comment, when there is one.
+board:Review-comment a hsd:Property ;
+    rdfs:label "comment" ;
+    hsd:path bd:comment ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Review-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
