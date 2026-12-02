@@ -1,8 +1,10 @@
-# The board shape package (Project, Task, Update, Ask, Answer, Decision, Line, Run, Review), from hypersona.json.
-# - Pull requests and main: the package is checked on production, and saved as a draft on staging, which only the
-#   developer's own account can use. Publishing the draft again replaces it, so every change is tried there first.
-# - A tag (v*): the version is released. Staging fixes its draft; production publishes it. A published version never
-#   changes, so a version that is already there is left alone. Then the app's binding must match what production serves.
+# The board shape package (Project, Task, Update, Ask, Answer, Decision, Line, Run, Review), from hypersona.json, on
+# staging and production alike.
+# - Pull requests: the package is checked. Nothing is saved.
+# - Main: the package is saved as a draft, which only the developer's own account can use. Saving it again replaces
+#   it, so the developer tries every change with the app on both services before anyone else can use it.
+# - A tag (v*): the draft is saved once more from the tagged commit and released as the version, which never changes.
+#   A version that is already there is left alone. Then the app's binding must match what production serves.
 # Secrets: HYPERSONA_PUBLISH_TOKEN (production) and HYPERSONA_STAGING_PUBLISH_TOKEN (staging), publish credentials
 # from the developer area, both for the developer named in hypersona.json.
 name: Shapes
@@ -33,6 +35,10 @@ jobs:
             base: https://app.staging.hypersona.org
             secret: HYPERSONA_STAGING_PUBLISH_TOKEN
     name: ${{ matrix.name }}
+    # A tag pushed with its main commit starts two runs: queue them per service, so the draft is saved before release.
+    concurrency:
+      group: shapes-${{ matrix.name }}
+      cancel-in-progress: false
     env:
       HYPERSONA_BASE_URL: ${{ matrix.base }}
       HYPERSONA_PUBLISH_TOKEN: ${{ secrets[matrix.secret] }}
@@ -48,28 +54,27 @@ jobs:
         id: published
         run: |
           address="$HYPERSONA_BASE_URL/shapes/$(jq -r .developer hypersona.json)/$(jq -r .publish.name hypersona.json)/$(jq -r .publish.version hypersona.json)"
-          # A draft answers only its own account, so an address that answers without a credential is published.
-          if curl -sf -o /dev/null "$address"; then
+          # A draft answers at its address too, so ask for the version's status, which says draft or published.
+          status="$(curl -sf -H 'Accept: application/json' "$address" | jq -r '.status // empty' || true)"
+          if [ "$status" = published ]; then
             echo "$address is already published. A version never changes, so there is nothing to check or publish."
             echo "already=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Check
-        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && matrix.name == 'production' && env.RELEASE != 'true'
+        # A pull request from a fork gets no secrets, so the token is empty and nothing is sent.
+        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && github.event_name == 'pull_request'
         run: npx hypersona shapes check
       - name: Save as a draft
-        # A pull request from a fork gets no secrets, so the token is empty and nothing is sent.
-        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && matrix.name == 'staging' && env.RELEASE != 'true'
+        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && github.event_name != 'pull_request'
         run: npx hypersona shapes publish --draft
-      - name: Release on staging
-        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && matrix.name == 'staging' && env.RELEASE == 'true'
+      - name: Release
+        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && env.RELEASE == 'true'
         run: npx hypersona shapes release
-      - name: Publish on production
-        if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true' && matrix.name == 'production' && env.RELEASE == 'true'
-        run: npx hypersona shapes publish
       # Each instance of the service learns a new version on its own, so the files of a version published a moment
       # ago can still answer 404 for a short while: try for up to a minute.
       - name: The app's binding matches what production serves
-        if: matrix.name == 'production' && env.RELEASE == 'true'
+        # The binding is read without a credential, so it can be checked only against a released version.
+        if: matrix.name == 'production' && github.event_name != 'pull_request' && (env.RELEASE == 'true' || steps.published.outputs.already == 'true')
         run: |
           for attempt in 1 2 3 4 5 6; do
             if npx hypersona shapes pull --check; then exit 0; fi
