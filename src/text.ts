@@ -1,0 +1,39 @@
+// Pure helpers for text and links that agents and people write, with no browser or SDK dependency.
+
+/**
+ * A memory as a person reads it: a title and the text under it. A memory saved as Markdown may open with YAML front
+ * matter (between two lines of `---`). Its `title`, `name` or `description` is then the title, and the front matter is
+ * not shown. Otherwise the title is the first line with words, without Markdown marks (`#`, `>`, `*`,
+ * `-`), which is how Hypersona names a text file.
+ */
+export function memoryText(body: string | undefined): { title: string, text: string } {
+  let rest = (body ?? '').replace(/^\uFEFF/, '')
+  let named: string | undefined
+  const front = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(rest)
+  if (front) {
+    rest = rest.slice(front[0].length)
+    const field = (key: string) => new RegExp(`^${key}:[ \\t]*(.*)$`, 'mi').exec(front[1])?.[1].trim().replace(/^(['"])(.*)\1$/, '$2')
+    // A `name` can be a slug (`launch-plans`); a one-line `description` then reads better.
+    const name = field('name')
+    const slug = name && !/\s/.test(name) ? name : undefined
+    named = field('title') || (slug ? undefined : name) || field('description') || slug?.replace(/[-_]+/g, ' ') || undefined
+  }
+  const lines = rest.split(/\r?\n/).map((l) => l.replace(/^[#>*\-\s]+/, '').trim()).filter(Boolean)
+  const title = named ?? lines[0] ?? ''
+  const text = (named ? lines : lines.slice(1)).join(' ')
+  return { title: title.length > 120 ? `${title.slice(0, 119).trimEnd()}…` : title, text }
+}
+
+/**
+ * A link from agent-written data that the screens may open: https only, or http on this machine. Anything else, such as
+ * a javascript: or data: address, which a shape's uri type still accepts, gives undefined and is not shown as a link.
+ */
+export function safeLink(url: string | undefined): string | undefined {
+  if (!url) return undefined
+  try {
+    const u = new URL(url)
+    if (u.protocol === 'https:') return u.href
+    if (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return u.href
+  } catch { /* not an address */ }
+  return undefined
+}

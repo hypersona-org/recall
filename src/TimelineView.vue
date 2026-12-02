@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { clock, colour, type Board } from './store'
+import { clock, colour, type Board, memoryText } from './store'
 
 const props = defineProps<{ board: Board }>()
 type Entry = { key: string, at: string, who: string, text: string, where?: string, tone: string, kind: string }
@@ -16,7 +16,7 @@ const entries = computed<Entry[]>(() => {
     ...b.asks.value.map((a) => ({ key: a.key, at: a.data.dateCreated, who: a.data.from, text: `Asked: ${a.data.question}`, where: taskProject(a.data.task), tone: 'amber', kind: 'Ask' })),
     ...b.answers.value.map((a) => ({ key: a.key, at: a.data.dateCreated, who: 'you', text: `Answered: ${a.data.text}`, tone: 'violet', kind: 'Answer' })),
     ...b.decisions.value.map((d) => ({ key: d.key, at: d.data.dateCreated, who: d.data.decidedBy, text: `Decided: ${d.data.text}`, where: projectName(d.data.project), tone: 'green', kind: 'Decision' })),
-    ...b.memories.value.filter((m) => m.data.learned).map((m) => ({ key: m.key, at: m.data.learned!, who: m.data.writer ?? 'you', text: `Remembered: ${m.data.body.split('\n')[0]}`, where: 'Memory', tone: 'rose', kind: 'Memory' })),
+    ...b.memories.value.filter((m) => m.data.learned).map((m) => ({ key: m.key, at: m.data.learned!, who: m.data.writer ?? 'you', text: `Remembered: ${memoryText(m.data.body).title}`, where: 'Memory', tone: 'rose', kind: 'Memory' })),
   ].sort((x, y) => y.at.localeCompare(x.at))
 })
 const who = ref('')

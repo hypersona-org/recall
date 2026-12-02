@@ -3,7 +3,7 @@
 // (runs, comments and reviews), and the review at the bottom while a result waits for one.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
-import { clock, colour, column, commentsOn, lineOf, passes, review, runsOf, safeLink, type Attachment, type Board, type Task } from './store'
+import { clock, colour, column, commentsOn, lineOf, passes, review, runsOf, safeLink, type Attachment, type Board, type Task, memoryText } from './store'
 
 const props = defineProps<{ board: Board, task: Row<Task> }>()
 const emit = defineEmits<{ close: [] }>()
@@ -25,7 +25,10 @@ watchEffect(async () => {
 })
 const attached = ref<Attachment[]>([])
 watchEffect(async () => { attached.value = await Promise.all((props.task.data.attachments ?? []).map((iri) => props.board.describe(iri))) })
-const memoryTitle = (a: Attachment) => props.board.rows.memories.value.find((m) => m.key === a.iri)?.data.body?.slice(0, 32) ?? a.title
+const memoryTitle = (a: Attachment) => {
+  const m = props.board.rows.memories.value.find((r) => r.key === a.iri)
+  return m ? memoryText(m.data.body).title.slice(0, 32) : a.title
+}
 
 type Entry = { at: string, kind: 'event' | 'run' | 'comment', who: string, text: string, key: string, tag?: [string, string], extra?: { passed: number, total: number }, link?: string }
 const sentBack = computed(() => new Map(props.board.rows.reviews.value.filter((r) => r.data.task === props.task.key).map((r) => [r.data.comment ?? r.key, r])))

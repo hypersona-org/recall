@@ -9,7 +9,8 @@
     "dev": "vite --port 5173 --strictPort",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview --port 5173 --strictPort",
-    "kinds": "hypersona shapes pull"
+    "kinds": "hypersona shapes pull",
+    "test": "vitest run"
   },
   "dependencies": {
     "@hypersona-org/sdk": "0.2.0",
@@ -22,6 +23,7 @@
     "typescript": "^5.9.3",
     "vite": "^7.2.4",
     "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^3.2.4",
     "vue-tsc": "^3.1.5"
   }
 }

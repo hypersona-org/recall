@@ -52,7 +52,7 @@ addEventListener('click', close)
       </nav>
       <div class="right">
         <template v-if="board">
-          <div style="position: relative" data-menu>
+          <div class="menu-anchor" data-menu>
             <button class="persona" type="button" :aria-expanded="personaOpen" @click="personaOpen = !personaOpen">
               <span class="dot">{{ board.name[0]?.toUpperCase() }}</span>
               <span><b>{{ board.name }}</b><small>Hypersona persona</small></span>
@@ -65,7 +65,7 @@ addEventListener('click', close)
               <button role="menuitem" type="button" @click="disconnect"><span class="grow"><b>Disconnect</b><small>Recall forgets this device's copy</small></span></button>
             </div>
           </div>
-          <div style="position: relative" data-menu>
+          <div class="menu-anchor" data-menu>
             <button class="primary big" type="button" :aria-expanded="newOpen" @click="newOpen = !newOpen">＋ New <span aria-hidden="true" style="opacity: 0.6">│ ▾</span></button>
             <div v-if="newOpen" class="menu glass" role="menu">
               <button role="menuitem" type="button" @click="make('task')">

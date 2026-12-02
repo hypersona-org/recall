@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import ReviewCard from './ReviewCard.vue'
-import { ago, clock, colour, isToday, lastRun, tone, type Board } from './store'
+import { ago, clock, colour, isToday, lastRun, tone, type Board, memoryText } from './store'
 
 const props = defineProps<{ board: Board }>()
 const now = ref(new Date())
@@ -92,7 +92,7 @@ const away = computed(() => {
     ...props.board.rows.updates.value.filter((u) => u.data.from !== 'you' && u.data.dateCreated > since)
       .map((u) => ({ key: u.key, who: u.data.from, text: u.data.text, where: projectName(u.data.project), at: u.data.dateCreated })),
     ...props.board.rows.memories.value.filter((m) => m.data.writer && m.data.writer !== 'you' && (m.data.learned ?? '') > since)
-      .map((m) => ({ key: m.key, who: m.data.writer!, text: `Saved a memory: ${m.data.body}`, where: 'Memory', at: m.data.learned! })),
+      .map((m) => ({ key: m.key, who: m.data.writer!, text: `Saved a memory: ${memoryText(m.data.body).title}`, where: 'Memory', at: m.data.learned! })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5)
 })
 const summary = computed(() => {

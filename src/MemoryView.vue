@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Making } from './Compose.vue'
-import { ago, colour, type Board, type MemoryDetails } from './store'
+import { ago, colour, type Board, type MemoryDetails, memoryText } from './store'
 
 const props = defineProps<{ board: Board }>()
 defineEmits<{ make: [Making] }>()
@@ -18,7 +18,7 @@ const filter = ref<Kind | ''>('')
 const shown = computed(() => all.value.filter((m) => !filter.value || m.kind === filter.value))
 const count = (k: Kind | '') => all.value.filter((m) => !k || m.kind === k).length
 /** The first line of a memory, without Markdown heading marks, is what the row shows. */
-const firstLine = (body: string) => body.trim().split('\n')[0].replace(/^#+\s*/, '')
+const firstLine = (body: string) => memoryText(body).title
 
 const editing = ref<string>()
 const draft = ref('')
