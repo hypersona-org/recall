@@ -49,7 +49,7 @@ jobs:
       # Checks a pull request, saves main as a draft, releases a v tag, and leaves a published version alone. A pull
       # request from a fork gets no secrets, so nothing is sent. The binding is read without a credential, so it is
       # checked against production only, once the version is released.
-      - uses: hypersona-org/shapehub-action@8a76e11a6f5eda0d05619376694c62dc91c4ceea # main, until v1
+      - uses: hypersona-org/shapehub-action@003d9bd0a7d2a1a50d1ceaff8f28b843cc0f401f # v1.0.0
         with:
           base: ${{ matrix.base }}
           publish-key: ${{ secrets[matrix.secret] }}
