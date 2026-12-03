@@ -13,6 +13,8 @@ A board you share with your agents, on [Hypersona](https://hypersona.org). Proje
 
 It runs at https://recall.hypersona.org against the production Hypersona. Hypersona does not run or wake agents: an agent reads the board when you or its schedule start it.
 
+**Its own client ID.** The app's client ID is `https://recall.hypersona.org/client.json`, a client ID document the build writes next to the app ([`scripts/client-document.mjs`](scripts/client-document.mjs)): the name, the logo, the terms and privacy notice, and the one redirect address `https://recall.hypersona.org/`. `.github/workflows/pages.yml` builds it for `PUBLIC_URL` on every push to `main`. Hypersona reads it when someone connects, so the app needs no client ID that Hypersona hosts. A local run is the exception: Hypersona only reads documents from a public `https` address, so `VITE_CLIENT_ID` names a registration for `http://localhost:5173/` instead.
+
 ## Run it
 
 You need Node 22 or later and an account on [app.hypersona.org](https://app.hypersona.org).
