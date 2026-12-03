@@ -37,10 +37,13 @@ const memoryKind: FileKind<MemoryDetails> = {
 const oldMemoryKind: FileKind<Record<string, never>> = { iri: MEMORY_1_0, name: 'Memory', mediaType: 'text/markdown' }
 
 const CHANGE = ['read', 'create', 'modify', 'delete'] as const
+// Sign-in sends the person back to the app's root. The app's client ID is the address of the client ID document it
+// serves next to it (scripts/client-document.mjs), unless VITE_CLIENT_ID names another, such as a local registration.
+const REDIRECT_URI = new URL(import.meta.env.BASE_URL, location.origin).href
 export const session = new OAuthSession({
   issuer: BASE,
-  clientId: import.meta.env.VITE_CLIENT_ID,
-  redirectUri: new URL(import.meta.env.BASE_URL, location.origin).href,
+  clientId: import.meta.env.VITE_CLIENT_ID || new URL('client.json', REDIRECT_URI).href,
+  redirectUri: REDIRECT_URI,
   store: localStorage,
   // The consent page shows one purpose for the whole request, so the server refuses two different ones: name it once.
   access: [

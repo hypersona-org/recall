@@ -1,11 +1,13 @@
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { clientDocument } from './scripts/client-document.mjs'
 
 // The app is served from the root of https://recall.hypersona.org/. BASE_PATH serves it from a subpath instead.
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [
+    clientDocument('Recall'),
     vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('hypersona-') } } }),
     VitePWA({
       // Installable, and the app shell opens offline. Only the build's own files and the fonts are cached: the data
