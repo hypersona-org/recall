@@ -24,7 +24,7 @@ const projectName = (key?: string) => props.board.rows.projects.value.find((p) =
 const lineName = (t: Row<Task>) => lineOf(props.board, t.data.line)?.data.name
 
 const opened = ref<string>()
-const openTask = computed(() => props.board.rows.tasks.value.find((t) => t.key === opened.value))
+const openTask = computed(() => props.board.rows.tasks.value.find((t) => opened.value !== undefined && t.key === props.board.tasks.currentKey(opened.value)))
 
 const dragged = ref<string>()
 function drop(c: Column) {
@@ -52,7 +52,7 @@ function meta(t: Row<Task>, c: Column) {
   <div class="columns">
     <section v-for="[c, label, dot] in COLUMNS" :key="c" class="col" :class="{ shown: shown === c }" @dragover.prevent @drop="drop(c)">
       <header><span class="dot" :style="{ background: dot }"></span><h2>{{ label }}</h2><span class="count">{{ count(c) }}</span></header>
-      <article v-for="t in inColumn(c)" :key="t.key" class="card tcard" :class="{ picked: opened === t.key, review: c === 'Review' }" draggable="true"
+      <article v-for="t in inColumn(c)" :key="t.key" class="card tcard" :class="{ picked: openTask?.key === t.key, review: c === 'Review' }" draggable="true"
         tabindex="0" @dragstart="dragged = t.key" @click="opened = t.key" @keydown.enter="opened = t.key">
         <template v-if="c === 'Waiting on you' && askOf(t)">
           <b>{{ t.data.name }}</b>
@@ -75,7 +75,7 @@ function meta(t: Row<Task>, c: Column) {
       <button v-if="c === 'Open'" class="link add" type="button" @click="$emit('add')">＋ Add a task</button>
     </section>
   </div>
-  <Teleport to="body"><TaskSheet v-if="openTask" :key="openTask.key" :board="board" :task="openTask" @close="opened = undefined" /></Teleport>
+  <Teleport to="body"><TaskSheet v-if="openTask" :key="opened" :board="board" :task="openTask" @close="opened = undefined" /></Teleport>
 </template>
 
 <style scoped>

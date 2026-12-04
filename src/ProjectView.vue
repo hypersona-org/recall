@@ -7,7 +7,7 @@ import TaskBoard from './TaskBoard.vue'
 import { ago, clock, colour, column, isToday, openWith, safeLink, type Attachment, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board, projectKey: string }>()
-const project = computed(() => props.board.rows.projects.value.find((p) => p.key === props.projectKey))
+const project = computed(() => props.board.rows.projects.value.find((p) => p.key === props.board.projects.currentKey(props.projectKey)))
 const tasks = computed(() => props.board.rows.tasks.value
   .filter((t) => t.data.project === props.projectKey && t.data.status !== 'Dropped')
   .sort((a, b) => Number(a.data.status === 'Done') - Number(b.data.status === 'Done') || a.data.dateCreated.localeCompare(b.data.dateCreated)))

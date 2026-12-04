@@ -50,7 +50,7 @@ const remove = (m: Item) => (m.old ? props.board.oldMemories : props.board.memor
     <section class="card glass">
       <div class="rows">
         <div v-for="m in shown" :key="m.key" class="row mem">
-          <form v-if="editing === m.key" class="grow editor" @submit.prevent="save(m)">
+          <form v-if="editing !== undefined && (m.old ? board.oldMemories : board.memories).currentKey(editing) === m.key" class="grow editor" @submit.prevent="save(m)">
             <textarea v-model="draft" class="field" rows="3" aria-label="Memory"></textarea>
             <div class="actions">
               <select v-if="!m.old" v-model="draftKind" class="field" aria-label="Kind"><option>Preference</option><option>Fact</option><option>Person</option><option>Project</option></select>

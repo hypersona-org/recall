@@ -4,7 +4,7 @@ import { computed, ref, watchEffect } from 'vue'
 import { colour, projectsUsing, type Attachment, type Board, type LineReview, memoryText } from './store'
 
 const props = defineProps<{ board: Board, lineKey?: string, example?: boolean }>()
-const line = computed(() => (props.lineKey ? props.board.rows.lines.value.find((l) => l.key === props.lineKey) : undefined))
+const line = computed(() => (props.lineKey ? props.board.rows.lines.value.find((l) => l.key === props.board.lines.currentKey(props.lineKey!)) : undefined))
 const EXAMPLE = {
   name: 'Fix reported bugs',
   purpose: 'An agent reproduces a reported bug, fixes it with a test, and opens a pull request for you to review.',
