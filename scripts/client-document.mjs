@@ -10,9 +10,6 @@
 
 const ADDRESS = /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9._~-]+)*$/
 
-/** The terms and privacy notice of the service the app is part of: Thundr runs the app and Hypersona alike. */
-export const TERMS = 'https://hypersona.org/legal/terms'
-export const PRIVACY = 'https://hypersona.org/legal/privacy'
 
 /** The address the app is served at: https, a host, an optional path, no trailing slash, query or fragment. */
 export function address(value) {
@@ -29,8 +26,9 @@ export function client(url, name) {
     client_name: name,
     client_uri: `${url}/`,
     logo_uri: `${url}/icon-512.png`,
-    tos_uri: TERMS,
-    policy_uri: PRIVACY,
+    // The app's own short terms and privacy notice, which the build writes next to it (scripts/legal.mjs).
+    tos_uri: `${url}/legal/terms`,
+    policy_uri: `${url}/legal/privacy`,
     redirect_uris: [`${url}/`],
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],

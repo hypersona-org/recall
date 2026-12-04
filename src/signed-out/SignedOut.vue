@@ -95,6 +95,8 @@ const OTHERS: [string, string][] = [
         <span class="muted">Also try</span>
         <a v-for="[name, href] in OTHERS" :key="name" :href="href" target="_blank" rel="noopener">{{ name }}</a>
         <a :href="SOURCE" target="_blank" rel="noopener">Source on GitHub</a>
+        <a href="legal/terms">Terms</a>
+        <a href="legal/privacy">Privacy</a>
       </nav>
       <p class="so-made">
         <span>Your board stays in</span>

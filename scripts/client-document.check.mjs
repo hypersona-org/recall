@@ -8,8 +8,8 @@ test('the document names itself, the app and its one redirect address', () => {
   assert.equal(doc.client_name, 'Todo (Demo)')
   assert.deepEqual(doc.redirect_uris, ['https://hypersona-org.github.io/todo-demo/'])
   assert.equal(doc.token_endpoint_auth_method, 'none')
-  assert.match(doc.tos_uri, /^https:\/\//)
-  assert.match(doc.policy_uri, /^https:\/\//)
+  assert.equal(doc.tos_uri, 'https://hypersona-org.github.io/todo-demo/legal/terms')
+  assert.equal(doc.policy_uri, 'https://hypersona-org.github.io/todo-demo/legal/privacy')
 })
 
 test('the address is https without a trailing slash, query or fragment', () => {
