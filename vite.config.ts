@@ -2,12 +2,14 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { clientDocument } from './scripts/client-document.mjs'
+import { legalPages } from './scripts/legal.mjs'
 
 // The app is served from the root of https://recall.hypersona.org/. BASE_PATH serves it from a subpath instead.
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [
     clientDocument('Recall'),
+    legalPages('Recall'),
     vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('hypersona-') } } }),
     VitePWA({
       // Installable, and the app shell opens offline. Only the build's own files and the fonts are cached: the data
@@ -29,6 +31,8 @@ export default defineConfig({
         cacheId: 'recall',
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: 'index.html',
+        // The legal pages are pages of their own (scripts/legal.mjs), not the app.
+        navigateFallbackDenylist: [/\/legal\//],
         runtimeCaching: [
           { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'recall-font-styles' } },
           { urlPattern: /^https:\/\/fonts\.gstatic\.com\//, handler: 'CacheFirst',
