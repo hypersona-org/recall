@@ -126,16 +126,51 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   const events = openSync(client, eventShape, { anywhere: true, ...common })
 
   const all = [projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, oldMemories, events] as Synced<unknown>[]
-  const rowsOf = <T>(synced: Synced<T>): Rows<T> => {
+  // A thing made on this device is keyed by its address once the server has stored it (SDK 0.4.0), and the key it
+  // had before keeps naming it here only. A row that points at another kind, such as a task at its project, shows the
+  // key that thing has now, so every comparison in the views holds. A row Recall wrote with the earlier key is written
+  // again with the address once both are stored, so agents and other devices can follow it.
+  type Links = Record<string, { currentKey(key: string): string }>
+  const refreshers: (() => void)[] = []
+  const refreshAll = () => refreshers.forEach((refresh) => refresh())
+  const rowsOf = <T>(synced: Synced<T>, links: Links = {}, writes = false): Rows<T> => {
     const rows = shallowRef<Row<T>[]>([])
-    const refresh = () => { rows.value = [...synced.rows.toArray] }
-    synced.rows.subscribeChanges(refresh)
+    const names = Object.keys(links)
+    const now = (name: string, value: unknown): unknown => {
+      if (typeof value === 'string') return links[name]!.currentKey(value)
+      return Array.isArray(value) ? value.map((each) => (typeof each === 'string' ? links[name]!.currentKey(each) : each)) : value
+    }
+    const refresh = () => {
+      rows.value = (synced.rows.toArray as Row<T>[]).map((row) => {
+        const held = row.data as Record<string, unknown>
+        const changed: Record<string, unknown> = {}
+        for (const name of names) {
+          const value = now(name, held[name])
+          if (JSON.stringify(value) !== JSON.stringify(held[name])) changed[name] = value
+        }
+        if (Object.keys(changed).length === 0) return row
+        const settled = Object.values(changed).flat().every((value) => typeof value !== 'string' || !value.startsWith('urn:uuid:'))
+        if (writes && settled && row.resource !== undefined && synced.status(row.key) === 'synced') {
+          queueMicrotask(() => synced.update(row.key, changed as Partial<T>))
+        }
+        return { ...row, data: { ...row.data, ...changed } }
+      })
+    }
+    refreshers.push(refresh)
+    synced.rows.subscribeChanges(refreshAll)
+    synced.onStatus(refresh)
     synced.ready.then(refresh)
     return rows
   }
   const rows = {
-    projects: rowsOf(projects), tasks: rowsOf(tasks), updates: rowsOf(updates), asks: rowsOf(asks),
-    answers: rowsOf(answers), decisions: rowsOf(decisions), lines: rowsOf(lines), runs: rowsOf(runs), reviews: rowsOf(reviews),
+    projects: rowsOf(projects, { lines }, true),
+    tasks: rowsOf(tasks, { project: projects, line: lines }, true),
+    updates: rowsOf(updates, { task: tasks, project: projects }, true),
+    asks: rowsOf(asks, { task: tasks }),
+    answers: rowsOf(answers, { ask: asks }, true),
+    decisions: rowsOf(decisions, { project: projects, task: tasks, ask: asks }, true),
+    lines: rowsOf(lines, { context: memories }, true), runs: rowsOf(runs, { task: tasks, line: lines }),
+    reviews: rowsOf(reviews, { run: runs, task: tasks, comment: updates }, true),
     memories: rowsOf(memories), oldMemories: rowsOf(oldMemories),
     events: rowsOf(events),
   }

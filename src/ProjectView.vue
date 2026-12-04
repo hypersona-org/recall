@@ -7,19 +7,21 @@ import TaskBoard from './TaskBoard.vue'
 import { ago, clock, colour, column, isToday, openWith, safeLink, type Attachment, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board, projectKey: string }>()
-const project = computed(() => props.board.rows.projects.value.find((p) => p.key === props.projectKey))
+const project = computed(() => props.board.rows.projects.value.find((p) => p.key === props.board.projects.currentKey(props.projectKey)))
+// The key the project has now: its address once it is stored, also when the link still names the key from before.
+const here = computed(() => project.value?.key ?? props.projectKey)
 const tasks = computed(() => props.board.rows.tasks.value
-  .filter((t) => t.data.project === props.projectKey && t.data.status !== 'Dropped')
+  .filter((t) => t.data.project === here.value && t.data.status !== 'Dropped')
   .sort((a, b) => Number(a.data.status === 'Done') - Number(b.data.status === 'Done') || a.data.dateCreated.localeCompare(b.data.dateCreated)))
 const done = computed(() => tasks.value.filter((t) => t.data.status === 'Done').length)
 const percent = computed(() => (tasks.value.length ? Math.round((done.value / tasks.value.length) * 100) : 0))
 const inProject = (task?: string) => !!task && tasks.value.some((t) => t.key === task)
 const asks = computed(() => props.board.waiting.value.filter((a) => inProject(a.data.task)))
 const decisions = computed(() => props.board.rows.decisions.value
-  .filter((d) => d.data.project === props.projectKey || inProject(d.data.task))
+  .filter((d) => d.data.project === here.value || inProject(d.data.task))
   .sort((a, b) => b.data.dateCreated.localeCompare(a.data.dateCreated)))
 const updates = computed(() => props.board.rows.updates.value
-  .filter((u) => u.data.project === props.projectKey || inProject(u.data.task))
+  .filter((u) => u.data.project === here.value || inProject(u.data.task))
   .sort((a, b) => a.data.dateCreated.localeCompare(b.data.dateCreated)))
 
 const STATUS = { Open: ['To do', 'slate'], Working: ['Working', 'sky'], 'Waiting on you': ['Asks you', 'amber'], Review: ['Review', 'violet'], Done: ['Done', 'green'] } as const
@@ -72,7 +74,7 @@ function send() {
   const text = writing.value.trim()
   if (!text) return
   const to = /@([\w.-]+)/.exec(text)?.[1]
-  props.board.updates.insert({ text, from: 'you', project: props.projectKey, dateCreated: new Date().toISOString(), ...(to ? { to } : {}) })
+  props.board.updates.insert({ text, from: 'you', project: here.value, dateCreated: new Date().toISOString(), ...(to ? { to } : {}) })
   writing.value = ''
 }
 
