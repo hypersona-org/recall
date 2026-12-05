@@ -24,6 +24,8 @@ You need Node 22 or later and an account on [app.hypersona.org](https://app.hype
 3. `echo "VITE_CLIENT_ID=<the client ID it shows>" > .env`
 4. `npm run dev`, open `http://localhost:5173/` and press **Connect with Hypersona**.
 
+`npm run e2e` runs the phone checks in a browser (Playwright, Chromium on a Pixel 7 screen) against the page a person sees before connecting, so it needs no Hypersona. Run `npx playwright install chromium` once first.
+
 Then connect an agent to Hypersona, allow it the board kinds, and ask it: "Claim the next open task on my Recall board and post updates as you go."
 
 ## For agents: working a line

@@ -3,3 +3,5 @@ dist
 .env
 shape/served/
 preview/
+test-results/
+playwright-report/

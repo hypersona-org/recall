@@ -30,6 +30,8 @@ jobs:
       - run: npm ci
       - run: npm run test:client
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
       - run: npm run build
         env:
           VITE_HYPERSONA: https://app.hypersona.org
