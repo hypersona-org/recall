@@ -34,6 +34,7 @@ export function inline(text) {
   })
   out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/g, (mail) => `<a href="mailto:${mail}">${mail}</a>`)
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>')
+  // eslint-disable-next-line no-control-regex -- NUL marks the placeholder of a link already rendered
   return out.replace(/\u0000(\d+)\u0000/g, (_, i) => links[Number(i)])
 }
 
