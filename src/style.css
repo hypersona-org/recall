@@ -19,7 +19,9 @@
   --mono: 'Geist Mono', ui-monospace, monospace;
   color-scheme: light;
 }
-* { box-sizing: border-box; }
+/* Taps act at once and a quick second tap never zooms the installed app. Pinch zoom stays for people who need it.
+   On every element, as one inside its own scroll area does not take it from the page; touch-action: none still wins. */
+* { box-sizing: border-box; touch-action: manipulation; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; color: inherit; }
 a { color: inherit; }

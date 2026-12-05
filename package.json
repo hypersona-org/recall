@@ -11,7 +11,8 @@
     "preview": "vite preview --port 5173 --strictPort",
     "kinds": "hypersona shapes pull",
     "test": "vitest run",
-    "test:client": "node --test scripts/client-document.check.mjs"
+    "test:client": "node --test scripts/client-document.check.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@hypersona-org/sdk": "0.5.1",
@@ -20,6 +21,7 @@
     "vue": "^3.5.25"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@vitejs/plugin-vue": "^6.0.2",
     "typescript": "^5.9.3",
     "vite": "^7.2.4",
