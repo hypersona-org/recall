@@ -1,27 +1,30 @@
 # The board shape package (Project, Task, Update, Ask, Answer, Decision, Line, Run, Review), from hypersona.json, on
-# staging and production alike.
-# - Pull requests: the package is checked. Nothing is saved.
-# - Main: the package is saved as a draft, which only the developer's own account can use. Saving it again replaces
-#   it, so the developer tries every change with the app on both services before anyone else can use it.
-# - A release (the tag v* that merging the release pull request makes, see release.yml, which calls this workflow
-#   with the tag): the draft is saved once more from the tagged commit and released as the version, which never changes.
-#   A version that is already there is left alone. Then the app's binding must match what production serves.
+# staging and production alike. The package has its own version and its own release pull request, apart from the app's
+# (release-please, see release.yml).
+# - Pull requests: the package is checked at the version it would be released as (scripts/next-shape-version.mjs).
+#   Nothing is saved.
+# - The shapes release pull request: each time release-please opens or updates it, release.yml calls this workflow
+#   to save its version as a draft, which only the developer's own account can use. Saving it again replaces it, so the
+#   developer tries the change with the app on both services before anyone else can use it.
+# - Merging that pull request tags board-vX.Y.Z, and release.yml calls this workflow on the tag: the draft is saved once
+#   more from the tagged commit and released as the version, which never changes. A version that is already there is
+#   left alone.
 # Secrets: HYPERSONA_PUBLISH_TOKEN (production) and HYPERSONA_STAGING_PUBLISH_TOKEN (staging), publish credentials
 # from the developer area, both for the developer named in hypersona.json.
 name: Shapes
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-    paths: [hypersona.json, shape/**, src/kinds/**, .github/workflows/shapes.yml]
   pull_request:
     paths: [hypersona.json, shape/**, src/kinds/**, .github/workflows/shapes.yml]
   workflow_dispatch:
   workflow_call:
     inputs:
-      tag:
-        description: The release tag, such as v1.2.0, to release the package from
+      ref:
+        description: What to check out, the shapes release pull request's branch or a release tag
+        type: string
+        required: true
+      mode:
+        description: draft or release
         type: string
         required: true
 
@@ -42,26 +45,29 @@ jobs:
             base: https://app.staging.hypersona.org
             secret: HYPERSONA_STAGING_PUBLISH_TOKEN
     name: ${{ matrix.name }}
-    # A tag pushed with its main commit starts two runs: queue them per service, so the draft is saved before release.
+    # One run at a time per service, so a draft is saved before it is released.
     concurrency:
       group: shapes-${{ matrix.name }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ inputs.ref || github.ref }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.20.0
           cache: npm
       - run: npm ci
-      # Checks a pull request, saves main as a draft, releases a v tag, and leaves a published version alone. A pull
-      # request from a fork gets no secrets, so nothing is sent. The binding is read without a credential, so it is
-      # checked against production only, once the version is released.
+      - if: github.event_name == 'pull_request'
+        run: node scripts/next-shape-version.mjs
+        env:
+          BASE: ${{ matrix.base }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+      # Checks a pull request, saves a draft or releases. A pull request from a fork gets no secrets, so nothing is sent.
       - uses: hypersona-org/shapehub-action@003d9bd0a7d2a1a50d1ceaff8f28b843cc0f401f # v1.0.0
         with:
           base: ${{ matrix.base }}
-          # Called from release.yml the run is a push to main, so name the mode; otherwise auto picks it from the event.
-          mode: ${{ inputs.tag && 'release' || 'auto' }}
+          # Called from release.yml the run is a push to main, so it names the mode; otherwise auto picks it.
+          mode: ${{ inputs.mode || 'auto' }}
           publish-key: ${{ secrets[matrix.secret] }}
-          verify-bindings: ${{ matrix.name == 'production' }}

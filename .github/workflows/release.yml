@@ -1,11 +1,13 @@
 name: Release
 
-# release-please keeps one release pull request open on main, from the Conventional Commits since the last release
-# (chore, ci and docs commits, Dependabot's included, release nothing). Merging it tags vX.Y.Z and makes the GitHub
-# release. This workflow then runs Shapes on that tag, which releases the package version that hypersona.json
-# names on staging and production, and once that passes, Pages, which publishes the app from the tag.
-# A tag made with the workflow token starts no workflow of its own, so this one calls them itself.
-# To retry a failed release, re-run the failed jobs of its Release run.
+# release-please keeps two release pull requests open on main, from the Conventional Commits since each last release
+# (chore, ci and docs commits, Dependabot's included, release nothing):
+# - the app's, from every change outside shape/, which tags vX.Y.Z and publishes the app to Pages;
+# - the board shape package's, from changes to shape/, which raises publish.version in hypersona.json, tags
+#   board-vX.Y.Z and releases the package on staging and production. While it is open, each update saves its version
+#   as a draft there, so the developer tries it first.
+# A tag made with the workflow token starts no workflow of its own, so this one calls Shapes and Pages itself.
+# To retry a failed step, re-run the failed jobs of its Release run.
 
 on:
   push:
@@ -24,31 +26,53 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+      app_release: ${{ steps.release.outputs.release_created }}
+      app_tag: ${{ steps.release.outputs.tag_name }}
+      shapes_release: ${{ steps.release.outputs['shape--release_created'] }}
+      shapes_tag: ${{ steps.release.outputs['shape--tag_name'] }}
+      shapes_branch: ${{ steps.draft.outputs.branch }}
     steps:
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+      # The branch of the shapes release pull request, when this run opened or updated it.
+      - id: draft
+        env:
+          PRS: ${{ steps.release.outputs.prs }}
+        run: |
+          branch="$(jq -r '[.[]? | .headBranchName | select(endswith("--components--board"))][0] // empty' <<< "${PRS:-[]}")"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
-  shapes:
+  shapes-draft:
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: needs.release-please.outputs.shapes_branch != ''
     permissions:
       contents: read
     uses: ./.github/workflows/shapes.yml
     with:
-      tag: ${{ needs.release-please.outputs.tag_name }}
+      ref: ${{ needs.release-please.outputs.shapes_branch }}
+      mode: draft
+    secrets: inherit
+
+  shapes:
+    needs: release-please
+    if: needs.release-please.outputs.shapes_release == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/shapes.yml
+    with:
+      ref: ${{ needs.release-please.outputs.shapes_tag }}
+      mode: release
     secrets: inherit
 
   pages:
-    needs: [release-please, shapes]
-    if: needs.release-please.outputs.release_created == 'true'
+    needs: release-please
+    if: needs.release-please.outputs.app_release == 'true'
     permissions:
       contents: read
       pages: write
       id-token: write
     uses: ./.github/workflows/pages.yml
     with:
-      tag: ${{ needs.release-please.outputs.tag_name }}
+      tag: ${{ needs.release-please.outputs.app_tag }}

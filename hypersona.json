@@ -8,7 +8,9 @@
     "title": "Board",
     "description": "Projects, tasks, updates, asks, answers and decisions that a person and their agents share, with the lines agents take work from, their runs and the person's reviews.",
     "icon": "tasks",
-    "files": ["shape/board.ttl"]
+    "files": [
+      "shape/board.ttl"
+    ]
   },
   "dependencies": {
     "notes": "https://hypersona.org/shapehub/notes@1.1.0",
@@ -17,9 +19,17 @@
   "generate": {
     "folder": "src/kinds",
     "kinds": {
-      "project": "board/Project", "task": "board/Task", "update": "board/Update", "ask": "board/Ask",
-      "answer": "board/Answer", "decision": "board/Decision", "line": "board/Line", "run": "board/Run",
-      "review": "board/Review", "memoryDetails": "notes/MemoryDetails", "event": "calendar/Event"
+      "project": "board/Project",
+      "task": "board/Task",
+      "update": "board/Update",
+      "ask": "board/Ask",
+      "answer": "board/Answer",
+      "decision": "board/Decision",
+      "line": "board/Line",
+      "run": "board/Run",
+      "review": "board/Review",
+      "memoryDetails": "notes/MemoryDetails",
+      "event": "calendar/Event"
     }
   }
 }
