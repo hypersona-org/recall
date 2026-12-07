@@ -1,7 +1,7 @@
 {
   "name": "recall",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A board you share with your agents: tasks, asks only you answer, decisions and memory, kept in your own Hypersona.",
   "license": "Apache-2.0",
   "type": "module",

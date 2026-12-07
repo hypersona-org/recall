@@ -3,7 +3,8 @@
 # - Pull requests: the package is checked. Nothing is saved.
 # - Main: the package is saved as a draft, which only the developer's own account can use. Saving it again replaces
 #   it, so the developer tries every change with the app on both services before anyone else can use it.
-# - A tag (v*): the draft is saved once more from the tagged commit and released as the version, which never changes.
+# - A release (the tag v* that merging the release pull request makes, see release.yml, which calls this workflow
+#   with the tag): the draft is saved once more from the tagged commit and released as the version, which never changes.
 #   A version that is already there is left alone. Then the app's binding must match what production serves.
 # Secrets: HYPERSONA_PUBLISH_TOKEN (production) and HYPERSONA_STAGING_PUBLISH_TOKEN (staging), publish credentials
 # from the developer area, both for the developer named in hypersona.json.
@@ -17,6 +18,12 @@ on:
   pull_request:
     paths: [hypersona.json, shape/**, src/kinds/**, .github/workflows/shapes.yml]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, such as v1.2.0, to release the package from
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -41,6 +48,8 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.20.0
@@ -52,5 +61,7 @@ jobs:
       - uses: hypersona-org/shapehub-action@003d9bd0a7d2a1a50d1ceaff8f28b843cc0f401f # v1.0.0
         with:
           base: ${{ matrix.base }}
+          # Called from release.yml the run is a push to main, so name the mode; otherwise auto picks it from the event.
+          mode: ${{ inputs.tag && 'release' || 'auto' }}
           publish-key: ${{ secrets[matrix.secret] }}
           verify-bindings: ${{ matrix.name == 'production' }}

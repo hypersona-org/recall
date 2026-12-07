@@ -46,7 +46,7 @@ Only Recall writes `Review`s and `Answer`s: the person reviews and answers, agen
 
 `hypersona.json` names Recall's own `board` 1.0.0 package, and `shape/board.ttl` holds its kinds: `Project`, `Task`, `Update`, `Ask`, `Answer`, `Decision`, `Line`, `Run` and `Review`, with links between them and `attachment` links to anything else in the persona. The file uses relative IRIs (`<#Task>`, terms `<../board#>`), so it publishes to any Hypersona; `npx hypersona shapes build --base <url>` prints the package as it is sent there. Memories are Hypersona's own `Memory` kind (notes 1.1.0) and events its `Event` kind (calendar 1.0.0), both dependencies in the manifest.
 
-`.github/workflows/shapes.yml` checks the package on staging and production for every pull request. Every change on `main` saves it as a draft on both (`hypersona shapes publish --draft`), which only the developer's own account can use, so you try the app against the draft before anyone else can use it. A tag `v*` releases the tested draft on both (`hypersona shapes release`), then checks that `src/kinds/` matches what production serves. The publish credentials are in the repository secrets. A published version never changes: to change the kinds, raise the version.
+`.github/workflows/shapes.yml` checks the package on staging and production for every pull request. Every change on `main` saves it as a draft on both (`hypersona shapes publish --draft`), which only the developer's own account can use, so you try the app against the draft before anyone else can use it. Merging the release pull request releases the tested draft on both (`hypersona shapes release`), then checks that `src/kinds/` matches what production serves; see [Releases](#releases). The publish credentials are in the repository secrets. A published version never changes: to change the kinds, raise the version.
 
 `src/kinds/` is the typed bindings generated from what production serves, never written by hand:
 
@@ -59,6 +59,16 @@ npm run kinds   # hypersona shapes pull
 - `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). Recall asks to keep the board kinds, lines, reviews and your answers, only to read asks, runs, events and attached files, and to keep memories. The person decides, kind by kind, and can switch persona or change Recall's access from the persona menu.
 - **Install it.** It is a PWA: add it to your home screen or install it from the browser's address bar, and the app opens offline too. `vite-plugin-pwa` writes the manifest and a service worker that caches only the app's own files and its fonts; your data syncs through `openSync`, never through that cache.
 - `openSync` keeps a copy of each kind on the device, shows each change at once and stores it in the background, also offline. A live stream shows what agents change within a moment.
+
+## Releases
+
+[release-please](https://github.com/googleapis/release-please) keeps one release pull request open on `main`. It collects the Conventional Commits since the last release: `fix:` raises the patch version, `feat:` the minor version, and `chore:`, `ci:` and `docs:` (Dependabot's `chore(deps):` too) release nothing. The pull request updates `CHANGELOG.md` and the version in `package.json`.
+
+1. Merge your changes to `main`. Pages publishes the app, and a change to the package saves it as a draft on staging and production.
+2. Try the app against the draft with the developer's account.
+3. Merge the release pull request. That tags `vX.Y.Z` and makes the GitHub release, and `.github/workflows/release.yml` then runs Shapes on the tag, which releases the package on both.
+
+The app's version (the tag) and the package's version (`publish.version` in `hypersona.json`) are separate. A release releases the package version the manifest names, and leaves a version that is already published alone, so raise `publish.version` yourself when the kinds change. If the Shapes run of a release fails, choose **Run workflow** on Shapes with the tag as the ref. Do not push `v*` tags by hand, or release-please and the tags drift apart.
 
 ## Licence
 
