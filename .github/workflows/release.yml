@@ -1,10 +1,11 @@
 name: Release
 
 # release-please keeps one release pull request open on main, from the Conventional Commits since the last release
-# (chore, ci and docs commits, Dependabot's included, release nothing). Merging it tags vX.Y.Z, makes the GitHub
-# release and then runs Shapes on that tag, which releases the package version that hypersona.json names on staging
-# and production. A tag made with the workflow token starts no workflow of its own, so this one calls Shapes itself.
-# To retry a failed release, "Run workflow" on Shapes with the tag as the ref.
+# (chore, ci and docs commits, Dependabot's included, release nothing). Merging it tags vX.Y.Z and makes the GitHub
+# release. This workflow then runs Shapes on that tag, which releases the package version that hypersona.json
+# names on staging and production, and once that passes, Pages, which publishes the app from the tag.
+# A tag made with the workflow token starts no workflow of its own, so this one calls them itself.
+# To retry a failed release, re-run the failed jobs of its Release run.
 
 on:
   push:
@@ -40,3 +41,14 @@ jobs:
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
     secrets: inherit
+
+  pages:
+    needs: [release-please, shapes]
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}

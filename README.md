@@ -64,11 +64,11 @@ npm run kinds   # hypersona shapes pull
 
 [release-please](https://github.com/googleapis/release-please) keeps one release pull request open on `main`. It collects the Conventional Commits since the last release: `fix:` raises the patch version, `feat:` the minor version, and `chore:`, `ci:` and `docs:` (Dependabot's `chore(deps):` too) release nothing. The pull request updates `CHANGELOG.md` and the version in `package.json`.
 
-1. Merge your changes to `main`. Pages publishes the app, and a change to the package saves it as a draft on staging and production.
-2. Try the app against the draft with the developer's account.
-3. Merge the release pull request. That tags `vX.Y.Z` and makes the GitHub release, and `.github/workflows/release.yml` then runs Shapes on the tag, which releases the package on both.
+1. Merge your changes to `main`. A change to the package saves it as a draft on staging and production. The live app does not change.
+2. Try the changes against the draft with the developer's account, locally with `npm run dev`.
+3. Merge the release pull request. That tags `vX.Y.Z` and makes the GitHub release, and `.github/workflows/release.yml` then runs Shapes on the tag, which releases the package on both, and then Pages, which publishes the app from the tag.
 
-The app's version (the tag) and the package's version (`publish.version` in `hypersona.json`) are separate. A release releases the package version the manifest names, and leaves a version that is already published alone, so raise `publish.version` yourself when the kinds change. If the Shapes run of a release fails, choose **Run workflow** on Shapes with the tag as the ref. Do not push `v*` tags by hand, or release-please and the tags drift apart.
+The app's version (the tag) and the package's version (`publish.version` in `hypersona.json`) are separate. A release releases the package version the manifest names, and leaves a version that is already published alone, so raise `publish.version` yourself when the kinds change. If a release fails, re-run the failed jobs of its Release run. Do not push `v*` tags by hand, or release-please and the tags drift apart.
 
 ## Licence
 
