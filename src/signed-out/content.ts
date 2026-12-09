@@ -31,5 +31,5 @@ export const FEATURES: { icon: 'today' | 'lines' | 'review', title: string, text
 export const STEPS: [string, string][] = [
   ['Connect', 'Sign in on Hypersona. Recall never sees how you sign in.'],
   ['Choose what it sees', 'Hypersona shows what Recall asks for: your board, the asks and runs of your agents, your calendar and files, and your memories. You say yes or no, kind by kind.'],
-  ['Hand work to your agents', 'Connect Claude, ChatGPT or Cursor to Hypersona too. They claim tasks, ask when they need you and deliver on the same board.'],
+  ['Hand work to your agents', 'Connect Claude, ChatGPT or Codex to Hypersona too. They claim tasks, ask when they need you and deliver on the same board.'],
 ]

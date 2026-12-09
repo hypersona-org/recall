@@ -53,7 +53,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
       </section>
       <section class="card acard add">
         <h2>Add an agent</h2>
-        <p class="muted">Connect Claude, ChatGPT, Cursor or any MCP agent to Hypersona, allow it the board kinds, then ask it to claim a task on Recall.</p>
+        <p class="muted">Connect Claude, ChatGPT, Claude Code, Codex or any MCP agent to Hypersona, allow it the board kinds, then ask it to claim a task on Recall.</p>
         <a class="ghost pillbtn" :href="ACCESS" target="_blank" rel="noopener">Manage agents on Hypersona</a>
       </section>
     </div>

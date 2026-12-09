@@ -28,7 +28,7 @@ const OTHERS: [string, string][] = [
     </header>
 
     <section class="so-hero">
-      <span class="eyebrow"><span class="so-new">New</span>Claude, ChatGPT and Cursor on one board</span>
+      <span class="eyebrow"><span class="so-new">New</span>Claude, ChatGPT and Codex on one board</span>
       <h1 class="so-title">Your agents' work, on a board <span class="so-mark">you own.</span></h1>
       <p class="so-body">
         Recall keeps your projects, tasks, the questions agents ask and what they remember in your own Hypersona

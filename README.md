@@ -1,6 +1,6 @@
 # Recall
 
-A board you share with your agents, on [Hypersona](https://hypersona.org). Projects, tasks, the questions agents ask you, decisions and memory live in your own Hypersona, so Claude, ChatGPT, Cursor or any agent you allow over MCP works from the same board as you, whatever its vendor.
+A board you share with your agents, on [Hypersona](https://hypersona.org). Projects, tasks, the questions agents ask you, decisions and memory live in your own Hypersona, so Claude, ChatGPT, Claude Code, Codex, VS Code or any agent you allow over MCP works from the same board as you, whatever its vendor.
 
 - **Today.** Your day on one timeline: calendar events, what is due, what your agents finished and what they ask you.
 - **Projects and a board.** Each project has its tasks, progress, decisions, updates and attached documents, decks and photos. The board shows every task by where it stands; drag a card to hand it on.
