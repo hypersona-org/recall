@@ -13,6 +13,7 @@
     "preview": "vite preview --port 5173 --strictPort",
     "kinds": "hypersona shapes pull",
     "test": "vitest run",
+    "coverage": "vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include=src/**/*.{ts,vue} --coverage.include=scripts/**/*.mjs",
     "test:client": "node --test scripts/client-document.check.mjs",
     "e2e": "playwright test"
   },
@@ -26,6 +27,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.63.0",
     "@vitejs/plugin-vue": "^6.0.2",
+    "@vitest/coverage-v8": "^3.2.4",
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
