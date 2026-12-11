@@ -54,7 +54,7 @@ jobs:
         with:
           node-version: 24.20.0
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # Checks a pull request, saves main as a draft, releases a v tag, and leaves a published version alone. A pull
       # request from a fork gets no secrets, so nothing is sent. The binding is read without a credential, so it is
       # checked against production only, once the version is released.

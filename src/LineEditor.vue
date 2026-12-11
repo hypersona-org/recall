@@ -35,7 +35,7 @@ watchEffect(() => {
 const known = computed(() => [...new Set([
   ...props.board.rows.tasks.value.flatMap((t) => [t.data.claimedBy, t.data.for]),
   ...props.board.rows.runs.value.map((r) => r.data.agent), ...agents.value,
-].filter((a): a is string => !!a && a !== 'you'))].sort())
+].filter((a): a is string => !!a && a !== 'you'))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)))
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 const newAgent = ref('')
 function addAgent() { const a = newAgent.value.trim(); if (a && !agents.value.includes(a)) agents.value = [...agents.value, a]; newAgent.value = '' }
