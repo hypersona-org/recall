@@ -15,7 +15,8 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include=src/**/*.{ts,vue} --coverage.include=scripts/**/*.mjs",
     "test:client": "node --test scripts/client-document.check.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:browsers": "playwright install --with-deps chromium"
   },
   "dependencies": {
     "@hypersona-org/sdk": "0.8.0",

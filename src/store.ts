@@ -159,7 +159,7 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
     refreshers.push(refresh)
     synced.rows.subscribeChanges(refreshAll)
     synced.onStatus(refresh)
-    synced.ready.then(refresh)
+    void synced.ready.then(refresh)
     return rows
   }
   const rows = {
