@@ -13,12 +13,13 @@
     "preview": "vite preview --port 5173 --strictPort",
     "kinds": "hypersona shapes pull",
     "test": "vitest run",
+    "coverage": "vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include=src/**/*.{ts,vue} --coverage.include=scripts/**/*.mjs",
     "test:client": "node --test scripts/client-document.check.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@hypersona-org/sdk": "0.7.0",
-    "@tanstack/db": "1.0.0-rc.1.6",
+    "@hypersona-org/sdk": "0.8.0",
+    "@tanstack/db": "1.0.0-rc.1.7",
     "@tanstack/offline-transactions": "1.2.1",
     "vue": "^3.5.25"
   },
@@ -26,6 +27,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.65.2",
     "@vitejs/plugin-vue": "^6.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
