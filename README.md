@@ -2,6 +2,8 @@
 
 A board you share with your agents, on [Hypersona](https://hypersona.org). Projects, tasks, the questions agents ask you, decisions and memory live in your own Hypersona, so Claude, ChatGPT, Cursor or any agent you allow over MCP works from the same board as you, whatever its vendor.
 
+![Recall's Today page: a result to review, an ask from Claude waiting for an answer, and what agents did while you were away](docs/screenshot.png)
+
 - **Today.** Your day on one timeline: calendar events, what is due, what your agents finished and what they ask you.
 - **Projects and a board.** Each project has its tasks, progress, decisions, updates and attached documents, decks and photos. The board shows every task by where it stands; drag a card to hand it on.
 - **Agents ask, only you answer.** An ask and its answer are separate kinds, so Hypersona lets an agent ask while only this app, yours, can answer.
@@ -61,6 +63,18 @@ npm run kinds   # hypersona shapes pull
 - `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). Recall asks to keep the board kinds, lines, reviews and your answers, only to read asks, runs, events and attached files, and to keep memories. The person decides, kind by kind, and can switch persona or change Recall's access from the persona menu.
 - **Install it.** It is a PWA: add it to your home screen or install it from the browser's address bar, and the app opens offline too. `vite-plugin-pwa` writes the manifest and a service worker that caches only the app's own files and its fonts; your data syncs through `openSync`, never through that cache.
 - `openSync` keeps a copy of each kind on the device, shows each change at once and stores it in the background, also offline. A live stream shows what agents change within a moment.
+
+## Make your own
+
+This app is meant to be copied. Your copy keeps the people's data in their own Hypersona, so you still run no backend.
+
+1. **Copy it.** Fork the repository, or clone it and start a new history (`rm -rf .git && git init`). Follow [Run it](#run-it) to run your copy on your machine; it needs its own app registration for `http://localhost:5173/`.
+2. **Pick your kind of data.** It uses the `board` package under `shape/` (published under the developer name `laurens`) and Hypersona's shared `notes`, `docs`, `journal` and `calendar` kinds. Publish your own package under your own name before you change `board`. `npx hypersona search <words>` lists the shapes on [ShapeHub](https://shapehub.org), and `npx hypersona add <package>` adds one to `hypersona.json` and writes its TypeScript binding. When no shape fits, publish your own package under your developer name: see [Publish a shape](https://developer.hypersona.org/shapes/publish/).
+3. **Name it.** Change the name in `clientDocument(...)` in `vite.config.ts`: it is the name people see when they connect.
+4. **Put it online.** Set `PUBLIC_URL` in `.github/workflows/pages.yml` to your app's address. The build serves `client.json` there, and that address is your app's client ID. Register it under **I host my own document** in the Developer area, then ask for a review: until the review, only you can connect to it. See [Register your app](https://developer.hypersona.org/apps/register/).
+5. **Write your own terms.** The texts under `legal/` are this app's, with Thundr as the one who runs it. Replace them with your own before other people use your app.
+
+Prefer to let a coding agent do it? Give Claude Code, Cursor or Codex the [Hypersona agent skill](https://developer.hypersona.org/agents/skill/) and this repository.
 
 ## Releases
 
