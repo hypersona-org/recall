@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.20.0
           cache: npm
@@ -58,7 +58,7 @@ jobs:
       # Checks a pull request, saves main as a draft, releases a v tag, and leaves a published version alone. A pull
       # request from a fork gets no secrets, so nothing is sent. The binding is read without a credential, so it is
       # checked against production only, once the version is released.
-      - uses: hypersona-org/shapehub-action@003d9bd0a7d2a1a50d1ceaff8f28b843cc0f401f # v1.0.0
+      - uses: hypersona-org/shapehub-action@918a7715e236b4eb72c02038b9609d9c404298ef # v1.1.0
         with:
           base: ${{ matrix.base }}
           # Called from release.yml the run is a push to main, so name the mode; otherwise auto picks it from the event.
