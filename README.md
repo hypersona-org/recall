@@ -21,7 +21,7 @@ You need Node 22 or later and an account on [app.hypersona.org](https://app.hype
 
 1. `git clone https://github.com/hypersona-org/recall && cd recall && npm install`
 2. Register the app in the Developer area at `https://app.hypersona.org/admin/developer`: **Register an app**, **Hypersona hosts the client ID document**, redirect URI `http://localhost:5173/`.
-3. `echo "VITE_CLIENT_ID=<the client ID it shows>" > .env`
+3. Make a file named `.env` in the project folder that holds one line, `VITE_CLIENT_ID=<the client ID it shows>`. Write it without quotes, and make it in a text editor rather than with `echo` on Windows: the Command Prompt keeps the quotes in the file, Vite then finds no `VITE_CLIENT_ID`, the app sends its own `client.json`, and connecting fails with `invalid_client`.
 4. `npm run dev`, open `http://localhost:5173/` and press **Connect with Hypersona**.
 
 `npm run lint` runs ESLint (typescript-eslint and eslint-plugin-vue) and `npm run typecheck` runs `vue-tsc`; the Pages workflow runs both on every pull request.
