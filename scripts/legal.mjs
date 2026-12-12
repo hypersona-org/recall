@@ -25,17 +25,77 @@ export function longDate(date) {
 /** One line of text: escaped first, then links, email addresses, bold and italics. */
 export function inline(text) {
   const links = []
-  let out = escape(text).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => {
+  let out = markdownLinks(escape(text), (label, href) => {
     const file = /^([a-z][a-z-]*)\.md$/.exec(href)
     const target = file ? `${file[1]}` : href
     if (!file && !/^(https:|mailto:)/.test(target)) throw new Error(`legal: a link goes to ${href}; use https or a .md file`)
     links.push(`<a href="${target}"${file ? '' : ' rel="noopener noreferrer"'}>${label}</a>`)
     return `\u0000${links.length - 1}\u0000`
   })
-  out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/g, (mail) => `<a href="mailto:${mail}">${mail}</a>`)
+  out = emailLinks(out)
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>')
   // eslint-disable-next-line no-control-regex -- NUL marks the placeholder of a link already rendered
   return out.replace(/\u0000(\d+)\u0000/g, (_, i) => links[Number(i)])
+}
+
+/**
+ * Replaces each Markdown link `[label](href)` with what `render` returns. A label has no `]`, an address no `)` and no
+ * white space, and neither is empty. One pass over the text: a regular expression for this backtracks on a long run
+ * of `[` without a link.
+ */
+export function markdownLinks(text, render) {
+  let out = ''
+  let done = 0
+  let from = 0
+  for (let open = text.indexOf('[', from); open !== -1; open = text.indexOf('[', from)) {
+    const close = text.indexOf(']', open + 1)
+    if (close === -1) break
+    let end = close + 2
+    while (end < text.length && text[end] !== ')' && !/\s/.test(text[end])) end++
+    // Every [ before this ] meets the same ] and the same address, so the search goes on after it.
+    from = close + 1
+    if (close === open + 1 || text[close + 1] !== '(' || end === close + 2 || text[end] !== ')') continue
+    out += text.slice(done, open) + render(text.slice(open + 1, close), text.slice(close + 2, end))
+    done = end + 1
+    from = done
+  }
+  return out + text.slice(done)
+}
+
+const LOCAL = /[A-Za-z0-9._%+-]/
+const DOMAIN = /[A-Za-z0-9.-]/
+const LOWER = /[a-z]/
+
+/**
+ * Links each email address: a name of letters, digits and `._%+-`, an `@`, and a domain that ends in a dot and two or
+ * more lowercase letters (`help@example.org`, without the full stop of a sentence after it). One pass from each `@`.
+ */
+export function emailLinks(text) {
+  let out = ''
+  let done = 0
+  for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
+    let start = at
+    while (start > done && LOCAL.test(text[start - 1])) start--
+    let run = at + 1
+    while (run < text.length && DOMAIN.test(text[run])) run++
+    const end = start < at ? domainEnd(text, at + 1, run) : -1
+    if (end === -1) continue
+    const mail = text.slice(start, end)
+    out += `${text.slice(done, start)}<a href="mailto:${mail}">${mail}</a>`
+    done = end
+    at = end - 1
+  }
+  return out + text.slice(done)
+}
+
+/** Where a domain from `from` to `to` ends: after the lowercase letters behind its last dot that has two or more. */
+function domainEnd(text, from, to) {
+  for (let dot = text.lastIndexOf('.', to - 1); dot > from; dot = text.lastIndexOf('.', dot - 1)) {
+    let end = dot + 1
+    while (end < to && LOWER.test(text[end])) end++
+    if (end - dot > 2) return end
+  }
+  return -1
 }
 
 const cells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim())

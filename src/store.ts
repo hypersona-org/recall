@@ -2,7 +2,7 @@
 // all in the person's own Hypersona. Agents write the same kinds over MCP, so the board is shared with them.
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
 export { memoryText, safeLink } from './text'
-import { safeLink } from './text'
+import { linkTargets, safeLink } from './text'
 import { OAuthSession, bearerFetch, compatibleWith, createClient } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type FileKind, type Row, type Synced } from '@hypersona-org/sdk/sync'
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
@@ -229,7 +229,7 @@ async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment>
     const response = await fetcher(iri, { method: 'HEAD', cache: 'no-store', credentials: 'omit' })
     const link = response.headers.get('Link') ?? ''
     // The server names a kind in either spelling, todo/1.0.0#Todo or todo@1.0.0#Todo (THU-782): compare as shapes.
-    const linked = [...link.matchAll(/<([^>]+)>/g)].map((m) => m[1]!)
+    const linked = linkTargets(link)
     const kind = (Object.keys(FILE_KINDS) as (keyof typeof FILE_KINDS)[])
       .find((k) => linked.some((target) => compatibleWith(target, FILE_KINDS[k])))
     const title = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)/)?.[1] ?? fallback

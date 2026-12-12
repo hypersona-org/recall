@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { inline, legalPages, readAll, readLegal, render } from './legal.mjs'
+import { emailLinks, inline, legalPages, markdownLinks, readAll, readLegal, render } from './legal.mjs'
 
 const sample = (body, status = 'published') =>
   `---\ntitle: "Sample"\nnav: "Sample"\norder: 1\nversion: "1.0"\ndate: 2026-12-04\nstatus: ${status}\n---\n\n${body}\n`
@@ -47,4 +47,20 @@ test('the build writes one page per document, with no script and nothing from an
     assert.match(file.source, /Version 1\.0 · 4 December 2026/)
     assert.doesNotMatch(file.source, /Draft\./)
   }
+})
+
+test('finds Markdown links in one pass, as the earlier pattern did', () => {
+  const show = (label, href) => `<${label}|${href}>`
+  assert.equal(markdownLinks('See [the notice](privacy.md) and [a](b).', show), 'See <the notice|privacy.md> and <a|b>.')
+  assert.equal(markdownLinks('[a [b](c)', show), '<a [b|c>')
+  assert.equal(markdownLinks('[](x) [a]() [a] (b) [a](b c) [a](b', show), '[](x) [a]() [a] (b) [a](b c) [a](b')
+  assert.equal(markdownLinks('[[[[[[[[ no link', show), '[[[[[[[[ no link')
+})
+
+test('links email addresses up to the last dot with two lowercase letters after it', () => {
+  const mail = (address) => `<a href="mailto:${address}">${address}</a>`
+  assert.equal(emailLinks('Write to help@example.org.'), `Write to ${mail('help@example.org')}.`)
+  assert.equal(emailLinks('a.b+c@mail.example.be, x@y.Zz'), `${mail('a.b+c@mail.example.be')}, x@y.Zz`)
+  assert.equal(emailLinks('@example.org a@b.c a@b.coM'), `@example.org a@b.c ${mail('a@b.co')}M`)
+  assert.equal(emailLinks('a@b@c.de'), `a@${mail('b@c.de')}`)
 })

@@ -53,13 +53,13 @@ function meta(t: Row<Task>, c: Column) {
     <section v-for="[c, label, dot] in COLUMNS" :key="c" class="col" :class="{ shown: shown === c }" @dragover.prevent @drop="drop(c)">
       <header><span class="dot" :style="{ background: dot }"></span><h2>{{ label }}</h2><span class="count">{{ count(c) }}</span></header>
       <article v-for="t in inColumn(c)" :key="t.key" class="card tcard" :class="{ picked: openTask?.key === t.key, review: c === 'Review' }" draggable="true"
-        tabindex="0" @dragstart="dragged = t.key" @click="opened = t.key" @keydown.enter="opened = t.key">
+        @dragstart="dragged = t.key" @click="opened = t.key">
         <template v-if="c === 'Waiting on you' && askOf(t)">
-          <b>{{ t.data.name }}</b>
+          <button type="button" class="tname" @click.stop="opened = t.key">{{ t.data.name }}</button>
           <AskCard :board="board" :ask="askOf(t)!" />
         </template>
         <template v-else>
-          <b :class="{ done: c === 'Done' }">{{ t.data.name }}</b>
+          <button type="button" class="tname" :class="{ done: c === 'Done' }" @click.stop="opened = t.key">{{ t.data.name }}</button>
           <span v-if="lineName(t) || (showProject && projectName(t.data.project))" class="quiet">
             <span v-if="lineName(t)"><span aria-hidden="true">≡ </span>{{ lineName(t) }}</span>
             <span v-if="showProject && projectName(t.data.project)" class="badge" :class="`t-${tone(projectName(t.data.project))}`">{{ projectName(t.data.project) }}</span>
@@ -89,7 +89,7 @@ function meta(t: Row<Task>, c: Column) {
 .tcard:hover { border-color: var(--line); box-shadow: 0 4px 16px rgb(23 19 41 / 0.05); }
 .tcard.picked { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .tcard.review { border-left: 3px solid var(--violet); }
-.tcard b { font-weight: 500; font-size: 14.5px; line-height: 1.4; }
+.tcard .tname { font: inherit; font-weight: 500; font-size: 14.5px; line-height: 1.4; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .tcard .done { color: var(--muted); }
 .quiet { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
 .who { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }

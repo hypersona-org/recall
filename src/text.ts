@@ -37,3 +37,18 @@ export function safeLink(url: string | undefined): string | undefined {
   } catch { /* not an address */ }
   return undefined
 }
+
+/**
+ * The targets of an HTTP `Link` header, each between `<` and the next `>`, in order (RFC 8288). Empty targets are left
+ * out. One pass over the header.
+ */
+export function linkTargets(header: string): string[] {
+  const targets: string[] = []
+  for (let open = header.indexOf('<'); open !== -1; ) {
+    const close = header.indexOf('>', open + 1)
+    if (close === -1) break
+    if (close > open + 1) targets.push(header.slice(open + 1, close))
+    open = header.indexOf('<', close + 1)
+  }
+  return targets
+}

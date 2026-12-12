@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { Row } from '@hypersona-org/sdk/sync'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ago, colour, type Ask, type Board } from './store'
 
 const props = defineProps<{ board: Board, ask: Row<Ask>, compact?: boolean }>()
 const writing = ref(false)
+const field = ref<HTMLInputElement>()
+// The answer field takes the focus when it opens, as the person just asked to write.
+watch(writing, (open) => { if (open) void nextTick(() => field.value?.focus()) })
 const text = ref('')
 const task = computed(() => props.board.rows.tasks.value.find((t) => t.key === props.ask.data.task))
 const project = computed(() => props.board.rows.projects.value.find((p) => p.key === task.value?.data.project))
@@ -32,7 +35,7 @@ function answer(reply: string) {
       <button class="ghost" type="button" @click="writing = true">Answer…</button>
     </div>
     <form v-else class="choices" @submit.prevent="answer(text)">
-      <input v-model="text" class="field grow" placeholder="Your answer" aria-label="Your answer" autofocus />
+      <input ref="field" v-model="text" class="field grow" placeholder="Your answer" aria-label="Your answer" />
       <button class="primary" type="submit">Send</button>
     </form>
   </div>
