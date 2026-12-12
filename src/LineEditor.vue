@@ -118,7 +118,7 @@ function save() {
         <section class="card part">
           <h2>Checks <span>a result must pass · you tick them at review</span></h2>
           <div v-for="(c, i) in checks" :key="c" class="check"><span class="box" aria-hidden="true"></span><span class="grow">{{ c }}</span><button class="link muted" type="button" @click="checks = checks.filter((_, n) => n !== i)">Remove</button></div>
-          <div class="inline"><input v-model="newCheck" class="field grow" placeholder="Add a check, such as All tests pass" aria-label="New check" @keydown.enter.prevent="addCheck" /><button class="ghost pillbtn" type="button" @click="addCheck">Add</button></div>
+          <div class="inline"><label class="sr-only" for="line-new-check">New check</label><input id="line-new-check" v-model="newCheck" class="field grow" placeholder="Add a check, such as All tests pass" @keydown.enter.prevent="addCheck" /><button class="ghost pillbtn" type="button" @click="addCheck">Add</button></div>
         </section>
       </div>
       <aside>
@@ -136,7 +136,7 @@ function save() {
             <span class="face" :style="{ background: colour(a) }"></span><span class="grow mono">{{ a }}</span>
             <input type="checkbox" role="switch" class="switch" :checked="agents.includes(a)" @change="agents = toggle(agents, a)" />
           </label>
-          <div class="inline"><input v-model="newAgent" class="field grow" placeholder="Another agent's name" aria-label="Agent name" @keydown.enter.prevent="addAgent" /><button class="ghost pillbtn" type="button" @click="addAgent">Add</button></div>
+          <div class="inline"><label class="sr-only" for="line-new-agent">Agent name</label><input id="line-new-agent" v-model="newAgent" class="field grow" placeholder="Another agent's name" @keydown.enter.prevent="addAgent" /><button class="ghost pillbtn" type="button" @click="addAgent">Add</button></div>
           <small class="muted">With none switched on, any agent you allowed may take them.</small>
         </section>
         <section class="card part">

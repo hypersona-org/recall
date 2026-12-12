@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { memoryText } from './text'
+import { linkTargets, memoryText } from './text'
 
 describe('memoryText', () => {
   it('takes the title from front matter and leaves the front matter out', () => {
@@ -23,5 +23,16 @@ describe('memoryText', () => {
   })
   it('shortens a long title', () => {
     expect(memoryText('x'.repeat(200)).title).toHaveLength(120)
+  })
+})
+
+describe('linkTargets', () => {
+  it('reads each target of a Link header in order', () => {
+    expect(linkTargets('<https://shapehub.org/hypersona/todo@1.5.0#Todo>; rel="type", <http://www.w3.org/ns/ldp#Resource>; rel="type"'))
+      .toEqual(['https://shapehub.org/hypersona/todo@1.5.0#Todo', 'http://www.w3.org/ns/ldp#Resource'])
+  })
+  it('leaves out empty and unclosed targets', () => {
+    expect(linkTargets('<>; <<a>; <b')).toEqual(['<a'])
+    expect(linkTargets('')).toEqual([])
   })
 })
