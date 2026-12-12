@@ -113,7 +113,8 @@ function save() {
         </section>
         <section class="card part">
           <h2>How it is done <span>Markdown · agents follow this</span></h2>
-          <textarea v-model="instructions" class="field steps" rows="8" placeholder="The steps an agent follows, and what a good result looks like"></textarea>
+          <label class="sr-only" for="line-steps">How it is done</label>
+          <textarea id="line-steps" v-model="instructions" class="field steps" rows="8" placeholder="The steps an agent follows, and what a good result looks like"></textarea>
         </section>
         <section class="card part">
           <h2>Checks <span>a result must pass · you tick them at review</span></h2>
