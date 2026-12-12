@@ -73,17 +73,21 @@ const LOWER = /[a-z]/
 export function emailLinks(text) {
   let out = ''
   let done = 0
-  for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
+  let at = text.indexOf('@')
+  while (at !== -1) {
     let start = at
     while (start > done && LOCAL.test(text[start - 1])) start--
     let run = at + 1
     while (run < text.length && DOMAIN.test(text[run])) run++
     const end = start < at ? domainEnd(text, at + 1, run) : -1
-    if (end === -1) continue
+    if (end === -1) {
+      at = text.indexOf('@', at + 1)
+      continue
+    }
     const mail = text.slice(start, end)
     out += `${text.slice(done, start)}<a href="mailto:${mail}">${mail}</a>`
     done = end
-    at = end - 1
+    at = text.indexOf('@', end)
   }
   return out + text.slice(done)
 }
