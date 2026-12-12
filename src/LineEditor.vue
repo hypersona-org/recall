@@ -109,7 +109,7 @@ function save() {
             <option value="">Pick a memory</option>
             <option v-for="m in board.rows.memories.value.filter((m) => !context.includes(m.key))" :key="m.key" :value="m.key">{{ memoryText(m.data.body).title.slice(0, 80) }}</option>
           </select>
-          <div v-if="adding === 'link'" class="inline"><input v-model="link" class="field grow" type="url" placeholder="Address of a document in your Hypersona, or any link" aria-label="Address" @keydown.enter.prevent="addLink" /><button class="primary pillbtn" type="button" @click="addLink">Add</button></div>
+          <div v-if="adding === 'link'" class="inline"><label class="sr-only" for="line-new-link">Address</label><input id="line-new-link" v-model="link" class="field grow" type="url" placeholder="Address of a document in your Hypersona, or any link" @keydown.enter.prevent="addLink" /><button class="primary pillbtn" type="button" @click="addLink">Add</button></div>
         </section>
         <section class="card part">
           <h2>How it is done <span>Markdown · agents follow this</span></h2>
