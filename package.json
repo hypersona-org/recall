@@ -19,17 +19,17 @@
     "e2e:browsers": "playwright install --with-deps chromium"
   },
   "dependencies": {
-    "@hypersona-org/sdk": "0.8.0",
+    "@hypersona-org/sdk": "0.10.0",
     "@tanstack/db": "1.0.0-rc.1.7",
     "@tanstack/offline-transactions": "1.2.1",
     "vue": "^3.5.47"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitest/coverage-v8": "^5.1.2",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
     "typescript": "^6.0.3",
