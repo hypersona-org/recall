@@ -88,7 +88,8 @@ function meta(t: Row<Task>, c: Column) {
 .tcard { padding: 16px 18px; display: grid; gap: 8px; cursor: pointer; border-color: #efedf3; }
 .tcard:hover { border-color: var(--line); box-shadow: 0 4px 16px rgb(23 19 41 / 0.05); }
 .tcard.picked { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.tcard.review { border-left: 3px solid var(--violet); }
+.tcard.review { position: relative; }
+.tcard.review::before { content: ''; position: absolute; left: 7px; top: 16px; bottom: 16px; width: 3px; border-radius: 2px; background: var(--violet); }
 .tcard .tname { font: inherit; font-weight: 500; font-size: 14.5px; line-height: 1.4; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .tcard .done { color: var(--muted); }
 .quiet { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 12px; }

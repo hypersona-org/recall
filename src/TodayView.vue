@@ -131,7 +131,7 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
 <template>
   <div class="today">
     <section>
-      <div style="margin-top: 34px"><span class="eyebrow"><span class="live"></span>{{ board.live.value ? 'Live with your Hypersona' : 'Your day' }}</span></div>
+      <div class="above"><span class="eyebrow"><span class="live" :class="{ off: !board.live.value }"></span>{{ board.live.value ? 'Live with your Hypersona' : 'Your day' }}</span></div>
       <h1>{{ title }}</h1>
       <p class="lede">{{ summary }}</p>
       <form class="askbar glass" @submit.prevent="ask">
@@ -221,7 +221,9 @@ aside { display: grid; gap: 24px; margin-top: 34px; }
 .now span { flex: 1; height: 2px; background: #ffa8a8; position: relative; }
 .now span::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #f03e3e; }
 .now b { order: -1; width: 52px; background: var(--card); font-size: 11.5px; }
-.asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 6px; flex-wrap: wrap; }
+aside .section { padding-bottom: 6px; }
+.asks .asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 14px; flex-wrap: wrap; }
+aside input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
 .asks-head span { font-size: 12.5px; }
 .ask-row { border-top: 1px solid var(--line); padding: 16px 24px 18px; display: grid; gap: 8px; }
 .ask-row .who { display: flex; gap: 8px; align-items: center; }
@@ -230,7 +232,6 @@ aside { display: grid; gap: 24px; margin-top: 34px; }
 .ask-row .choices { margin-top: 2px; }
 .reviews { display: grid; gap: 16px; margin-bottom: 40px; }
 .review-head, .day-head { display: flex; align-items: baseline; gap: 12px; }
-.review-head h2, .day-head { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0; }
 .review-head span { font-size: 12.5px; }
 .day-head { margin-bottom: 14px; }
 @media (max-width: 760px) { .review-head { flex-direction: column; gap: 4px; } }

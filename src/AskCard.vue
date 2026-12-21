@@ -23,10 +23,10 @@ function answer(reply: string) {
 
 <template>
   <div class="ask">
-    <div class="muted" style="display: flex; gap: 6px; align-items: center; font-size: 12.5px">
+    <div class="muted" style="display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; font-size: 12.5px">
       <span class="face" :style="{ background: colour(ask.data.from) }"></span>
       <span class="mono" style="color: var(--fg)">{{ ask.data.from }}</span>
-      <span v-if="project">· {{ project.data.name }}</span>
+      <span v-if="project" style="white-space: nowrap">· {{ project.data.name }}</span>
       <span v-if="compact">· {{ ago(ask.data.dateCreated) }}</span>
     </div>
     <p style="margin: 8px 0 0; font-size: 15px">{{ ask.data.question }}</p>

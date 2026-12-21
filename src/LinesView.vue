@@ -21,7 +21,7 @@ const cards = computed(() => props.board.rows.lines.value.map((l) => {
 
 <template>
   <div class="lines">
-    <h1 style="margin-top: 70px">Lines</h1>
+    <h1 class="alone">Lines</h1>
     <p class="lede">A line is work you hand to agents again and again, done the same way each time. Lines are yours, so any
       project can use them. Agents read the line's context first, follow how it is done, and you check the result.</p>
     <div class="grid">

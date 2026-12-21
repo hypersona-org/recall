@@ -34,7 +34,7 @@ const remove = (m: Item) => { if (confirm(`Delete this memory?\n\n${firstLine(m.
 
 <template>
   <div class="memory">
-    <div style="margin-top: 50px; display: flex; gap: 10px; align-items: center">
+    <div class="above" style="display: flex; gap: 10px; align-items: center">
       <span class="badge t-amber">Sensitive</span><span class="muted" style="font-size: 13.5px">Only agents you allowed can read these</span>
     </div>
     <h1>Memory</h1>
@@ -98,5 +98,10 @@ const remove = (m: Item) => { if (confirm(`Delete this memory?\n\n${firstLine(m.
   .memory { min-width: 0; }
   .filters .segment { max-width: 100%; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; }
   .filters .segment a { flex: none; white-space: nowrap; }
+  /* The text takes the full width; its kind and buttons sit on a line below it. */
+  .mem { flex-wrap: wrap; gap: 4px 8px; padding: 16px 16px 8px; }
+  .mem > .grow { flex-basis: 100%; }
+  .mem > .badge { margin-right: auto; }
+  .iconbtn { width: 40px; height: 40px; }
 }
 </style>

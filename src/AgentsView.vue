@@ -33,7 +33,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 <template>
   <div class="agents">
-    <div style="margin-top: 50px"><span class="eyebrow"><span class="live"></span>{{ agents.filter((a) => live(a.last)).length }} working now</span></div>
+    <div class="above"><span class="eyebrow"><span class="live" :class="{ off: !agents.some((a) => live(a.last)) }"></span>{{ agents.filter((a) => live(a.last)).length }} working now</span></div>
     <h1>Agents</h1>
     <p class="lede">Every agent that works on your board. They read the same tasks, asks and memories as this page. On Hypersona you decide what each one may see.</p>
     <div class="grid">

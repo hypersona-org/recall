@@ -34,7 +34,7 @@ const days = computed(() => {
 
 <template>
   <div class="timeline">
-    <h1 style="margin-top: 70px">Timeline</h1>
+    <h1 class="alone">Timeline</h1>
     <p class="lede">What you and your agents did on the board, newest first.</p>
     <div style="margin-bottom: 20px">
       <select v-model="who" class="ghost pillbtn" aria-label="Who"><option value="">Everyone</option><option v-for="p in people" :key="p" :value="p">{{ p }}</option></select>
@@ -57,8 +57,9 @@ const days = computed(() => {
 <style scoped>
 .timeline { max-width: 960px; margin: 0 auto; }
 .day { margin-bottom: 16px; }
+.day > .section { padding-bottom: 6px; }
 .entry { align-items: flex-start; }
 .entry + .entry { border-top: 1px solid var(--line); }
 .when { width: 44px; padding-top: 3px; }
-select.ghost { appearance: auto; }
+@media (max-width: 760px) { .day > .section { padding-inline: 16px; } .entry { gap: 10px; padding-inline: 16px; } .when { width: 38px; } }
 </style>
