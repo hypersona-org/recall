@@ -55,12 +55,12 @@ describe('the device copy Recall 1.0.1 kept of its old memories', () => {
   let marks: Map<string, string>
   const done = { getItem: (key: string) => marks.get(key) ?? null, setItem: (key: string, value: string) => { marks.set(key, value) } }
   const client = createClient({ base: BASE, persona: 'one', fetch: server })
-  const device = (): SyncOptions<never> => ({
+  const device = (leads = true): SyncOptions<never> => ({
     store: copies, outbox, live: false, broadcast: false, refreshEvery: 0,
     onlineDetector: { subscribe: () => () => undefined, notifyOnline: () => undefined, isOnline: () => true, dispose: () => undefined },
-    leaderElection: { requestLeadership: async () => true, releaseLeadership: () => undefined, isLeader: () => true, onLeadershipChange: () => () => undefined },
+    leaderElection: { requestLeadership: async () => leads, releaseLeadership: () => undefined, isLeader: () => leads, onLeadershipChange: () => () => undefined },
   })
-  const clear = () => clearOldMemories(client, STORAGE, Promise.resolve(), done, device())
+  const clear = (leads = true, changed?: () => void) => clearOldMemories(client, STORAGE, Promise.resolve(), done, changed, device(leads))
   const held = () => [...copies.values.values(), ...outbox.values.values()].join('\n')
 
   /** Opens the read as 1.0.1 did, changes the memory when asked, and closes the app. */
@@ -98,8 +98,10 @@ describe('the device copy Recall 1.0.1 kept of its old memories', () => {
   it('stays while a change in it is not stored, and goes once it is', { timeout: 20_000 }, async () => {
     writable = false
     await asIn101('Likes coffee')
-    const offline = clear()
+    let counted = 0
+    const offline = clear(true, () => { counted = Math.max(counted, offline.pending()) })
     await offline.tried
+    expect(counted).toBeGreaterThan(0)
     expect(held()).toContain('Likes coffee')
     expect(marks.size).toBe(0)
 
@@ -110,9 +112,20 @@ describe('the device copy Recall 1.0.1 kept of its old memories', () => {
     expect(marks.size).toBe(1)
   })
 
+  it('stays while a change waits in another tab, which this tab does not count', async () => {
+    writable = false
+    await asIn101('Likes coffee')
+    const second = clear(false)
+    await second.tried
+    expect(second.pending()).toBe(0)
+    expect(outbox.values.size).toBeGreaterThan(0)
+    expect(held()).toContain('Likes coffee')
+    expect(marks.size).toBe(0)
+  })
+
   it('goes with a disconnect: before the visit cleared it, and when an older tab wrote it again', async () => {
     await asIn101()
-    await clearOldMemories(client, STORAGE, new Promise(() => undefined), done, device()).disconnect()
+    await clearOldMemories(client, STORAGE, new Promise(() => undefined), done, undefined, device()).disconnect()
     expect(held()).toBe('')
 
     await clear().tried

@@ -117,7 +117,6 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   const events = openSync(client, eventShape, { anywhere: true, ...common })
 
   const all = [projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, events] as Synced<unknown>[]
-  const oldMemories = clearOldMemories(client, connection.storage, Promise.allSettled(all.map((s) => s.ready)), localStorage)
   // A thing made on this device is keyed by its address once the server has stored it (SDK 0.4.0), and the key it
   // had before keeps naming it here only. A row that points at another kind, such as a task at its project, shows the
   // key that thing has now, so every comparison in the views holds. A row Recall wrote with the earlier key is written
@@ -169,9 +168,10 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   const pending = shallowRef(0)
   const live = shallowRef(false)
   const status = () => {
-    pending.value = all.reduce((n, s) => n + s.pending(), 0)
+    pending.value = [...all, oldMemories].reduce((n, s) => n + s.pending(), 0)
     live.value = tasks.live
   }
+  const oldMemories = clearOldMemories(client, connection.storage, Promise.allSettled(all.map((s) => s.ready)), localStorage, () => status())
   all.forEach((s) => s.onStatus(status))
   addEventListener('online', () => { all.forEach((s) => s.retryNow()); status() })
 
