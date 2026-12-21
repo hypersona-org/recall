@@ -878,7 +878,7 @@ board:Numbering a hsd:Shape ;
 
 board:Numbering-next a hsd:Property ;
     rdfs:label "next" ;
-    rdfs:comment "The number the next task gets. It only goes up." ;
+    rdfs:comment "The number the next task gets. It only goes up: whoever restores an older version of this sets it back above the highest number in use." ;
     hsd:path bd:next ;
     hsd:datatype xsd:integer ;
     hsd:minCount 1 ;
