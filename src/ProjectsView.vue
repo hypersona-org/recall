@@ -84,7 +84,7 @@ const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'nu
 
       <aside>
         <section class="card glass section">
-          <header><h2>Asks for you <span class="badge t-slate">{{ board.waiting.value.length }}</span></h2></header>
+          <header><h2>Waiting on you <span class="badge t-slate">{{ board.waiting.value.length }}</span></h2></header>
           <p class="muted" style="margin: 0 0 6px">Agents may ask. Only you answer.</p>
           <div class="rows">
             <AskCard v-for="a in board.waiting.value" :key="a.key" :board="board" :ask="a" style="padding: 14px 0" />

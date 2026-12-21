@@ -51,7 +51,7 @@ const openWithName = (url: string) => (host(url) === 'github.com' ? 'Open with G
         <span class="grow">
           <h3>{{ task.data.name }}</h3>
           <span class="who"><span class="face" :style="{ background: colour(run.data.agent) }"></span><span class="mono">{{ run.data.agent }}</span>
-            <span class="muted">· run {{ nth }}{{ open && comments.length ? ', after your comment' : '' }}{{ !open && checks.length ? ` · ${passing} of ${checks.length} checks pass` : '' }}{{ !open ? ` · ${comments.length ? `${comments.length} comment${comments.length === 1 ? '' : 's'}` : 'no comments'}` : '' }}</span></span>
+            <span class="muted">· run {{ nth }}{{ open && comments.some((c) => sentBack.has(c.key)) ? ', after your comment' : '' }}{{ !open && checks.length ? ` · ${passing} of ${checks.length} checks pass` : '' }}{{ !open ? ` · ${comments.length ? `${comments.length} comment${comments.length === 1 ? '' : 's'}` : 'no comments'}` : '' }}</span></span>
         </span>
         <button v-if="!open" class="ghost pillbtn" type="button" @click="emit('expand')">Review</button>
       </div>

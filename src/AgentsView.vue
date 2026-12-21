@@ -35,7 +35,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
   <div class="agents">
     <div style="margin-top: 50px"><span class="eyebrow"><span class="live"></span>{{ agents.filter((a) => live(a.last)).length }} working now</span></div>
     <h1>Agents</h1>
-    <p class="lede">Every agent that works on your board. They connect to Hypersona over MCP and read the same tasks, asks and memories as this page. You decide on Hypersona which kinds each one may use.</p>
+    <p class="lede">Every agent that works on your board. They read the same tasks, asks and memories as this page. On Hypersona you decide what each one may see.</p>
     <div class="grid">
       <section v-for="a in agents" :key="a.name" class="card glass acard">
         <header>
@@ -53,11 +53,11 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
       </section>
       <section class="card acard add">
         <h2>Add an agent</h2>
-        <p class="muted">Connect Claude, ChatGPT, Cursor or any MCP agent to Hypersona, allow it the board kinds, then ask it to claim a task on Recall.</p>
-        <a class="ghost pillbtn" :href="ACCESS" target="_blank" rel="noopener">Manage agents on Hypersona</a>
+        <p class="muted">Connect Claude, ChatGPT, Cursor or another agent to Hypersona and let it use your board. Then ask it to claim a task on Recall.</p>
+        <a class="ghost pillbtn" href="https://developer.hypersona.org/agents/mcp/" target="_blank" rel="noopener">How to connect one</a>
       </section>
     </div>
-    <p class="muted note">To turn an agent off, switch off its access on Hypersona. It keeps nothing of yours, and its past work stays on the board.</p>
+    <p class="muted note">To turn an agent off, disconnect it under <a :href="ACCESS" target="_blank" rel="noopener">Apps &amp; assistants</a> on Hypersona. Its past work stays on the board.</p>
   </div>
 </template>
 

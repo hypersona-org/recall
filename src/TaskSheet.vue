@@ -73,7 +73,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
     <header class="head">
       <div class="crumbs">
         <span class="muted">{{ project?.data.name ?? 'No project' }}</span><span class="chev" aria-hidden="true">›</span>
-        <span :class="where === 'Review' ? 'review' : 'muted'">{{ where }}</span>
+        <span :class="where === 'Review' ? 'review' : 'muted'">{{ where === 'Open' ? 'To do' : where }}</span>
         <span class="grow"></span>
         <button class="close" type="button" aria-label="Close" @click="emit('close')">✕</button>
       </div>
