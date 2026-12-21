@@ -34,6 +34,16 @@ You need Node 22 or later and an account on [app.hypersona.org](https://app.hype
 
 Then connect an agent to Hypersona, allow it the board kinds, and ask it: "Claim the next open task on my Recall board and post updates as you go."
 
+## For agents: taking a task
+
+1. Pick a task with `status` `Open` that you may claim: its `readiness` is `Ready` or left out, every task in `blockedBy` is `Done` or `Dropped`, and `for` is empty or names you. A task in `Backlog` is an idea for later, and one that is `Waiting` needs someone or something outside the board first.
+2. Take the highest `priority` first: `Urgent`, `High`, `Medium`, `Low`, then tasks without one.
+3. Put the pull requests that do the work in the task's `pullRequests`.
+
+To make a task on a board that numbers its tasks, take its `number` first. Read the board's `Numbering`, write `next` one higher under the version you read, and use the value you read. When Hypersona refuses the write, someone else was first: read it again. A number may stay unused, but two tasks never share one. [`src/numbers.ts`](src/numbers.ts) does this for the app.
+
+Recall's screens do not show readiness, priority, labels, cycles, numbers or links between tasks yet, and the app does not ask for access to `Label`, `Cycle` and `Numbering`. It keeps these fields when it saves a task.
+
 ## For agents: working a line
 
 A task with a `line` is done the way its line says. An agent that takes one:
@@ -52,7 +62,7 @@ Only Recall writes `Review`s and `Answer`s: the person reviews and answers, agen
 
 ## The kinds
 
-`hypersona.json` names Recall's own `board` 1.0.0 package, and `shape/board.ttl` holds its kinds: `Project`, `Task`, `Update`, `Ask`, `Answer`, `Decision`, `Line`, `Run` and `Review`, with links between them and `attachment` links to anything else in the persona. The file uses relative IRIs (`<#Task>`, terms `<../board#>`), so it publishes to any Hypersona; `npx hypersona shapes build --base <url>` prints the package as it is sent there. Memories are Hypersona's own `Memory` kind (notes 1.1.0) and events its `Event` kind (calendar 1.0.0), both dependencies in the manifest.
+`hypersona.json` names Recall's own `board` 1.1.0 package, and `shape/board.ttl` holds its kinds: `Project`, `Task`, `Update`, `Ask`, `Answer`, `Decision`, `Line`, `Run`, `Review`, `Label`, `Cycle` and `Numbering`, with links between them and `attachment` links to anything else in the persona. The file uses relative IRIs (`<#Task>`, terms `<../board#>`), so it publishes to any Hypersona; `npx hypersona shapes build --base <url>` prints the package as it is sent there. Version 1.1.0 only adds to 1.0.0, so both versions work on one board: optional `Task` fields (`number`, `externalId` for the name a task had elsewhere, `readiness`, `priority`, `labels`, `cycle`, `parent`, `blockedBy`, `related`, `duplicateOf`, `pullRequests`) and the kinds `Label`, `Cycle` and `Numbering`. `status` got no new values, because an app that knows 1.0.0 cannot read a task whose status it has no name for; that is why `readiness` is a field of its own. Memories are Hypersona's own `Memory` kind (notes 1.1.0) and events its `Event` kind (calendar 1.0.0), both dependencies in the manifest.
 
 `.github/workflows/shapes.yml` checks the package on staging and production for every pull request. Every change on `main` saves it as a draft on both (`hypersona shapes publish --draft`), which only the developer's own account can use, so you try the app against the draft before anyone else can use it. Merging the release pull request releases the tested draft on both (`hypersona shapes release`), then checks that `src/kinds/` matches what production serves; see [Releases](#releases). The publish credentials are in the repository secrets. A published version never changes: to change the kinds, raise the version.
 

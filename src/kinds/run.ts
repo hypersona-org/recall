@@ -19,9 +19,9 @@ export interface Run {
 }
 
 export const runShape: ShapeBinding<Run> = {
-  package: { slug: "board", version: "1.0.0" },
+  package: { slug: "board", version: "1.1.0" },
   name: "Run",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.0.0#Run",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.0#Run",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Run",
   properties: {
     task: {"iri":"https://app.hypersona.org/shapes/laurens/board#task","kind":"iri","required":true},
