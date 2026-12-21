@@ -4,11 +4,11 @@ Night shift tidies your open Recall tasks while you sleep, and leaves you one no
 
 What it does is plain code in [`night.mjs`](night.mjs), not a model, so it does the same thing every time:
 
-- a second task with the same name in the same project is dropped, with a result that names the first;
-- a task that was due before today moves to nine this morning;
+- a second task with the same name in the same project is dropped, and points at the first;
+- a task that was due before today moves to nine this morning, unless it is in the backlog;
 - a name with loose spaces or a small first letter is tidied.
 
-It looks only at open tasks nobody claimed, changes at most 20 a night, never deletes, and leaves a task alone when you changed it in the meantime.
+It looks only at open tasks nobody claimed, changes at most 20 a night, never deletes, and leaves a task alone when you changed it in the meantime. When you turn it off while it works, it stops there: it can no longer leave its note, so its log and **Activity** say what it did.
 
 ## What it may do
 

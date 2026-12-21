@@ -31,7 +31,7 @@ function thisMorning(now) {
 /**
  * What to change, oldest task first. Only open tasks nobody claimed are looked at:
  * - a second task with the same name in the same project is dropped, pointing at the first;
- * - a task that was due before today is moved to this morning;
+ * - a task that was due before today is moved to this morning, unless it waits in the backlog;
  * - a name with loose spaces or a small first letter is tidied.
  */
 export function plan(tasks, now) {
@@ -47,15 +47,18 @@ export function plan(tasks, now) {
     if (earlier) {
       changes.push({
         entity,
-        data: { ...data, status: 'Dropped', result: `The same as "${tidyName(earlier.name)}", which is older` },
+        data: {
+          ...data, status: 'Dropped', duplicateOf: earlier.resource,
+          result: `The same as "${tidyName(earlier.data.name)}", which is older`,
+        },
         why: `dropped "${name}", it was on the list twice`,
       })
       continue
     }
-    first.set(sameTask(data), data)
+    first.set(sameTask(data), entity)
     const next = { ...data }
     const reasons = []
-    if (data.due && new Date(data.due) < today) {
+    if (data.due && data.readiness !== 'Backlog' && new Date(data.due) < today) {
       next.due = thisMorning(now).toISOString()
       reasons.push(`moved "${name}" to today, it was due ${data.due.slice(0, 10)}`)
     }
@@ -114,8 +117,14 @@ export async function work(client, { now = new Date(), dryRun = false, log = con
     }
   }
   if (done.length > 0) {
-    const updates = await client.shape(updateShape, { container: 'Updates' })
-    await updates.create({ text: note(done, skipped, left), from: AGENT, to: 'you', dateCreated: now.toISOString() })
+    try {
+      const updates = await client.shape(updateShape, { container: 'Updates' })
+      await updates.create({ text: note(done, skipped, left), from: AGENT, to: 'you', dateCreated: now.toISOString() })
+    } catch (error) {
+      // When the person turned the agent off during the night, the note is refused too. The first reason is the one to tell.
+      log('Could not leave a note. The changes are above and under Activity in Hypersona')
+      failure ??= error
+    }
   }
   if (failure) throw failure
   if (tonight.length === 0) log('Nothing to tidy')

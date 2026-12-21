@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises'
+import { get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -29,7 +30,7 @@ describe('the plan', () => {
     const changes = plan([second, first], NOW)
     expect(changes).toHaveLength(1)
     expect(changes[0].entity).toBe(second)
-    expect(changes[0].data).toMatchObject({ status: 'Dropped', result: 'The same as "Buy milk", which is older' })
+    expect(changes[0].data).toMatchObject({ status: 'Dropped', duplicateOf: first.resource, result: 'The same as "Buy milk", which is older' })
   })
 
   test('keeps the same name in two projects', () => {
@@ -42,6 +43,12 @@ describe('the plan', () => {
     expect(changes.map(({ entity }) => entity)).toEqual([late])
     expect(changes[0].data.due).toBe(new Date('2027-01-20T09:00:00').toISOString())
     expect(changes[0].why).toBe('moved "Call the dentist" to today, it was due 2027-01-17')
+  })
+
+  test('leaves the date of a task in the backlog alone', () => {
+    const late = { due: '2027-01-17T09:00:00.000Z' }
+    expect(plan([task('Learn Dutch', { ...late, readiness: 'Backlog' })], NOW)).toEqual([])
+    expect(plan([task('Call mum', { ...late, readiness: 'Ready' })], NOW)).toHaveLength(1)
   })
 
   test('tidies a name, together with a late date in one change', () => {
@@ -57,13 +64,13 @@ describe('the plan', () => {
 })
 
 describe('the night', () => {
-  function board(tasks, update = async () => undefined) {
+  function board(tasks, update = async () => undefined, leave = async () => undefined) {
     const notes = []
     const updated = []
     const client = {
       shape: async (shape) => shape.name === 'Task'
         ? { list: async () => tasks, update: async (entity, data) => { await update(entity); updated.push(data) } }
-        : { create: async (data) => notes.push(data) },
+        : { create: async (data) => { await leave(); notes.push(data) } },
     }
     return { client, notes, updated }
   }
@@ -106,7 +113,7 @@ describe('the night', () => {
     expect(notes[0].text).toContain('3 more could be tidied')
   })
 
-  test('when access stops halfway it still tells what it did, and fails', async () => {
+  test('when one change is refused it stops, still leaves the note, and fails', async () => {
     let calls = 0
     const { client, notes } = board([task('one'), task('two'), task('three')], async () => {
       if (++calls === 2) throw refuse(403)
@@ -114,6 +121,24 @@ describe('the night', () => {
     await expect(work(client, { now: NOW, log: vi.fn() })).rejects.toThrow('refused')
     expect(calls).toBe(2)
     expect(notes).toHaveLength(1)
+  })
+
+  test('when all access ends halfway it tells the first reason, and logs that there is no note', async () => {
+    let calls = 0
+    const ended = Object.assign(new Error('access ended'), { status: 403 })
+    const { client, notes, updated } = board([task('one'), task('two'), task('three')],
+      async () => { if (++calls === 2) throw ended }, async () => { throw refuse(403) })
+    const log = vi.fn()
+    await expect(work(client, { now: NOW, log })).rejects.toBe(ended)
+    expect([updated.length, notes.length]).toEqual([1, 0])
+    expect(log).toHaveBeenCalledWith('Changed: tidied the name "One"')
+    expect(log).toHaveBeenLastCalledWith(expect.stringMatching(/^Could not leave a note/))
+  })
+
+  test('a night whose only failure is the note fails too', async () => {
+    const { client, updated } = board([task('one')], undefined, async () => { throw refuse(500) })
+    await expect(work(client, { now: NOW, log: vi.fn() })).rejects.toThrow('refused')
+    expect(updated).toHaveLength(1)
   })
 
   test('a quiet night leaves no note', async () => {
@@ -191,7 +216,7 @@ describe('signing in at night', () => {
   test('says why it is refused, without the server\'s words', async () => {
     const key = await jwk((await keyPair()).privateKey)
     const refused = (body, status) => new NightSession({ issuer: BASE, clientId: CLIENT, storage: STORAGE, key, fetch: async () => answer(body, status) }).fresh()
-    await expect(refused({ error: 'invalid_grant' }, 400)).rejects.toThrow('turned the agent off')
+    await expect(refused({ error: 'invalid_grant' }, 400)).rejects.toThrow('the agent is turned off')
     await expect(refused({ error: 'server_error', error_description: 'x' }, 503)).rejects.toThrow(/\(HTTP 503\)$/)
     await expect(refused({}, 200)).rejects.toThrow('HTTP 200')
   })
@@ -210,10 +235,15 @@ describe('connecting', () => {
     expect(inner.mock.calls[1][1]).toBe(other)
   })
 
-  test('the page the browser comes back to answers once and only with a state', async () => {
+  test('the page the browser comes back to waits for its own state, whatever else asks', async () => {
     const redirect = 'http://127.0.0.1:18976/'
-    const back = comeBack(redirect)
-    expect((await fetch(redirect)).status).toBe(404)
+    const back = comeBack('s', redirect)
+    const status = (path) => new Promise((resolve, reject) => {
+      get({ host: '127.0.0.1', port: 18976, path }, (response) => { response.resume(); resolve(response.statusCode) }).on('error', reject)
+    })
+    for (const path of ['/', '//', '/?state=other&code=x', '/?code=x', '/else?state=s&code=c', '//elsewhere.example/?state=s&code=c']) {
+      expect(await status(path), path).toBe(404)
+    }
     expect(await (await fetch(`${redirect}?state=s&code=c`)).text()).toContain('You can close this page')
     expect(await back).toBe(`${redirect}?state=s&code=c`)
   })
@@ -255,7 +285,7 @@ describe('the command line', () => {
     const asked = []
     const run = main(['run'], { env: { RECALL_NIGHT_HOME: folder, VITE_HYPERSONA: BASE }, log: vi.fn(),
       fetch: async (input) => { asked.push(String(input?.url ?? input)); return answer({ error: 'invalid_grant' }, 400) } })
-    await expect(run).rejects.toThrow('turned the agent off')
+    await expect(run).rejects.toThrow('the agent is turned off')
     expect(new Set(asked)).toEqual(new Set([`${BASE}/oauth/token`]))
   })
 
@@ -301,7 +331,9 @@ describe('the command line', () => {
     const { seen, respond } = hypersona()
     const show = vi.fn()
     const log = vi.fn()
-    await main(['connect'], { env, log, show, fetch: respond, back: async () => `${REDIRECT_URI}?code=c&state=${seen.state}&iss=${encodeURIComponent(BASE)}` })
+    const back = vi.fn(async (state) => `${REDIRECT_URI}?code=c&state=${state}&iss=${encodeURIComponent(BASE)}`)
+    await main(['connect'], { env, log, show, fetch: respond, back })
+    expect(back).toHaveBeenCalledWith(seen.state)
     expect(show.mock.calls[0][0]).toContain(`${BASE}/oauth/authorize?client_id=${encodeURIComponent(CLIENT)}&request_uri=`)
     expect(seen.details.map(({ assignee }) => assignee)).toEqual([undefined, undefined, CLIENT, CLIENT])
     expect(log).toHaveBeenCalledWith('Night shift is connected')

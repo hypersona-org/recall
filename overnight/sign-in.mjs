@@ -21,20 +21,34 @@ export function askForItself(clientId, inner = fetch) {
   }
 }
 
-/** Waits for the browser to come back to REDIRECT_URI once, and answers the address it came back with. */
-export function comeBack(redirect = REDIRECT_URI) {
+/** The address asked for, when it is the answer to the sign-in with this `state`. */
+function answerTo(state, asked, redirect) {
+  try {
+    const url = new URL(asked, redirect)
+    return url.origin === new URL(redirect).origin && url.pathname === '/' && url.searchParams.get('state') === state ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Waits for the browser to come back to REDIRECT_URI with the `state` the sign-in began with, and answers the address it
+ * came back with. Any page open in the browser can send a request here meanwhile, so everything else is a 404 and the
+ * wait goes on.
+ */
+export function comeBack(state, redirect = REDIRECT_URI) {
   const { port, hostname } = new URL(redirect)
   return new Promise((resolve, reject) => {
     const server = createServer((request, response) => {
-      const url = new URL(request.url, redirect)
-      if (url.pathname !== '/' || !url.searchParams.has('state')) {
+      const answer = answerTo(state, request.url, redirect)
+      if (!answer) {
         response.writeHead(404).end()
         return
       }
       response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' })
       response.end('Done. You can close this page and go back to the terminal.')
       server.close()
-      resolve(url.href)
+      resolve(answer)
     })
     server.on('error', reject)
     server.listen(Number(port), hostname)
@@ -46,8 +60,8 @@ export async function connect({ issuer, clientId, show, back = comeBack, fetch: 
   const session = new OAuthSession({
     issuer, clientId, redirectUri: REDIRECT_URI, access: ACCESS, fetch: askForItself(clientId, inner),
   })
-  const { href } = await session.start()
-  const returned = back()
+  const { href, state } = await session.start()
+  const returned = back(state)
   show(href)
   await session.complete(await returned)
   const connection = session.connection()
@@ -92,7 +106,7 @@ export class NightSession {
     const answer = await response.json().catch(() => ({}))
     if (!response.ok || typeof answer.access_token !== 'string') {
       throw new Error(answer.error === 'invalid_grant'
-        ? 'Hypersona refused the sign-in: the person turned the agent off or did not let it work while they are away'
+        ? 'Hypersona refused the sign-in: the agent is turned off, may not work while the person is away, or its public key is not published yet'
         : `Hypersona refused the sign-in (HTTP ${response.status})`)
     }
     this.#current = { token: answer.access_token, until: now() + (Number(answer.expires_in) || 60) * 1000 }
