@@ -13,7 +13,12 @@ const tidyName = (name) => {
   const text = name.trim().replaceAll(/\s+/g, ' ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
-const sameTask = (task) => `${task.project ?? ''}\n${tidyName(task.name).toLowerCase().replace(/[.!]+$/, '')}`
+const withoutEndMarks = (text) => {
+  let end = text.length
+  while (end > 0 && '.!'.includes(text[end - 1])) end--
+  return text.slice(0, end)
+}
+const sameTask = (task) => `${task.project ?? ''}\n${withoutEndMarks(tidyName(task.name).toLowerCase())}`
 const byAge = (a, b) => a.data.dateCreated.localeCompare(b.data.dateCreated) || a.resource.localeCompare(b.resource)
 
 /** Nine in the morning, local time, on the day of `now`. */
