@@ -17,12 +17,12 @@ import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
 import { memoryFile, type StoredDetails } from './memories'
+import { MEMORY_1_0, clearOldMemories } from './old-memories'
 
 export type { Answer, Ask, Decision, Event, Line, LineReview, Project, Review, Run, Task, Update }
 export type Memory = FileData<StoredDetails>
 
 export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
-const MEMORY_1_0 = 'https://hypersona.org/shapehub/notes@1.0.0#Memory'
 /** The kinds an attachment can be, so the Open with menu knows which apps read it. */
 export const FILE_KINDS = {
   Deck: 'https://hypersona.org/shapehub/docs@1.0.0#Deck',
@@ -117,6 +117,7 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   const events = openSync(client, eventShape, { anywhere: true, ...common })
 
   const all = [projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, events] as Synced<unknown>[]
+  const oldMemories = clearOldMemories(client, connection.storage, Promise.allSettled(all.map((s) => s.ready)), localStorage)
   // A thing made on this device is keyed by its address once the server has stored it (SDK 0.4.0), and the key it
   // had before keeps naming it here only. A row that points at another kind, such as a task at its project, shows the
   // key that thing has now, so every comparison in the views holds. A row Recall wrote with the earlier key is written
@@ -206,7 +207,7 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     },
     async disconnect() {
-      await Promise.all(all.map((s) => s.disconnect()))
+      await Promise.all([...all, oldMemories].map((s) => s.disconnect()))
       session.disconnect()
     },
   }
