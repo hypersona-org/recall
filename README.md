@@ -46,6 +46,10 @@ A task with a `line` is done the way its line says. An agent that takes one:
 
 Only Recall writes `Review`s and `Answer`s: the person reviews and answers, agents do not.
 
+## An agent that works overnight
+
+[`overnight/`](overnight/README.md) holds a small agent, Night shift, that tidies your open tasks while you sleep: it signs in with its own key, only when you left "Works while you're away" on. In the morning Hypersona's Activity shows each change, and you can undo it there.
+
 ## The kinds
 
 `hypersona.json` names Recall's own `board` 1.0.0 package, and `shape/board.ttl` holds its kinds: `Project`, `Task`, `Update`, `Ask`, `Answer`, `Decision`, `Line`, `Run` and `Review`, with links between them and `attachment` links to anything else in the persona. The file uses relative IRIs (`<#Task>`, terms `<../board#>`), so it publishes to any Hypersona; `npx hypersona shapes build --base <url>` prints the package as it is sent there. Memories are Hypersona's own `Memory` kind (notes 1.1.0) and events its `Event` kind (calendar 1.0.0), both dependencies in the manifest.

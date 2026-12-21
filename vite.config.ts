@@ -1,6 +1,7 @@
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { overnightDocument } from './overnight/agent.mjs'
 import { clientDocument } from './scripts/client-document.mjs'
 import { legalPages } from './scripts/legal.mjs'
 
@@ -9,6 +10,8 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [
     clientDocument('Recall'),
+    // The night agent's own identity, a client of its own next to the app (overnight/README.md).
+    overnightDocument(),
     legalPages('Recall'),
     vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('hypersona-') } } }),
     VitePWA({
