@@ -108,12 +108,12 @@ h2 { font-size: 16px; font-weight: 600; margin: 0; }
 .menu .label { padding: 6px 10px 2px; color: var(--muted); font-size: 12px; }
 .icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; font-weight: 600; }
 
-input.field, textarea.field { width: 100%; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 12px; outline: none; }
-input.field:focus, textarea.field:focus { border-color: #b9b2d6; }
+input.field, textarea.field, select.field { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 12px; outline: none; }
+input.field:focus, textarea.field:focus, select.field:focus { border-color: #b9b2d6; }
 
 dialog { border: 0; border-radius: 20px; padding: 24px; width: min(520px, calc(100vw - 32px)); color: var(--fg); background: var(--card); box-shadow: 0 20px 60px rgb(23 19 41 / 0.2); }
 dialog::backdrop { background: rgb(23 19 41 / 0.25); backdrop-filter: blur(2px); }
-dialog form { display: grid; gap: 12px; }
+dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 
