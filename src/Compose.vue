@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { kindAddress } from './memories'
 import type { Board } from './store'
 
 export type Making = 'task' | 'project' | 'memory' | { decision: string } | { task: string }
@@ -50,7 +51,7 @@ function save() {
       ...(text.value.trim() ? { description: text.value.trim() } : {}),
     })
   } else if (kind.value === 'memory') {
-    b.memories.insert({ body: text.value.trim(), kind: memoryKind.value, about: about.value.trim() || 'you', writer: 'you', learned: now() })
+    b.memories.insert({ body: text.value.trim(), kind: kindAddress(memoryKind.value), about: about.value.trim() || 'you', writer: 'you', learned: now() })
   } else {
     b.decisions.insert({
       text: name.value.trim(), decidedBy: 'you', dateCreated: now(),

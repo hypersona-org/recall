@@ -4,25 +4,24 @@
 export { memoryText, safeLink } from './text'
 import { linkTargets, safeLink } from './text'
 import { OAuthSession, bearerFetch, compatibleWith, createClient } from '@hypersona-org/sdk'
-import { openFileSync, openSync, type FileData, type FileKind, type Row, type Synced } from '@hypersona-org/sdk/sync'
+import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { answerShape, type Answer } from './kinds/answer'
 import { askShape, type Ask } from './kinds/ask'
 import { decisionShape, type Decision } from './kinds/decision'
 import { eventShape, type Event } from './kinds/event'
 import { lineShape, type Line, type LineReview } from './kinds/line'
-import { memoryDetailsShape, type MemoryDetails } from './kinds/memoryDetails'
 import { projectShape, type Project } from './kinds/project'
 import { reviewShape, type Review } from './kinds/review'
 import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
+import { memoryFile, type StoredDetails } from './memories'
 
-export type { Answer, Ask, Decision, Event, Line, LineReview, MemoryDetails, Project, Review, Run, Task, Update }
-export type Memory = FileData<MemoryDetails>
+export type { Answer, Ask, Decision, Event, Line, LineReview, Project, Review, Run, Task, Update }
+export type Memory = FileData<StoredDetails>
 
 export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
-const MEMORY = 'https://hypersona.org/shapehub/notes@1.1.0#Memory'
 const MEMORY_1_0 = 'https://hypersona.org/shapehub/notes@1.0.0#Memory'
 /** The kinds an attachment can be, so the Open with menu knows which apps read it. */
 export const FILE_KINDS = {
@@ -30,11 +29,6 @@ export const FILE_KINDS = {
   Document: 'https://hypersona.org/shapehub/docs@1.0.0#Document',
   Photo: 'https://hypersona.org/shapehub/journal@1.0.0#Photo',
 }
-
-const memoryKind: FileKind<MemoryDetails> = {
-  iri: MEMORY, name: 'Memory', mediaType: 'text/markdown', details: memoryDetailsShape.properties,
-}
-const oldMemoryKind: FileKind<Record<string, never>> = { iri: MEMORY_1_0, name: 'Memory', mediaType: 'text/markdown' }
 
 const CHANGE = ['read', 'create', 'modify', 'delete'] as const
 // Sign-in sends the person back to the app's root. The app's client ID is the address of the client ID document it
@@ -55,7 +49,7 @@ export const session = new OAuthSession({
     // Agents ask and run; Recall only reads asks and runs, and never writes one in an agent's name. Reviews, like
     // answers, are the person's: Recall writes them.
     { datatypes: [askShape.iri, runShape.iri], actions: ['read'] },
-    { datatypes: [MEMORY, MEMORY_1_0], actions: [...CHANGE] },
+    { datatypes: [memoryFile.iri, MEMORY_1_0], actions: [...CHANGE] },
     { datatypes: [eventShape.iri, ...Object.values(FILE_KINDS)], actions: ['read'] },
   ],
 })
@@ -75,11 +69,9 @@ export interface Board {
   runs: Synced<Run>
   reviews: Synced<Review>
   memories: Synced<Memory>
-  /** Memories agents saved in the older notes 1.0.0 kind, without details. */
-  oldMemories: Synced<FileData<Record<string, never>>>
   rows: {
     projects: Rows<Project>, tasks: Rows<Task>, updates: Rows<Update>, asks: Rows<Ask>, answers: Rows<Answer>,
-    decisions: Rows<Decision>, lines: Rows<Line>, runs: Rows<Run>, reviews: Rows<Review>, memories: Rows<Memory>, oldMemories: Rows<FileData<Record<string, never>>>, events: Rows<Event>
+    decisions: Rows<Decision>, lines: Rows<Line>, runs: Rows<Run>, reviews: Rows<Review>, memories: Rows<Memory>, events: Rows<Event>
   }
   /** Asks the person has not answered yet. */
   waiting: ComputedRef<Row<Ask>[]>
@@ -121,11 +113,10 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   const lines = openSync(client, lineShape, { container: 'Lines', ...common })
   const runs = openSync(client, runShape, { anywhere: true, ...common })
   const reviews = openSync(client, reviewShape, { container: 'Reviews', references: ['run', 'task', 'comment'], ...common })
-  const memories = openFileSync(client, memoryKind, { container: 'Memories', ...common })
-  const oldMemories = openFileSync(client, oldMemoryKind, { anywhere: true, ...common })
+  const memories = openFileSync(client, memoryFile, { container: 'Memories', ...common })
   const events = openSync(client, eventShape, { anywhere: true, ...common })
 
-  const all = [projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, oldMemories, events] as Synced<unknown>[]
+  const all = [projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, events] as Synced<unknown>[]
   // A thing made on this device is keyed by its address once the server has stored it (SDK 0.4.0), and the key it
   // had before keeps naming it here only. A row that points at another kind, such as a task at its project, shows the
   // key that thing has now, so every comparison in the views holds. A row Recall wrote with the earlier key is written
@@ -171,7 +162,7 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
     decisions: rowsOf(decisions, { project: projects, task: tasks, ask: asks }, true),
     lines: rowsOf(lines, { context: memories }, true), runs: rowsOf(runs, { task: tasks, line: lines }),
     reviews: rowsOf(reviews, { run: runs, task: tasks, comment: updates }, true),
-    memories: rowsOf(memories), oldMemories: rowsOf(oldMemories),
+    memories: rowsOf(memories),
     events: rowsOf(events),
   }
   const pending = shallowRef(0)
@@ -196,7 +187,7 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   return {
     name: connection.name ?? 'Personal',
     storage: connection.storage,
-    projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, oldMemories,
+    projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
     rows, waiting, pending, live,
     describe(iri) {
       let found = described.get(iri)
@@ -241,6 +232,7 @@ async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment>
 
 // Words for the screens.
 
+const SHORT_DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
 export const isToday = (iso: string | undefined, now = new Date()) => !!iso && new Date(iso).toDateString() === now.toDateString()
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 export function ago(iso: string | undefined, now = Date.now()): string {
@@ -250,7 +242,8 @@ export function ago(iso: string | undefined, now = Date.now()): string {
   if (minutes < 60) return `${minutes} min ago`
   if (minutes < 60 * 24 && isToday(iso)) return `${Math.round(minutes / 60)} h ago`
   if (minutes < 60 * 48) return 'yesterday'
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  // One formatter for every row: making one for each took most of the time a phone needs to draw a large board.
+  return SHORT_DAY.format(new Date(iso))
 }
 
 

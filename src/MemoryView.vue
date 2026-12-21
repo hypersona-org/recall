@@ -1,37 +1,35 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Making } from './Compose.vue'
-import { ago, colour, type Board, type MemoryDetails, memoryText } from './store'
+import { ago, colour, type Board, memoryText } from './store'
+import { kindAddress, kindNamed, type MemoryKind } from './memories'
 
 const props = defineProps<{ board: Board }>()
 defineEmits<{ make: [Making] }>()
-type Kind = NonNullable<MemoryDetails['kind']>
-const FILTERS: [Kind | '', string][] = [['', 'All'], ['Preference', 'Preferences'], ['Person', 'People'], ['Fact', 'Facts'], ['Project', 'Projects']]
-const TONE: Record<Kind, string> = { Preference: 'sky', Fact: 'slate', Person: 'rose', Project: 'green' }
+const FILTERS: [MemoryKind | '', string][] = [['', 'All'], ['Preference', 'Preferences'], ['Person', 'People'], ['Fact', 'Facts'], ['Project', 'Projects']]
+const TONE: Record<MemoryKind, string> = { Preference: 'sky', Fact: 'slate', Person: 'rose', Project: 'green' }
 
-interface Item { key: string, old: boolean, body: string, kind?: Kind, about?: string, writer?: string, learned?: string }
-const all = computed<Item[]>(() => [
-  ...props.board.rows.memories.value.map((m): Item => ({ key: m.key, old: false, body: m.data.body, kind: m.data.kind, about: m.data.about, writer: m.data.writer, learned: m.data.learned })),
-  ...props.board.rows.oldMemories.value.map((m): Item => ({ key: m.key, old: true, body: m.data.body })),
-].sort((a, b) => (b.learned ?? '').localeCompare(a.learned ?? '')))
-const filter = ref<Kind | ''>('')
+interface Item { key: string, body: string, kind?: MemoryKind, about?: string, writer?: string, learned?: string }
+const all = computed<Item[]>(() => props.board.rows.memories.value
+  .map((m): Item => ({ key: m.key, body: m.data.body, kind: kindNamed(m.data.kind), about: m.data.about, writer: m.data.writer, learned: m.data.learned }))
+  .sort((a, b) => (b.learned ?? '').localeCompare(a.learned ?? '')))
+const filter = ref<MemoryKind | ''>('')
 const shown = computed(() => all.value.filter((m) => !filter.value || m.kind === filter.value))
-const count = (k: Kind | '') => all.value.filter((m) => !k || m.kind === k).length
+const count = (k: MemoryKind | '') => all.value.filter((m) => !k || m.kind === k).length
 /** The first line of a memory, without Markdown heading marks, is what the row shows. */
 const firstLine = (body: string) => memoryText(body).title
 
 const editing = ref<string>()
 const draft = ref('')
-const draftKind = ref<Kind>('Preference')
+const draftKind = ref<MemoryKind>('Preference')
 function edit(m: Item) { editing.value = m.key; draft.value = m.body; draftKind.value = m.kind ?? 'Fact' }
 function save(m: Item) {
   const body = draft.value.trim()
   if (!body) return
-  if (m.old) props.board.oldMemories.update(m.key, { body })
-  else props.board.memories.update(m.key, { body, kind: draftKind.value })
+  props.board.memories.update(m.key, { body, kind: kindAddress(draftKind.value) })
   editing.value = undefined
 }
-const remove = (m: Item) => (m.old ? props.board.oldMemories : props.board.memories).remove(m.key)
+const remove = (m: Item) => props.board.memories.remove(m.key)
 </script>
 
 <template>
@@ -50,10 +48,10 @@ const remove = (m: Item) => (m.old ? props.board.oldMemories : props.board.memor
     <section class="card glass">
       <div class="rows">
         <div v-for="m in shown" :key="m.key" class="row mem">
-          <form v-if="editing !== undefined && (m.old ? board.oldMemories : board.memories).currentKey(editing) === m.key" class="grow editor" @submit.prevent="save(m)">
+          <form v-if="editing !== undefined && board.memories.currentKey(editing) === m.key" class="grow editor" @submit.prevent="save(m)">
             <textarea v-model="draft" class="field" rows="3" aria-label="Memory"></textarea>
             <div class="actions">
-              <select v-if="!m.old" v-model="draftKind" class="field" aria-label="Kind"><option>Preference</option><option>Fact</option><option>Person</option><option>Project</option></select>
+              <select v-model="draftKind" class="field" aria-label="Kind"><option>Preference</option><option>Fact</option><option>Person</option><option>Project</option></select>
               <span class="grow"></span>
               <button class="ghost" type="button" @click="editing = undefined">Cancel</button>
               <button class="primary" type="submit">Save</button>
@@ -65,7 +63,7 @@ const remove = (m: Item) => (m.old ? props.board.oldMemories : props.board.memor
               <small class="muted line">
                 About {{ m.about ?? 'you' }}<template v-if="m.writer"> · <span class="face small" :style="{ background: colour(m.writer) }"></span> {{ m.writer }}</template>
                 <template v-if="m.learned"> · {{ ago(m.learned) }}</template>
-                <template v-if="m.old"> · saved before memories had details</template>
+                <template v-if="!m.kind && !m.learned"> · saved before memories had details</template>
               </small>
             </span>
             <span v-if="m.kind" class="badge" :class="`t-${TONE[m.kind]}`">{{ m.kind }}</span>
