@@ -222,6 +222,7 @@ aside { display: grid; gap: 24px; margin-top: 34px; }
 .now span::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #f03e3e; }
 .now b { order: -1; width: 52px; background: var(--card); font-size: 11.5px; }
 aside .section { padding-bottom: 6px; }
+aside p.row { margin: 0; }
 .asks .asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 14px; flex-wrap: wrap; }
 aside input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
 .asks-head span { font-size: 12.5px; }
