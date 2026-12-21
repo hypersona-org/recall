@@ -4,9 +4,9 @@
   "developer": "laurens",
   "publish": {
     "name": "board",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "title": "Board",
-    "description": "Projects, tasks, updates, asks, answers and decisions that a person and their agents share, with the lines agents take work from, their runs and the person's reviews.",
+    "description": "Projects, tasks, updates, asks, answers and decisions that a person and their agents share, with the lines agents take work from, their runs, the person's reviews, and the labels, cycles and numbers that sort tasks.",
     "icon": "tasks",
     "files": ["shape/board.ttl"]
   },
@@ -19,7 +19,8 @@
     "kinds": {
       "project": "board/Project", "task": "board/Task", "update": "board/Update", "ask": "board/Ask",
       "answer": "board/Answer", "decision": "board/Decision", "line": "board/Line", "run": "board/Run",
-      "review": "board/Review", "memoryDetails": "notes/MemoryDetails", "event": "calendar/Event"
+      "review": "board/Review", "label": "board/Label", "cycle": "board/Cycle",
+      "numbering": "board/Numbering", "memoryDetails": "notes/MemoryDetails", "event": "calendar/Event"
     }
   }
 }

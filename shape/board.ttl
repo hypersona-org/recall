@@ -26,6 +26,18 @@
 #   to the agent, so it reads like a comment and waits in the agent's queue. Runs and reviews are apart so that a grant
 #   can let agents write runs while only the person's own app writes reviews.
 #
+# - A Label is a word the board sorts tasks by, such as "Waits on me". Tasks name their labels by address, so a label is
+#   renamed in one place.
+# - A Cycle is a stretch of time work is planned in, such as a week. A task names the cycle it is planned in.
+# - A Numbering hands out short task numbers. To take one: read the Numbering, write next one higher under the version
+#   that was read, and use the value that was read. When Hypersona refuses the write because someone was first, read it
+#   again. The number is taken before the task is made, so one may stay unused, but two tasks never share one. A board
+#   has at most one Numbering, which the person's own app makes while online; where two exist, the one with the earliest
+#   dateCreated counts.
+#
+# Labels, cycles, numbers and the Task fields around them are new in 1.1.0. All are optional. TaskStatus did not grow:
+# an app that knows board 1.0.0 cannot read a task whose status it has no name for.
+#
 # Projects, tasks, updates (which double as comments) and decisions can attach anything else in the persona by its
 # address: a document, a deck, a photo, a file. The attached resource keeps its own kind and access, so a member that
 # may not read it learns only its address.
@@ -45,6 +57,7 @@ bd:Finished rdfs:label "Finished" .
 board:Project a hsd:Shape ;
     hsd:name "Project" ;
     rdfs:label "Project" ;
+    rdfs:comment "One goal: its tasks, the members working on it and its progress." ;
     hsd:targetClass bd:Project ;
     hsd:property board:Project-name, board:Project-description, board:Project-stage, board:Project-member,
         board:Project-due, board:Project-attachment, board:Project-line, board:Project-spec, board:Project-from,
@@ -135,13 +148,35 @@ bd:Review rdfs:label "Review" .
 bd:Done rdfs:label "Done" .
 bd:Dropped rdfs:label "Dropped" .
 
+# Whether an Open task may be taken. A field of its own, so that apps on 1.0.0 still read the task.
+board:TaskReadiness a hsd:Enumeration ;
+    rdfs:label "TaskReadiness" ;
+    hsd:member bd:Backlog, bd:Ready, bd:Waiting .
+# An idea or a later task. Agents do not claim it.
+bd:Backlog rdfs:label "Backlog" .
+# Agents may claim it. A task without readiness counts as ready.
+bd:Ready rdfs:label "Ready" .
+# It needs someone or something outside the board first. Agents do not claim it.
+bd:Waiting rdfs:label "Waiting" .
+
+board:TaskPriority a hsd:Enumeration ;
+    rdfs:label "TaskPriority" ;
+    hsd:member bd:Urgent, bd:High, bd:Medium, bd:Low .
+bd:Urgent rdfs:label "Urgent" .
+bd:High rdfs:label "High" .
+bd:Medium rdfs:label "Medium" .
+bd:Low rdfs:label "Low" .
+
 board:Task a hsd:Shape ;
     hsd:name "Task" ;
     rdfs:label "Task" ;
+    rdfs:comment "Work someone hands to a person or an agent, who claims it, does it and leaves a result." ;
     hsd:targetClass bd:Task ;
     hsd:property board:Task-name, board:Task-description, board:Task-status, board:Task-from, board:Task-for,
         board:Task-claimedBy, board:Task-project, board:Task-line, board:Task-command, board:Task-repeats, board:Task-due,
-        board:Task-result, board:Task-attachment, board:Task-dateCreated, board:Task-dateModified .
+        board:Task-result, board:Task-attachment, board:Task-dateCreated, board:Task-dateModified, board:Task-number,
+        board:Task-externalId, board:Task-readiness, board:Task-priority, board:Task-label, board:Task-cycle,
+        board:Task-parent, board:Task-blockedBy, board:Task-related, board:Task-duplicateOf, board:Task-pullRequest .
 
 board:Task-name a hsd:Property ;
     rdfs:label "name" ;
@@ -250,9 +285,84 @@ board:Task-dateModified a hsd:Property ;
     hsd:datatype xsd:dateTime ;
     hsd:maxCount 1 .
 
+board:Task-number a hsd:Property ;
+    rdfs:label "number" ;
+    rdfs:comment "Its short number, taken from the board's Numbering. It never changes and is never used again." ;
+    hsd:path bd:number ;
+    hsd:datatype xsd:integer ;
+    hsd:maxCount 1 .
+
+board:Task-externalId a hsd:Property ;
+    rdfs:label "externalId" ;
+    rdfs:comment "What it was called where it came from, such as \"ABC-123\", so an old name still finds it." ;
+    hsd:path schema:identifier ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Task-readiness a hsd:Property ;
+    rdfs:label "readiness" ;
+    rdfs:comment "Whether an agent may claim an open task: Backlog is an idea for later, Waiting needs someone or something outside the board first, Ready may be claimed. Left out, it counts as Ready." ;
+    hsd:path bd:readiness ;
+    hsd:enumeration board:TaskReadiness ;
+    hsd:maxCount 1 .
+
+board:Task-priority a hsd:Property ;
+    rdfs:label "priority" ;
+    rdfs:comment "How soon it matters. Agents take the highest first. Left out, it comes after Low." ;
+    hsd:path bd:priority ;
+    hsd:enumeration board:TaskPriority ;
+    hsd:maxCount 1 .
+
+board:Task-label a hsd:Property ;
+    rdfs:label "labels" ;
+    rdfs:comment "Its Labels, by address." ;
+    hsd:path bd:label ;
+    hsd:uri true .
+
+board:Task-cycle a hsd:Property ;
+    rdfs:label "cycle" ;
+    rdfs:comment "The Cycle it is planned in, by address." ;
+    hsd:path bd:cycle ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Task-parent a hsd:Property ;
+    rdfs:label "parent" ;
+    rdfs:comment "The Task it is a part of, by address." ;
+    hsd:path bd:parent ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Task-blockedBy a hsd:Property ;
+    rdfs:label "blockedBy" ;
+    rdfs:comment "The Tasks that must be done first, by address. Only the blocked task says so; an app shows it on both." ;
+    hsd:path bd:blockedBy ;
+    hsd:uri true .
+
+board:Task-related a hsd:Property ;
+    rdfs:label "related" ;
+    rdfs:comment "Tasks worth reading with this one, by address. One of the two says so; an app shows it on both." ;
+    hsd:path bd:related ;
+    hsd:uri true .
+
+board:Task-duplicateOf a hsd:Property ;
+    rdfs:label "duplicateOf" ;
+    rdfs:comment "The Task that says the same and is kept, by address. This one is then Dropped." ;
+    hsd:path bd:duplicateOf ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Task-pullRequest a hsd:Property ;
+    rdfs:label "pullRequests" ;
+    rdfs:comment "The pull requests that do the work, by address." ;
+    hsd:path bd:pullRequest ;
+    hsd:uri true .
+
 board:Update a hsd:Shape ;
     hsd:name "Update" ;
     rdfs:label "Update" ;
+    rdfs:comment "A message on a task or project, or to someone by name." ;
     hsd:targetClass bd:Update ;
     hsd:property board:Update-text, board:Update-from, board:Update-to, board:Update-task, board:Update-project,
         board:Update-attachment, board:Update-readAt, board:Update-dateCreated .
@@ -314,6 +424,7 @@ board:Update-dateCreated a hsd:Property ;
 board:Ask a hsd:Shape ;
     hsd:name "Ask" ;
     rdfs:label "Ask" ;
+    rdfs:comment "A question an agent puts to the person." ;
     hsd:targetClass bd:Ask ;
     hsd:property board:Ask-question, board:Ask-from, board:Ask-task, board:Ask-options, board:Ask-attachment,
         board:Ask-dateCreated .
@@ -363,6 +474,7 @@ board:Ask-dateCreated a hsd:Property ;
 board:Answer a hsd:Shape ;
     hsd:name "Answer" ;
     rdfs:label "Answer" ;
+    rdfs:comment "The person's reply to an Ask. Only the person's own app writes one." ;
     hsd:targetClass bd:Answer ;
     hsd:property board:Answer-ask, board:Answer-text, board:Answer-dateCreated .
 
@@ -391,6 +503,7 @@ board:Answer-dateCreated a hsd:Property ;
 board:Decision a hsd:Shape ;
     hsd:name "Decision" ;
     rdfs:label "Decision" ;
+    rdfs:comment "What was decided on a project or task, why and by whom." ;
     hsd:targetClass bd:Decision ;
     hsd:property board:Decision-text, board:Decision-because, board:Decision-decidedBy, board:Decision-project,
         board:Decision-task, board:Decision-ask, board:Decision-attachment, board:Decision-dateCreated .
@@ -462,6 +575,7 @@ bd:NoReview rdfs:label "NoReview" .
 board:Line a hsd:Shape ;
     hsd:name "Line" ;
     rdfs:label "Line" ;
+    rdfs:comment "One kind of work agents take tasks from: how it is done, what to read first and the checks a result passes." ;
     hsd:targetClass bd:Line ;
     hsd:property board:Line-name, board:Line-purpose, board:Line-instructions, board:Line-context, board:Line-check,
         board:Line-agent, board:Line-review, board:Line-revision, board:Line-from, board:Line-dateCreated,
@@ -558,6 +672,7 @@ bd:Failed rdfs:label "Failed" .
 board:Run a hsd:Shape ;
     hsd:name "Run" ;
     rdfs:label "Run" ;
+    rdfs:comment "One attempt at a task by an agent: what it did, a link to the result and the checks it says pass." ;
     hsd:targetClass bd:Run ;
     hsd:property board:Run-task, board:Run-line, board:Run-lineRevision, board:Run-agent, board:Run-outcome,
         board:Run-summary, board:Run-link, board:Run-checkPassed, board:Run-started, board:Run-ended .
@@ -640,6 +755,7 @@ bd:SentBack rdfs:label "SentBack" .
 board:Review a hsd:Shape ;
     hsd:name "Review" ;
     rdfs:label "Review" ;
+    rdfs:comment "The person's verdict on a Run. Only the person's own app writes one." ;
     hsd:targetClass bd:Review ;
     hsd:property board:Review-run, board:Review-task, board:Review-verdict, board:Review-checkConfirmed,
         board:Review-comment, board:Review-dateCreated .
@@ -680,6 +796,103 @@ board:Review-comment a hsd:Property ;
     hsd:maxCount 1 .
 
 board:Review-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Label a hsd:Shape ;
+    hsd:name "Label" ;
+    rdfs:label "Label" ;
+    rdfs:comment "A word the board sorts tasks by, such as \"Waits on me\". A task names its labels by address." ;
+    hsd:targetClass bd:Label ;
+    hsd:property board:Label-name, board:Label-description, board:Label-dateCreated .
+
+board:Label-name a hsd:Property ;
+    rdfs:label "name" ;
+    hsd:path schema:name ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Label-description a hsd:Property ;
+    rdfs:label "description" ;
+    rdfs:comment "When to use it, in a sentence." ;
+    hsd:path schema:description ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+board:Label-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Cycle a hsd:Shape ;
+    hsd:name "Cycle" ;
+    rdfs:label "Cycle" ;
+    rdfs:comment "A stretch of time work is planned in, such as a week." ;
+    hsd:targetClass bd:Cycle ;
+    hsd:property board:Cycle-name, board:Cycle-starts, board:Cycle-ends, board:Cycle-dateCreated .
+
+board:Cycle-name a hsd:Property ;
+    rdfs:label "name" ;
+    hsd:path schema:name ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Cycle-starts a hsd:Property ;
+    rdfs:label "starts" ;
+    rdfs:comment "Its first day." ;
+    hsd:path schema:startDate ;
+    hsd:datatype xsd:date ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Cycle-ends a hsd:Property ;
+    rdfs:label "ends" ;
+    rdfs:comment "Its last day, which is part of it." ;
+    hsd:path schema:endDate ;
+    hsd:datatype xsd:date ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Cycle-dateCreated a hsd:Property ;
+    rdfs:label "dateCreated" ;
+    hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Numbering a hsd:Shape ;
+    hsd:name "Numbering" ;
+    rdfs:label "Numbering" ;
+    rdfs:comment "Hands out short task numbers. Read it, write next one higher under the version you read, and use the value you read. When the write is refused, read it again." ;
+    hsd:targetClass bd:Numbering ;
+    hsd:property board:Numbering-next, board:Numbering-prefix, board:Numbering-dateCreated .
+
+board:Numbering-next a hsd:Property ;
+    rdfs:label "next" ;
+    rdfs:comment "The number the next task gets. It only goes up." ;
+    hsd:path bd:next ;
+    hsd:datatype xsd:integer ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 .
+
+board:Numbering-prefix a hsd:Property ;
+    rdfs:label "prefix" ;
+    rdfs:comment "What an app writes before a number, such as \"HYP\" for HYP-12." ;
+    hsd:path bd:prefix ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Numbering-dateCreated a hsd:Property ;
     rdfs:label "dateCreated" ;
     hsd:path schema:dateCreated ;
     hsd:datatype xsd:dateTime ;
