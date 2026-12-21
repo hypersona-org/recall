@@ -20,7 +20,7 @@ const tasks = computed(() => props.board.rows.tasks.value
 
 <template>
   <div>
-    <h1 style="margin-top: 70px">Board</h1>
+    <h1 class="alone">Board</h1>
     <p class="lede">Every task on every project, by where it stands. Open a card to see its runs and comments, or drag it to hand it on.</p>
     <div class="filters">
       <nav class="segment" aria-label="View"><a href="#/projects">Projects</a><a href="#/board" aria-current="page">Board</a></nav>
@@ -34,5 +34,4 @@ const tasks = computed(() => props.board.rows.tasks.value
 
 <style scoped>
 .filters { display: flex; gap: 10px; align-items: center; margin-bottom: 24px; flex-wrap: wrap; }
-select.ghost { appearance: auto; }
 </style>

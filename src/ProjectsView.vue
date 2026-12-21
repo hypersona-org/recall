@@ -52,13 +52,13 @@ const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'nu
   <div class="projects">
     <div class="split">
       <section>
-        <div style="margin-top: 70px; display: flex; gap: 10px; align-items: center">
-          <span class="eyebrow"><span class="live"></span>{{ working }} agent{{ working === 1 ? '' : 's' }} working</span>
+        <div class="above" style="display: flex; gap: 10px; align-items: center">
+          <span class="eyebrow"><span class="live" :class="{ off: !working }"></span>{{ working }} agent{{ working === 1 ? '' : 's' }} working</span>
           <span class="muted" style="font-size: 12.5px">{{ today }}</span>
         </div>
         <h1>Projects</h1>
         <p class="lede">Hand work to your agents and see it move while you are away. Every task lives in your Hypersona, so any agent can pick it up.</p>
-        <div style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap">
+        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap">
           <nav class="segment light" aria-label="View"><button aria-pressed="true">Projects</button><a href="#/board">Board</a></nav>
           <button class="ghost pillbtn" type="button" @click="$emit('make', 'project')">＋ Project</button>
         </div>
@@ -84,7 +84,7 @@ const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'nu
 
       <aside>
         <section class="card glass section">
-          <header><h2>Asks for you <span class="badge t-slate">{{ board.waiting.value.length }}</span></h2></header>
+          <header><h2>Waiting on you <span class="badge t-slate">{{ board.waiting.value.length }}</span></h2></header>
           <p class="muted" style="margin: 0 0 6px">Agents may ask. Only you answer.</p>
           <div class="rows">
             <AskCard v-for="a in board.waiting.value" :key="a.key" :board="board" :ask="a" style="padding: 14px 0" />
@@ -107,7 +107,7 @@ const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'nu
 
 <style scoped>
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: start; }
-aside { margin-top: 128px; }
+aside { margin-top: 34px; }
 .away { display: flex; gap: 12px; align-items: center; padding: 10px 16px; margin-bottom: 28px; text-decoration: none; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .pcard { display: grid; gap: 8px; padding: 22px 24px; text-decoration: none; }

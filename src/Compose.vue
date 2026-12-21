@@ -46,10 +46,11 @@ function save() {
       ...(due.value ? { due: new Date(due.value).toISOString() } : {}),
     })
   } else if (kind.value === 'project') {
-    b.projects.insert({
+    const row = b.projects.insert({
       name: name.value.trim(), from: 'you', stage: 'Planning', dateCreated: now(),
       ...(text.value.trim() ? { description: text.value.trim() } : {}),
     })
+    location.hash = `#/project/${encodeURIComponent(row.key)}`
   } else if (kind.value === 'memory') {
     b.memories.insert({ body: text.value.trim(), kind: kindAddress(memoryKind.value), about: about.value.trim() || 'you', writer: 'you', learned: now() })
   } else {
@@ -69,7 +70,7 @@ function save() {
       <h2 id="compose-title">{{ TITLES[kind] }}</h2>
       <template v-if="kind === 'memory'">
         <label>What agents should know<textarea v-model="text" class="field" rows="3" required placeholder="Prefers appointments after 16:00 on weekdays"></textarea></label>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+        <div class="side">
           <label>Kind
             <select v-model="memoryKind" class="field"><option>Preference</option><option>Fact</option><option>Person</option><option>Project</option></select>
           </label>
@@ -92,7 +93,7 @@ function save() {
             <option v-for="l in lines" :key="l.key" :value="l.key">{{ l.data.name }}</option>
           </select>
         </label>
-        <div v-if="kind === 'task'" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px">
+        <div v-if="kind === 'task'" class="side three">
           <label>For
             <select v-model="forAgent" class="field"><option value="">Any agent</option><option value="you">You</option><option v-for="a in agents" :key="a" :value="a">{{ a }}</option></select>
           </label>
@@ -107,3 +108,13 @@ function save() {
     </form>
   </dialog>
 </template>
+
+<style scoped>
+.side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.side label { align-content: end; }
+@media (max-width: 760px) {
+  .three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .three label:last-child { grid-column: 1 / -1; }
+}
+</style>

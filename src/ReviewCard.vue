@@ -51,7 +51,7 @@ const openWithName = (url: string) => (host(url) === 'github.com' ? 'Open with G
         <span class="grow">
           <h3>{{ task.data.name }}</h3>
           <span class="who"><span class="face" :style="{ background: colour(run.data.agent) }"></span><span class="mono">{{ run.data.agent }}</span>
-            <span class="muted">· run {{ nth }}{{ open && comments.length ? ', after your comment' : '' }}{{ !open && checks.length ? ` · ${passing} of ${checks.length} checks pass` : '' }}{{ !open ? ` · ${comments.length ? `${comments.length} comment${comments.length === 1 ? '' : 's'}` : 'no comments'}` : '' }}</span></span>
+            <span class="muted">· run {{ nth }}{{ open && comments.some((c) => sentBack.has(c.key)) ? ', after your comment' : '' }}{{ !open && checks.length ? ` · ${passing} of ${checks.length} checks pass` : '' }}{{ !open ? ` · ${comments.length ? `${comments.length} comment${comments.length === 1 ? '' : 's'}` : 'no comments'}` : '' }}</span></span>
         </span>
         <button v-if="!open" class="ghost pillbtn" type="button" @click="emit('expand')">Review</button>
       </div>
@@ -113,7 +113,7 @@ h3 { font: 400 32px/1.15 var(--serif); margin: 0 0 8px; letter-spacing: -0.01em;
 .who .face { width: 20px; height: 20px; }
 .part { border-top: 1px solid #efedf3; padding: 22px 28px; display: grid; gap: 12px; }
 h4 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-h4 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: #a39fb2; margin-left: 6px; font-size: 12px; }
+h4 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12px; }
 .summary { margin: 0; font-size: 14.5px; line-height: 1.6; }
 .result-link { display: inline-flex; gap: 8px; align-items: center; width: fit-content; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
 .result-link .open { color: var(--sky); font-weight: 500; font-size: 12px; }

@@ -85,7 +85,7 @@ function save() {
       <span class="grow">
         <span class="muted small">{{ line ? `Version ${line.data.revision ?? 1} · a change makes version ${(line.data.revision ?? 1) + 1}` : example ? 'From the example. Change anything.' : 'A new line' }}</span>
         <input v-model="name" class="title" required placeholder="Name the work, such as Fix reported bugs" aria-label="Name" />
-        <input v-model="purpose" class="purpose" placeholder="What it is for, in one sentence" aria-label="What it is for" />
+        <textarea v-model="purpose" class="purpose" rows="1" placeholder="What it is for, in one sentence" aria-label="What it is for" @keydown.enter.prevent></textarea>
       </span>
       <button class="primary big" type="submit">{{ line ? 'Save changes' : 'Start the line' }}</button>
     </div>
@@ -118,7 +118,7 @@ function save() {
         </section>
         <section class="card part">
           <h2>Checks <span>a result must pass · you tick them at review</span></h2>
-          <div v-for="(c, i) in checks" :key="c" class="check"><span class="box" aria-hidden="true"></span><span class="grow">{{ c }}</span><button class="link muted" type="button" @click="checks = checks.filter((_, n) => n !== i)">Remove</button></div>
+          <div v-for="(c, i) in checks" :key="c" class="check"><span class="tick" aria-hidden="true">✓</span><span class="grow">{{ c }}</span><button class="link muted" type="button" @click="checks = checks.filter((_, n) => n !== i)">Remove</button></div>
           <div class="inline"><label class="sr-only" for="line-new-check">New check</label><input id="line-new-check" v-model="newCheck" class="field grow" placeholder="Add a check, such as All tests pass" @keydown.enter.prevent="addCheck" /><button class="ghost pillbtn" type="button" @click="addCheck">Add</button></div>
         </section>
       </div>
@@ -159,13 +159,13 @@ function save() {
 .head { display: flex; gap: 20px; align-items: flex-end; margin: 26px 0 32px; }
 .small { font-size: 12.5px; }
 .title { display: block; width: 100%; border: 0; outline: 0; background: none; font: 400 44px/1.15 var(--serif); padding: 4px 0; color: var(--fg); }
-.purpose { display: block; width: 100%; border: 0; outline: 0; background: none; font-size: 16px; color: var(--muted); padding: 2px 0; }
+.purpose { display: block; width: 100%; border: 0; outline: 0; background: none; font-size: 16px; color: var(--muted); padding: 2px 0; resize: none; field-sizing: content; overflow: hidden; }
 .saved { margin: -18px 0 24px; font-size: 13px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
 .main, aside { display: grid; gap: 24px; }
 .part { padding: 22px 24px; display: grid; gap: 14px; }
 .part h2 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.part h2 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: #a39fb2; margin-left: 6px; font-size: 12px; }
+.part h2 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12px; }
 .ref { display: flex; gap: 12px; align-items: center; }
 .ref b { display: block; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ref small { font-size: 12px; }
@@ -173,7 +173,7 @@ function save() {
 .adds, .inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .steps { font-family: var(--mono); font-size: 13px; line-height: 1.6; resize: vertical; }
 .check { display: flex; gap: 10px; align-items: center; font-size: 14px; }
-.box { width: 16px; height: 16px; border: 1.5px solid var(--line); border-radius: 5px; flex: none; }
+.tick { flex: none; width: 16px; color: var(--muted); text-align: center; }
 .choicelist { display: grid; gap: 8px; }
 .choice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
 .choice.on { border-color: var(--primary); background: rgb(42 30 97 / 0.03); }

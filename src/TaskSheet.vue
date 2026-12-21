@@ -73,7 +73,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
     <header class="head">
       <div class="crumbs">
         <span class="muted">{{ project?.data.name ?? 'No project' }}</span><span class="chev" aria-hidden="true">›</span>
-        <span :class="where === 'Review' ? 'review' : 'muted'">{{ where }}</span>
+        <span :class="where === 'Review' ? 'review' : 'muted'">{{ where === 'Open' ? 'To do' : where }}</span>
         <span class="grow"></span>
         <button class="close" type="button" aria-label="Close" @click="emit('close')">✕</button>
       </div>
@@ -162,7 +162,7 @@ h2 { font: 400 30px/1.15 var(--serif); margin: 0; }
 .entry .face { width: 26px; height: 26px; }
 .face.me { background: #d9d3f2; color: var(--primary); font-size: 11px; font-weight: 600; }
 .face.me::before, .face.me::after { display: none; }
-.time { color: #a39fb2; font-size: 12px; }
+.time { color: var(--muted); font-size: 12px; }
 .meta { display: flex; gap: 6px; align-items: center; font-size: 12.5px; margin-bottom: 8px; }
 .meta b { font-weight: 600; }
 .meta b.mono { font-weight: 400; }

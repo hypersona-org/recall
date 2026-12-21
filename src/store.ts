@@ -3,7 +3,7 @@
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
 export { memoryText, safeLink } from './text'
 import { linkTargets, safeLink } from './text'
-import { OAuthSession, bearerFetch, compatibleWith, createClient } from '@hypersona-org/sdk'
+import { OAuthError, OAuthSession, bearerFetch, compatibleWith, createClient } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { answerShape, type Answer } from './kinds/answer'
@@ -91,9 +91,11 @@ export interface Attachment {
   mediaType?: string
 }
 
-export async function open(onLost: () => void): Promise<Board | undefined> {
+export async function open(onLost: () => void, say: (note: string) => void): Promise<Board | undefined> {
   if (new URLSearchParams(location.search).has('state')) {
-    await session.complete(location.href).catch(() => undefined)
+    await session.complete(location.href).catch((error: unknown) => say(error instanceof OAuthError && error.code === 'access_denied'
+      ? 'Access wasn’t granted. Connect again when you’re ready.' // a "no" on the consent screen leaves us signed out
+      : 'Connecting didn’t work. Try again.'))
     history.replaceState(null, '', location.pathname)
   }
   const connection = session.connection()

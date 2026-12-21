@@ -29,12 +29,12 @@ function save(m: Item) {
   props.board.memories.update(m.key, { body, kind: kindAddress(draftKind.value) })
   editing.value = undefined
 }
-const remove = (m: Item) => props.board.memories.remove(m.key)
+const remove = (m: Item) => { if (confirm(`Delete this memory?\n\n${firstLine(m.body)}`)) props.board.memories.remove(m.key) }
 </script>
 
 <template>
   <div class="memory">
-    <div style="margin-top: 50px; display: flex; gap: 10px; align-items: center">
+    <div class="above" style="display: flex; gap: 10px; align-items: center">
       <span class="badge t-amber">Sensitive</span><span class="muted" style="font-size: 13.5px">Only agents you allowed can read these</span>
     </div>
     <h1>Memory</h1>
@@ -63,7 +63,6 @@ const remove = (m: Item) => props.board.memories.remove(m.key)
               <small class="muted line">
                 About {{ m.about ?? 'you' }}<template v-if="m.writer"> · <span class="face small" :style="{ background: colour(m.writer) }"></span> {{ m.writer }}</template>
                 <template v-if="m.learned"> · {{ ago(m.learned) }}</template>
-                <template v-if="!m.kind && !m.learned"> · saved before memories had details</template>
               </small>
             </span>
             <span v-if="m.kind" class="badge" :class="`t-${TONE[m.kind]}`">{{ m.kind }}</span>
@@ -95,4 +94,14 @@ const remove = (m: Item) => props.board.memories.remove(m.key)
 .editor { display: grid; gap: 8px; }
 .editor .actions { display: flex; gap: 8px; align-items: center; }
 .editor select { width: auto; }
+@media (max-width: 760px) {
+  .memory { min-width: 0; }
+  .filters .segment { max-width: 100%; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; }
+  .filters .segment a { flex: none; white-space: nowrap; }
+  /* The text takes the full width; its kind and buttons sit on a line below it. */
+  .mem { flex-wrap: wrap; gap: 4px 8px; padding: 16px 16px 8px; }
+  .mem > .grow { flex-basis: 100%; }
+  .mem > .badge { margin-right: auto; }
+  .iconbtn { width: 40px; height: 40px; }
+}
 </style>
