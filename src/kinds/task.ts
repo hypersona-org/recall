@@ -4,6 +4,8 @@
 import type { ShapeBinding } from '@hypersona-org/sdk'
 
 export type TaskStatus = "Open" | "Claimed" | "Review" | "Done" | "Dropped"
+export type TaskReadiness = "Backlog" | "Ready" | "Waiting"
+export type TaskPriority = "Urgent" | "High" | "Medium" | "Low"
 
 export interface Task {
   name: string
@@ -21,12 +23,23 @@ export interface Task {
   attachments?: string[]
   dateCreated: string
   dateModified?: string
+  number?: number
+  externalId?: string
+  readiness?: TaskReadiness
+  priority?: TaskPriority
+  labels?: string[]
+  cycle?: string
+  parent?: string
+  blockedBy?: string[]
+  related?: string[]
+  duplicateOf?: string
+  pullRequests?: string[]
 }
 
 export const taskShape: ShapeBinding<Task> = {
-  package: { slug: "board", version: "1.0.0" },
+  package: { slug: "board", version: "1.1.0" },
   name: "Task",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.0.0#Task",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.0#Task",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Task",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},
@@ -44,5 +57,16 @@ export const taskShape: ShapeBinding<Task> = {
     attachments: {"iri":"https://app.hypersona.org/shapes/laurens/board#attachment","kind":"iri","required":false,"many":true},
     dateCreated: {"iri":"https://schema.org/dateCreated","kind":"dateTime","required":true},
     dateModified: {"iri":"https://schema.org/dateModified","kind":"dateTime","required":false},
+    number: {"iri":"https://app.hypersona.org/shapes/laurens/board#number","kind":"integer","required":false},
+    externalId: {"iri":"https://schema.org/identifier","kind":"string","required":false,"minLength":1},
+    readiness: {"iri":"https://app.hypersona.org/shapes/laurens/board#readiness","kind":"enum","required":false,"values":{"Backlog":"https://app.hypersona.org/shapes/laurens/board#Backlog","Ready":"https://app.hypersona.org/shapes/laurens/board#Ready","Waiting":"https://app.hypersona.org/shapes/laurens/board#Waiting"}},
+    priority: {"iri":"https://app.hypersona.org/shapes/laurens/board#priority","kind":"enum","required":false,"values":{"Urgent":"https://app.hypersona.org/shapes/laurens/board#Urgent","High":"https://app.hypersona.org/shapes/laurens/board#High","Medium":"https://app.hypersona.org/shapes/laurens/board#Medium","Low":"https://app.hypersona.org/shapes/laurens/board#Low"}},
+    labels: {"iri":"https://app.hypersona.org/shapes/laurens/board#label","kind":"iri","required":false,"many":true},
+    cycle: {"iri":"https://app.hypersona.org/shapes/laurens/board#cycle","kind":"iri","required":false},
+    parent: {"iri":"https://app.hypersona.org/shapes/laurens/board#parent","kind":"iri","required":false},
+    blockedBy: {"iri":"https://app.hypersona.org/shapes/laurens/board#blockedBy","kind":"iri","required":false,"many":true},
+    related: {"iri":"https://app.hypersona.org/shapes/laurens/board#related","kind":"iri","required":false,"many":true},
+    duplicateOf: {"iri":"https://app.hypersona.org/shapes/laurens/board#duplicateOf","kind":"iri","required":false},
+    pullRequests: {"iri":"https://app.hypersona.org/shapes/laurens/board#pullRequest","kind":"iri","required":false,"many":true},
   },
 }
