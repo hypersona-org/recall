@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.1.0](https://github.com/hypersona-org/recall/compare/v1.0.1...v1.1.0) (2026-12-22)
+
+
+### Features
+
+* **kinds:** numbers, priority, labels, cycles and links on tasks (board 1.1.0) ([#56](https://github.com/hypersona-org/recall/issues/56)) ([7a5b800](https://github.com/hypersona-org/recall/commit/7a5b8004a3f68bfe6a7283d03bd9ecf1dd726aee))
+* **overnight:** an agent that tidies your tasks while you sleep ([#55](https://github.com/hypersona-org/recall/issues/55)) ([f5c684f](https://github.com/hypersona-org/recall/commit/f5c684fe4aee81434b6b930d32e38de36a3f2e5f))
+* **ui:** move a task from its open card, and three first steps on an empty board ([#61](https://github.com/hypersona-org/recall/issues/61)) ([fc2977f](https://github.com/hypersona-org/recall/commit/fc2977fbd3c3e85a6ff57ddd8778dbb36f6d981f))
+
+
+### Bug Fixes
+
+* store the memories a person adds, and draw a large board faster ([#58](https://github.com/hypersona-org/recall/issues/58)) ([fd793f4](https://github.com/hypersona-org/recall/commit/fd793f4a77963f83eee92bf3732781508643e012))
+* **ui:** a new task dialog that fits a phone, and clear connect notes ([#60](https://github.com/hypersona-org/recall/issues/60)) ([b3a7163](https://github.com/hypersona-org/recall/commit/b3a7163f554e380f6c264adfd2d17ec8ebd86c80))
+
 ## [1.0.1](https://github.com/hypersona-org/recall/compare/v1.0.0...v1.0.1) (2026-12-16)
 
 
