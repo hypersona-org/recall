@@ -3,6 +3,7 @@
 // (runs, comments and reviews), and the review at the bottom while a result waits for one.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
+import { MOVES, canMoveTo, moved, type MoveTo } from './moves'
 import { clock, colour, column, commentsOn, lineOf, passes, review, runsOf, safeLink, type Attachment, type Board, type Task, memoryText } from './store'
 
 const props = defineProps<{ board: Board, task: Row<Task> }>()
@@ -14,6 +15,8 @@ const run = computed(() => runs.value.at(-1))
 const link = computed(() => safeLink(run.value?.data.link))
 const agent = computed(() => run.value?.data.agent ?? props.task.data.claimedBy ?? props.task.data.for)
 const where = computed(() => column(props.task, props.board.waiting.value))
+/** The same moves as dragging a card, for touch and the keyboard. An ask or a result waits for its own answer instead. */
+const move = (to: MoveTo) => { if (to !== where.value) props.board.tasks.update(props.task.key, moved(to)) }
 const checks = computed(() => line.value?.data.checks ?? [])
 const tab = ref<'activity' | 'how' | 'attached'>('activity')
 
@@ -63,7 +66,9 @@ function decide(verdict: 'Approved' | 'SentBack') {
 const linkLabel = (url: string) => { const pr = /\/pull\/(\d+)/.exec(url)?.[1]; return pr ? `#${pr}` : url.replace(/^https?:\/\//, '').slice(0, 40) }
 const isGitHub = (url: string) => /^https:\/\/(www\.)?github\.com\//.test(url)
 const key = (e: KeyboardEvent) => { if (e.key === 'Escape') emit('close') }
-onMounted(() => addEventListener('keydown', key))
+// The card opens at the end of the page, so the focus moves into it: Tab reaches its status next.
+const closeButton = ref<HTMLButtonElement>()
+onMounted(() => { addEventListener('keydown', key); closeButton.value?.focus({ preventScroll: true }) })
 onUnmounted(() => removeEventListener('keydown', key))
 const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo: '◐' }
 </script>
@@ -75,10 +80,19 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
         <span class="muted">{{ project?.data.name ?? 'No project' }}</span><span class="chev" aria-hidden="true">›</span>
         <span :class="where === 'Review' ? 'review' : 'muted'">{{ where === 'Open' ? 'To do' : where }}</span>
         <span class="grow"></span>
-        <button class="close" type="button" aria-label="Close" @click="emit('close')">✕</button>
+        <button ref="closeButton" class="close" type="button" aria-label="Close" @click="emit('close')">✕</button>
       </div>
       <h2>{{ task.data.name }}</h2>
       <dl class="props">
+        <template v-if="canMoveTo(where)">
+          <dt class="status-label">Status</dt>
+          <dd class="status-row">
+            <fieldset class="segment light status">
+              <legend class="sr-only">Status</legend>
+              <button v-for="m in MOVES" :key="m.to" type="button" :aria-pressed="where === m.to" @click="move(m.to)"><i :style="{ background: m.dot }"></i>{{ m.label }}</button>
+            </fieldset>
+          </dd>
+        </template>
         <template v-if="line"><dt>Line</dt><dd><a class="line-chip" :href="`#/line/${encodeURIComponent(line.key)}`">≡ {{ line.data.name }}</a><span class="muted">version {{ line.data.revision ?? 1 }}</span></dd></template>
         <template v-if="agent"><dt>Agent</dt><dd><span class="face" :style="{ background: colour(agent) }"></span><span class="mono">{{ agent }}</span></dd></template>
         <template v-if="task.data.description"><dt>About</dt><dd>{{ task.data.description }}</dd></template>
@@ -140,6 +154,10 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
 .crumbs { display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 500; }
 .chev { color: #a39fb2; }
 .review { color: var(--sky); }
+.status { margin: 0; min-width: 0; background: var(--soft); border: 0; padding: 3px; border-radius: 12px; }
+.status button { font-size: 12.5px; height: 28px; gap: 7px; justify-content: center; }
+.status i { width: 7px; height: 7px; border-radius: 50%; opacity: 0.45; }
+.status [aria-pressed='true'] i { opacity: 1; }
 .close { border: 0; background: none; font-size: 15px; color: var(--muted); cursor: pointer; padding: 2px 4px; }
 h2 { font: 400 30px/1.15 var(--serif); margin: 0; }
 .props { display: grid; grid-template-columns: 84px 1fr; gap: 10px 10px; margin: 4px 0 0; font-size: 12.5px; align-items: center; }
@@ -188,6 +206,11 @@ h2 { font: 400 30px/1.15 var(--serif); margin: 0; }
   .ticks { flex-direction: column; align-items: flex-start; gap: 10px; }
   .head, .body, .dock { padding-left: 18px; padding-right: 18px; }
   .tabs-row { padding: 0 18px; }
+  /* The three states fill the row, each wide enough for a thumb. */
+  .status-label { display: none; }
+  .status-row { grid-column: 1 / -1; }
+  .status { flex: 1; }
+  .status button { flex: 1; height: 44px; font-size: 14px; }
   .composer { flex-wrap: wrap; }
   .composer input { width: 100%; flex-basis: 100%; padding: 6px 0; }
   .composer .pillbtn { flex: 1; justify-content: center; height: 40px; }
