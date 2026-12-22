@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import type { Making } from './Compose.vue'
+import FirstSteps from './FirstSteps.vue'
 import ReviewCard from './ReviewCard.vue'
 import { ago, clock, colour, isToday, lastRun, tone, type Board, memoryText } from './store'
 
 const props = defineProps<{ board: Board }>()
+defineEmits<{ make: [Making] }>()
 const now = ref(new Date())
 setInterval(() => { now.value = new Date() }, 60000)
 const title = computed(() => `${now.value.toLocaleDateString('en-GB', { weekday: 'long' })}, ${now.value.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`)
@@ -56,8 +59,10 @@ const range = computed(() => {
   const ends = items.value.map((i) => (i.end ? minuteOf(i.end) : minuteOf(i.at) + 30))
   const nowMinute = minuteOf(now.value.toISOString())
   // From the hour of the first thing on the day to the hour after the last, and never less than six hours.
-  const from = Math.floor(Math.min(...starts, nowMinute) / 60)
-  const to = Math.max(from + 6, Math.ceil(Math.max(...ends, nowMinute + 30) / 60))
+  // Late in the day the six hours reach back, as the day ends at midnight.
+  const first = Math.floor(Math.min(...starts, nowMinute) / 60)
+  const to = Math.min(24, Math.max(first + 6, Math.ceil(Math.max(...ends, nowMinute + 30) / 60)))
+  const from = Math.min(first, to - 6)
   return { from, to }
 })
 const hours = computed(() => Array.from({ length: range.value.to - range.value.from }, (_, i) => range.value.from + i))
@@ -98,15 +103,29 @@ const away = computed(() => {
 const summary = computed(() => {
   const n = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
   const events = items.value.filter((i) => i.kind === 'Event').length
-  return `${n(reviews.value.length, 'result')} to review, ${n(props.board.waiting.value.length, 'ask')} waiting for you, ${n(events, 'event')} and ${n(due.value.length, 'task')} due.`
+  const parts = [
+    reviews.value.length ? `${n(reviews.value.length, 'result')} to review` : '',
+    props.board.waiting.value.length ? `${n(props.board.waiting.value.length, 'ask')} waiting on you` : '',
+    events ? n(events, 'event') : '',
+    due.value.length ? `${n(due.value.length, 'task')} due` : '',
+  ].filter(Boolean)
+  return parts.length ? `${parts.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : 'Nothing is waiting for you today.'
 })
 
+/** Nothing on the board: a new person's first steps, or nothing to say yet while the board is still being read. */
+const bare = computed(() => props.board.loaded.value !== 'some' && Object.values(props.board.rows).every((rows) => !rows.value.length))
+const lede = computed(() => {
+  if (!bare.value) return summary.value
+  return props.board.loaded.value === 'all' ? 'Your board is empty. Here is where to start.' : 'Opening your board…'
+})
 const asking = ref('')
+const asked = ref(false)
 /** A question about the day goes on the board as a task any agent may pick up. */
 function ask() {
   if (!asking.value.trim()) return
   props.board.tasks.insert({ name: asking.value.trim(), status: 'Open', from: 'you', dateCreated: new Date().toISOString() })
   asking.value = ''
+  asked.value = true
 }
 const toggle = (key: string, done: boolean) => props.board.tasks.update(key, { status: done ? 'Open' : 'Done', dateModified: new Date().toISOString() })
 const optionsOf = (key: string) => {
@@ -119,22 +138,29 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
 </script>
 
 <template>
-  <div class="today">
+  <div class="today" :class="{ bare }">
     <section>
-      <div style="margin-top: 34px"><span class="eyebrow"><span class="live"></span>{{ board.live.value ? 'Live with your Hypersona' : 'Your day' }}</span></div>
+      <div class="above"><span class="eyebrow"><span class="live" :class="{ off: !board.live.value }"></span>{{ board.live.value ? 'Live with your Hypersona' : 'Your day' }}</span></div>
       <h1>{{ title }}</h1>
-      <p class="lede">{{ summary }}</p>
-      <form class="askbar glass" @submit.prevent="ask">
+      <p class="lede">{{ lede }}</p>
+      <FirstSteps v-if="bare && board.loaded.value === 'all'" @make="$emit('make', $event)" />
+      <form v-if="!bare" class="askbar glass" @submit.prevent="ask">
         <span aria-hidden="true">✦</span>
-        <input v-model="asking" placeholder='Ask about your day, such as "Move the dentist call to after lunch"' aria-label="Ask your agents" />
+        <input v-model="asking" placeholder='Ask about your day, such as "Move the dentist call to after lunch"' aria-label="Ask your agents" @input="asked = false" />
         <button class="primary pillbtn" type="submit">Ask</button>
       </form>
+      <p v-if="asked" class="asked muted" role="status">Added to your board, for any agent to pick up. <a href="#/board">See the board</a></p>
       <section v-if="reviews.length" class="reviews">
         <header class="review-head"><h2>Ready for your review</h2><span class="muted">{{ reviews.length }} result{{ reviews.length === 1 ? '' : 's' }} · checks come from each line</span></header>
         <ReviewCard v-for="t in reviews" :key="t.key" :board="board" :task="t" :open="t.key === openKey" @expand="expanded = t.key" />
       </section>
-      <h2 class="day-head">Your day</h2>
-      <div class="card timeline glass">
+      <h2 v-if="!bare" class="day-head">Your day</h2>
+      <div v-if="!items.length && board.loaded.value === 'all' && !bare" class="card glass free">
+        <span class="sun" aria-hidden="true"></span>
+        <span class="grow"><b>A free day</b><small class="muted">Events and tasks with a time today show here.</small></span>
+        <button class="ghost pillbtn" type="button" @click="$emit('make', 'task')">＋ Add a task</button>
+      </div>
+      <div v-else-if="items.length || board.loaded.value === 'some'" class="card timeline glass">
         <div class="grid" :style="{ height: `${gridHeight}px` }">
           <div v-for="h in hours" :key="h" class="hour" :style="{ top: `${y(h * 60)}px` }"><span class="mono muted">{{ String(h).padStart(2, '0') }}:00</span></div>
           <div v-for="b in placed" :key="b.item.key" class="item" :class="[`k-${b.item.kind}`, { short: b.height <= MIN_HEIGHT }]"
@@ -147,7 +173,7 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
         </div>
       </div>
     </section>
-    <aside>
+    <aside v-if="!bare">
       <section v-if="asks.length" class="card glass asks">
         <header class="section asks-head"><h2>Waiting on you</h2><span class="muted">Agents may ask. Only you answer.</span></header>
         <div v-for="{ ask: a, where } in asks" :key="a.key" class="ask-row">
@@ -185,6 +211,7 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
 .today { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: start; }
 aside { display: grid; gap: 24px; margin-top: 34px; }
 .askbar { display: flex; gap: 10px; align-items: center; height: 50px; padding: 0 8px 0 16px; border-radius: 16px; margin-bottom: 24px; }
+.asked { margin: -12px 0 24px; font-size: 13px; }
 .askbar input { flex: 1; border: 0; outline: 0; background: none; font-size: 14.5px; }
 .timeline { padding: 22px 24px 22px 18px; border-radius: 22px; }
 .grid { position: relative; margin-left: 64px; }
@@ -209,7 +236,10 @@ aside { display: grid; gap: 24px; margin-top: 34px; }
 .now span { flex: 1; height: 2px; background: #ffa8a8; position: relative; }
 .now span::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #f03e3e; }
 .now b { order: -1; width: 52px; background: var(--card); font-size: 11.5px; }
-.asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 6px; flex-wrap: wrap; }
+aside .section { padding-bottom: 6px; }
+aside p.row { margin: 0; }
+.asks .asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 14px; flex-wrap: wrap; }
+aside input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
 .asks-head span { font-size: 12.5px; }
 .ask-row { border-top: 1px solid var(--line); padding: 16px 24px 18px; display: grid; gap: 8px; }
 .ask-row .who { display: flex; gap: 8px; align-items: center; }
@@ -218,9 +248,17 @@ aside { display: grid; gap: 24px; margin-top: 34px; }
 .ask-row .choices { margin-top: 2px; }
 .reviews { display: grid; gap: 16px; margin-bottom: 40px; }
 .review-head, .day-head { display: flex; align-items: baseline; gap: 12px; }
-.review-head h2, .day-head { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0; }
 .review-head span { font-size: 12.5px; }
 .day-head { margin-bottom: 14px; }
 @media (max-width: 760px) { .review-head { flex-direction: column; gap: 4px; } }
+.free { display: flex; align-items: center; gap: 18px; padding: 24px; }
+.free b { display: block; font: 400 24px/1.2 var(--serif); }
+.free small { font-size: 13.5px; }
+.sun { flex: none; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #ff8f85, #ad78ff 60%, #669eff); }
+@media (max-width: 760px) {
+  .free { padding: 18px; gap: 14px; }
+  .free .pillbtn { flex: none; height: 44px; }
+}
+.today.bare { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1100px) { .today { grid-template-columns: 1fr; } }
 </style>

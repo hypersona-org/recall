@@ -16,9 +16,10 @@ import { open, session, type Board } from './store'
 const board = shallowRef<Board>()
 const opening = ref(true)
 const lost = ref(false)
+const note = ref('')
 const route = ref(location.hash || '#/today')
 addEventListener('hashchange', () => { route.value = location.hash || '#/today'; scrollTo(0, 0) })
-onMounted(async () => { board.value = await open(() => { lost.value = true }); opening.value = false })
+onMounted(async () => { board.value = await open(() => { lost.value = true; note.value = 'Recall lost its connection. Connect again to carry on.' }, (text) => { note.value = text }); opening.value = false })
 
 const page = computed(() => (route.value.split('/')[1] ?? 'today').split('?')[0])
 const projectKey = computed(() => (page.value === 'project' ? decodeURIComponent(route.value.split('/').slice(2).join('/')) : undefined))
@@ -35,11 +36,17 @@ const newOpen = ref(false)
 const personaOpen = ref(false)
 const make = (what: Making) => { making.value = what; newOpen.value = false }
 const go = async (options: { persona?: 'ask', review?: boolean }) => { location.href = (await session.start(options)).href }
-const disconnect = async () => { await board.value?.disconnect(); location.reload() }
+const disconnect = async () => {
+  const waiting = board.value?.pending.value ?? 0
+  if (waiting && !confirm(`${waiting} change${waiting === 1 ? ' is' : 's are'} not saved in your Hypersona yet and will be lost. Disconnect anyway?`)) return
+  await board.value?.disconnect()
+  location.reload()
+}
 const close = (event: MouseEvent) => {
   if (!(event.target as HTMLElement).closest('[data-menu]')) { newOpen.value = false; personaOpen.value = false }
 }
 addEventListener('click', close)
+addEventListener('keydown', (event) => { if (event.key === 'Escape') { newOpen.value = false; personaOpen.value = false } })
 </script>
 
 <template>
@@ -55,14 +62,14 @@ addEventListener('click', close)
           <div class="menu-anchor" data-menu>
             <button class="persona" type="button" :aria-expanded="personaOpen" @click="personaOpen = !personaOpen">
               <span class="dot">{{ board.name[0]?.toUpperCase() }}</span>
-              <span><b>{{ board.name }}</b><small>Hypersona persona</small></span>
+              <span><b>{{ board.name }}</b><small>Persona</small></span>
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 4l3 3 3-3" stroke="currentColor" fill="none" /></svg>
             </button>
             <div v-if="personaOpen" class="menu glass" role="menu">
-              <p class="label">Recall works in one persona at a time</p>
+              <p class="label">Recall works in {{ board.name }}. It sees only this persona.</p>
               <button role="menuitem" type="button" @click="go({ persona: 'ask' })"><span class="grow"><b>Switch persona</b><small>Pick another persona on Hypersona</small></span></button>
-              <button role="menuitem" type="button" @click="go({ review: true })"><span class="grow"><b>Change what Recall may do</b><small>Review its access on Hypersona</small></span></button>
-              <button role="menuitem" type="button" @click="disconnect"><span class="grow"><b>Disconnect</b><small>Recall forgets this device's copy</small></span></button>
+              <button role="menuitem" type="button" @click="go({ review: true })"><span class="grow"><b>Manage what Recall can see</b><small>Opens Hypersona</small></span></button>
+              <button role="menuitem" type="button" @click="disconnect"><span class="grow"><b>Disconnect Recall</b><small>Removes its copy from this device</small></span></button>
             </div>
           </div>
           <div class="menu-anchor" data-menu>
@@ -87,9 +94,9 @@ addEventListener('click', close)
     </header>
 
     <main v-if="opening" aria-busy="true"></main>
-    <SignedOut v-else-if="!board || lost" :session="session" :lost="lost" />
+    <SignedOut v-else-if="!board || lost" :session="session" :note="note" @failed="note = $event" />
     <template v-else>
-      <TodayView v-if="page === 'today'" :board="board" />
+      <TodayView v-if="page === 'today'" :board="board" @make="make" />
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />
       <BoardView v-else-if="page === 'board'" :board="board" @make="make" />
       <ProjectView v-else-if="page === 'project' && projectKey" :key="projectKey" :board="board" :project-key="projectKey" />
@@ -100,7 +107,7 @@ addEventListener('click', close)
       <MemoryView v-else-if="page === 'memory'" :board="board" @make="make" />
       <TimelineView v-else-if="page === 'timeline'" :board="board" />
       <footer class="foot">
-        <span>{{ board.pending.value ? `${board.pending.value} changes waiting to be stored` : 'All stored in your Hypersona' }}</span>
+        <span>{{ board.pending.value ? `${board.pending.value} change${board.pending.value === 1 ? '' : 's'} waiting to be saved` : 'All saved in your Hypersona' }}</span>
         <a href="https://github.com/hypersona-org/recall">Source on GitHub</a>
       </footer>
       <nav class="tabs glass" aria-label="Recall">

@@ -5,7 +5,11 @@ import hypersonaGlyph from './hypersona-glyph.svg'
 // The page before Connect, built like the Folio and Chronicle pages and kept in Recall's own look: the glass top bar,
 // the serif headline and the soft glow. The picture in the middle is the built app and the consent card Hypersona
 // shows, drawn here and stored nowhere.
-const props = defineProps<{ session: unknown, lost: boolean }>()
+const props = defineProps<{ session: unknown, note: string }>()
+const emit = defineEmits<{ failed: [note: string] }>()
+const notConnected = () => emit('failed', navigator.onLine
+  ? 'Recall can’t reach Hypersona right now. Try again in a moment.'
+  : 'You’re offline. Connect again when you’re back online.')
 
 const ICON = `${import.meta.env.BASE_URL}icon.svg`
 const SOURCE = 'https://github.com/hypersona-org/recall'
@@ -32,11 +36,11 @@ const OTHERS: [string, string][] = [
       <h1 class="so-title">Your agents' work, on a board <span class="so-mark">you own.</span></h1>
       <p class="so-body">
         Recall keeps your projects, tasks, the questions agents ask and what they remember in your own Hypersona
-        persona, not in this app. Any agent you allow picks up work and asks when it needs you. Only you answer.
+        persona. Any agent you allow picks up work and asks when it needs you. Only you answer.
       </p>
       <div class="so-connect">
-        <p v-if="lost" class="so-note" role="status">Your connection ended. Connect again to carry on.</p>
-        <hypersona-connect :ref="connect"></hypersona-connect>
+        <p v-if="note" class="so-note" role="status">{{ note }}</p>
+        <hypersona-connect :ref="connect" @hypersona-connect-error="notConnected"></hypersona-connect>
         <p class="so-small">Hypersona asks you first, and you can stop Recall any time.</p>
       </div>
     </section>

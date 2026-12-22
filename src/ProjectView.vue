@@ -123,7 +123,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
     <a class="ghost pillbtn back" href="#/projects" aria-label="Back to projects"><span class="arrow" aria-hidden="true">←</span><span class="word">Projects</span></a>
     <div class="meta">
       <span class="badge" :class="`t-${STAGE_TONE[project.data.stage ?? 'Idea']}`">{{ project.data.stage ?? 'Idea' }}</span>
-      <span class="muted">{{ project.data.name }} · since {{ since }}</span>
+      <span class="muted">Started {{ since }}</span>
     </div>
     <h1>{{ project.data.name }}</h1>
     <p v-if="project.data.description" class="lede">{{ project.data.description }}</p>
@@ -151,7 +151,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
         <button v-else class="link muted" type="button" @click="speccing = true; specLink = project.data.spec ?? ''">{{ project.data.spec ? 'Change' : 'Add the spec' }}</button>
       </span>
     </div>
-    <p v-if="view === 'board'" class="hint muted">Every task here is done through one line. Agents read the spec and the line's context first.</p>
+    <p v-if="view === 'board' && lines.length" class="hint muted">Agents read the spec and the line's context before they start a task.</p>
     <TaskBoard v-if="view === 'board'" :board="board" :tasks="tasks" @add="making = { task: project.key }" />
 
     <div v-else class="split">
@@ -163,7 +163,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
         </section>
 
         <section v-if="asks.length" class="card">
-          <header class="section"><h2>Asks for you</h2></header>
+          <header class="section"><h2>Waiting on you</h2></header>
           <div class="rows"><div v-for="a in asks" :key="a.key" class="row"><AskCard class="grow" :board="board" :ask="a" compact /></div></div>
         </section>
 

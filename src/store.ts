@@ -3,7 +3,7 @@
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
 export { memoryText, safeLink } from './text'
 import { linkTargets, safeLink } from './text'
-import { OAuthSession, bearerFetch, compatibleWith, createClient } from '@hypersona-org/sdk'
+import { OAuthError, OAuthSession, bearerFetch, compatibleWith, createClient } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { answerShape, type Answer } from './kinds/answer'
@@ -77,6 +77,8 @@ export interface Board {
   waiting: ComputedRef<Row<Ask>[]>
   pending: ShallowRef<number>
   live: ShallowRef<boolean>
+  /** Whether the rows can be shown yet: `all` once every kind was read, `some` when a kind could not be read. */
+  loaded: ShallowRef<'opening' | 'all' | 'some'>
   /** Reads an attached thing's kind and title, for the Attached list. */
   describe(iri: string): Promise<Attachment>
   /** Fetches an attached thing with this persona's access, to save it. */
@@ -91,9 +93,11 @@ export interface Attachment {
   mediaType?: string
 }
 
-export async function open(onLost: () => void): Promise<Board | undefined> {
+export async function open(onLost: () => void, say: (note: string) => void): Promise<Board | undefined> {
   if (new URLSearchParams(location.search).has('state')) {
-    await session.complete(location.href).catch(() => undefined)
+    await session.complete(location.href).catch((error: unknown) => say(error instanceof OAuthError && error.code === 'access_denied'
+      ? 'Access wasn’t granted. Connect again when you’re ready.' // a "no" on the consent screen leaves us signed out
+      : 'Connecting didn’t work. Try again.'))
     history.replaceState(null, '', location.pathname)
   }
   const connection = session.connection()
@@ -167,6 +171,8 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
   }
   const pending = shallowRef(0)
   const live = shallowRef(false)
+  const loaded = shallowRef<'opening' | 'all' | 'some'>('opening')
+  void Promise.allSettled(all.map((s) => s.ready)).then((read) => { loaded.value = read.every((r) => r.status === 'fulfilled') ? 'all' : 'some' })
   const status = () => {
     pending.value = [...all, oldMemories].reduce((n, s) => n + s.pending(), 0)
     live.value = tasks.live
@@ -189,7 +195,7 @@ export async function open(onLost: () => void): Promise<Board | undefined> {
     name: connection.name ?? 'Personal',
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
-    rows, waiting, pending, live,
+    rows, waiting, pending, live, loaded,
     describe(iri) {
       let found = described.get(iri)
       if (!found) {

@@ -1,14 +1,28 @@
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { overnightDocument } from './overnight/agent.mjs'
 import { clientDocument } from './scripts/client-document.mjs'
 import { legalPages } from './scripts/legal.mjs'
 
+// The browser tests (e2e/) run the app with each kind kept in memory: with RECALL_E2E set, the app's store and the SDK's
+// sync resolve to the stand-ins in e2e/. Builds for Pages never set it.
+const e2e = (file: string) => fileURLToPath(new URL(`./e2e/${file}`, import.meta.url))
+const memoryBoard: Plugin = {
+  name: 'recall-e2e-memory-board',
+  enforce: 'pre',
+  resolveId(source, importer) {
+    if (source === '@hypersona-org/sdk/sync') return e2e('fake-sync.ts')
+    if (source === './store' && importer?.endsWith('/src/App.vue')) return e2e('fake-store.ts')
+  },
+}
+
 // The app is served from the root of https://recall.hypersona.org/. BASE_PATH serves it from a subpath instead.
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [
+    ...(process.env.RECALL_E2E ? [memoryBoard] : []),
     clientDocument('Recall'),
     // The night agent's own identity, a client of its own next to the app (overnight/README.md).
     overnightDocument(),
