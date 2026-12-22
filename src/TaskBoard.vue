@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // Tasks as cards in five columns: To do, Working, Waiting on you, Review and Done. A card leads with its title, with the
 // line it is done through as a quiet label under it. Clicking a card opens it beside the board with its activity.
-// Dragging a card hands it on: To do lets any agent claim it, Done finishes it.
+// Dragging a card hands it on: To do lets any agent claim it, Done finishes it. The open card has the same moves.
 import type { Row } from '@hypersona-org/sdk/sync'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import AskCard from './AskCard.vue'
 import TaskSheet from './TaskSheet.vue'
+import { canMoveTo, moved } from './moves'
 import { ago, colour, column, lastRun, lineOf, passes, tone, type Board, type Column, type Task } from './store'
 
 const props = defineProps<{ board: Board, tasks: Row<Task>[], showProject?: boolean, loose?: boolean }>()
@@ -26,13 +27,21 @@ const lineName = (t: Row<Task>) => lineOf(props.board, t.data.line)?.data.name
 const opened = ref<string>()
 const openTask = computed(() => props.board.rows.tasks.value.find((t) => opened.value !== undefined && t.key === props.board.tasks.currentKey(opened.value)))
 
+/** Closing a card gives the focus back to it on the board, also when the task moved to another column meanwhile. */
+const columns = ref<HTMLElement>()
+async function close() {
+  const key = openTask.value?.key
+  opened.value = undefined
+  await nextTick()
+  const card = [...(columns.value?.querySelectorAll<HTMLElement>('[data-task]') ?? [])].find((c) => c.dataset.task === key)
+  card?.querySelector<HTMLElement>('.tname')?.focus({ preventScroll: true })
+}
+
 const dragged = ref<string>()
 function drop(c: Column) {
   const key = dragged.value
   dragged.value = undefined
-  if (!key || c === 'Waiting on you' || c === 'Review') return
-  const status = c === 'Done' ? 'Done' : c === 'Working' ? 'Claimed' : 'Open'
-  props.board.tasks.update(key, { status, dateModified: new Date().toISOString(), ...(status === 'Open' ? { claimedBy: undefined } : status === 'Claimed' ? { claimedBy: 'you' } : {}) })
+  if (key && canMoveTo(c)) props.board.tasks.update(key, moved(c))
 }
 function meta(t: Row<Task>, c: Column) {
   const run = lastRun(props.board, t.key)
@@ -49,10 +58,10 @@ function meta(t: Row<Task>, c: Column) {
   <nav class="pills" aria-label="Columns">
     <button v-for="[c, label] in COLUMNS" :key="c" type="button" :aria-pressed="shown === c" @click="shown = c">{{ label }} <span>{{ count(c) }}</span></button>
   </nav>
-  <div class="columns">
+  <div ref="columns" class="columns">
     <section v-for="[c, label, dot] in COLUMNS" :key="c" class="col" :class="{ shown: shown === c }" @dragover.prevent @drop="drop(c)">
       <header><span class="dot" :style="{ background: dot }"></span><h2>{{ label }}</h2><span class="count">{{ count(c) }}</span></header>
-      <article v-for="t in inColumn(c)" :key="t.key" class="card tcard" :class="{ picked: openTask?.key === t.key, review: c === 'Review' }" draggable="true"
+      <article v-for="t in inColumn(c)" :key="t.key" class="card tcard" :data-task="t.key" :class="{ picked: openTask?.key === t.key, review: c === 'Review' }" draggable="true"
         @dragstart="dragged = t.key" @click="opened = t.key">
         <template v-if="c === 'Waiting on you' && askOf(t)">
           <button type="button" class="tname" @click.stop="opened = t.key">{{ t.data.name }}</button>
@@ -75,7 +84,7 @@ function meta(t: Row<Task>, c: Column) {
       <button v-if="c === 'Open'" class="link add" type="button" @click="$emit('add')">＋ Add a task</button>
     </section>
   </div>
-  <Teleport to="body"><TaskSheet v-if="openTask" :key="opened" :board="board" :task="openTask" @close="opened = undefined" /></Teleport>
+  <Teleport to="body"><TaskSheet v-if="openTask" :key="opened" :board="board" :task="openTask" @close="close" /></Teleport>
 </template>
 
 <style scoped>

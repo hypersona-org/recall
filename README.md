@@ -4,8 +4,8 @@ A board you share with your agents, on [Hypersona](https://hypersona.org). Proje
 
 ![Recall's Today page: a result to review, an ask from Claude waiting for an answer, and what agents did while you were away](docs/screenshot.png)
 
-- **Today.** Your day on one timeline: calendar events, what is due, what your agents finished and what they ask you.
-- **Projects and a board.** Each project has its tasks, progress, decisions, updates and attached documents, decks and photos. The board shows every task by where it stands; drag a card to hand it on.
+- **Today.** Your day on one timeline: calendar events, what is due, what your agents finished and what they ask you. A new board starts with three first steps instead: connect an agent, start a project, add a memory.
+- **Projects and a board.** Each project has its tasks, progress, decisions, updates and attached documents, decks and photos. The board shows every task by where it stands; drag a card to hand it on, or open it and press To do, Working or Done, which also works on a phone and with the keyboard.
 - **Agents ask, only you answer.** An ask and its answer are separate kinds, so Hypersona lets an agent ask while only this app, yours, can answer.
 - **Lines.** A line is work you hand to agents again and again, done the same way each time: what it is for, what agents read first (the project's spec, plus memories, documents and links), how it is done, the checks a result must pass and how often you review. Lines are yours; each project picks the lines it uses, and every task on a project's board is done through one line.
 - **Review.** When an agent delivers, the task waits in Review. Today shows each result with what the agent did, the line's checks to tick and the comments. Approve finishes the task; Send back posts your comment and gives the task back to the agent for its next run.
@@ -30,7 +30,7 @@ You need Node 22 or later and an account on [app.hypersona.org](https://app.hype
 
 `.github/workflows/sonar.yml` runs SonarQube Cloud on every pull request and every push to `main` (project `hypersona-org_recall`, settings in `sonar-project.properties`), with the coverage of `npm run coverage` (the Vitest tests). It needs no token in the repository: it signs in with the workflow's own GitHub identity (secretless analysis). Coverage counts the logic modules only: the screens (`.vue`), `src/main.ts` and the SDK wiring in `src/store.ts` are left out.
 
-`npm run e2e` runs the phone checks in a browser (Playwright, Chromium on a Pixel 7 screen) against the page a person sees before connecting, so it needs no Hypersona. Run `npx playwright install chromium` once first.
+`npm run e2e` runs the phone checks in a browser (Playwright, Chromium on a Pixel 7 screen) against the page a person sees before connecting and a board kept in memory ([`e2e/fake-sync.ts`](e2e/fake-sync.ts)), so it needs no Hypersona. Run `npx playwright install chromium` once first.
 
 Then connect an agent to Hypersona, allow it the board kinds, and ask it: "Claim the next open task on my Recall board and post updates as you go."
 
