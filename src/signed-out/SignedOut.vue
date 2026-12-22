@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { OAuthError } from '@hypersona-org/sdk'
+import type { ConnectErrorDetail } from '@hypersona-org/sdk/connect'
 import { FEATURES, ROWS, SHOT, STEPS } from './content'
 import hypersonaGlyph from './hypersona-glyph.svg'
 
@@ -7,9 +9,16 @@ import hypersonaGlyph from './hypersona-glyph.svg'
 // shows, drawn here and stored nowhere.
 const props = defineProps<{ session: unknown, note: string }>()
 const emit = defineEmits<{ failed: [note: string] }>()
-const notConnected = () => emit('failed', navigator.onLine
-  ? 'Recall can’t reach Hypersona right now. Try again in a moment.'
-  : 'You’re offline. Connect again when you’re back online.')
+/** The answers that mean Hypersona does not know Recall, or not at this address. */
+const REFUSED = ['invalid_client', 'unauthorized_client', 'invalid_redirect_uri', 'invalid_request']
+const notConnected = (event: CustomEvent<ConnectErrorDetail>) => {
+  // The button would add its own line, which is written for the maker of an app and not for the person.
+  event.preventDefault()
+  const { error } = event.detail
+  if (!navigator.onLine) emit('failed', 'You’re offline. Connect again when you’re back online.')
+  else if (error instanceof OAuthError && REFUSED.includes(error.code)) emit('failed', 'Hypersona didn’t accept Recall at this address.')
+  else emit('failed', 'Recall can’t reach Hypersona right now. Try again in a moment.')
+}
 
 const ICON = `${import.meta.env.BASE_URL}icon.svg`
 const SOURCE = 'https://github.com/hypersona-org/recall'
