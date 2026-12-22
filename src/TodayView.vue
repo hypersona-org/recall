@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import type { Making } from './Compose.vue'
+import FirstSteps from './FirstSteps.vue'
 import ReviewCard from './ReviewCard.vue'
 import { ago, clock, colour, isToday, lastRun, tone, type Board, memoryText } from './store'
 
 const props = defineProps<{ board: Board }>()
+defineEmits<{ make: [Making] }>()
 const now = ref(new Date())
 setInterval(() => { now.value = new Date() }, 60000)
 const title = computed(() => `${now.value.toLocaleDateString('en-GB', { weekday: 'long' })}, ${now.value.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`)
@@ -109,6 +112,12 @@ const summary = computed(() => {
   return parts.length ? `${parts.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : 'Nothing is waiting for you today.'
 })
 
+/** Nothing on the board: a new person's first steps, or nothing to say yet while the board is still being read. */
+const bare = computed(() => props.board.loaded.value !== 'some' && Object.values(props.board.rows).every((rows) => !rows.value.length))
+const lede = computed(() => {
+  if (!bare.value) return summary.value
+  return props.board.loaded.value === 'all' ? 'Your board is empty. Here is where to start.' : 'Opening your board…'
+})
 const asking = ref('')
 const asked = ref(false)
 /** A question about the day goes on the board as a task any agent may pick up. */
@@ -129,12 +138,13 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
 </script>
 
 <template>
-  <div class="today">
+  <div class="today" :class="{ bare }">
     <section>
       <div class="above"><span class="eyebrow"><span class="live" :class="{ off: !board.live.value }"></span>{{ board.live.value ? 'Live with your Hypersona' : 'Your day' }}</span></div>
       <h1>{{ title }}</h1>
-      <p class="lede">{{ summary }}</p>
-      <form class="askbar glass" @submit.prevent="ask">
+      <p class="lede">{{ lede }}</p>
+      <FirstSteps v-if="bare && board.loaded.value === 'all'" @make="$emit('make', $event)" />
+      <form v-if="!bare" class="askbar glass" @submit.prevent="ask">
         <span aria-hidden="true">✦</span>
         <input v-model="asking" placeholder='Ask about your day, such as "Move the dentist call to after lunch"' aria-label="Ask your agents" @input="asked = false" />
         <button class="primary pillbtn" type="submit">Ask</button>
@@ -144,8 +154,13 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
         <header class="review-head"><h2>Ready for your review</h2><span class="muted">{{ reviews.length }} result{{ reviews.length === 1 ? '' : 's' }} · checks come from each line</span></header>
         <ReviewCard v-for="t in reviews" :key="t.key" :board="board" :task="t" :open="t.key === openKey" @expand="expanded = t.key" />
       </section>
-      <h2 class="day-head">Your day</h2>
-      <div class="card timeline glass">
+      <h2 v-if="!bare" class="day-head">Your day</h2>
+      <div v-if="!items.length && board.loaded.value === 'all' && !bare" class="card glass free">
+        <span class="sun" aria-hidden="true"></span>
+        <span class="grow"><b>A free day</b><small class="muted">Events and tasks with a time today show here.</small></span>
+        <button class="ghost pillbtn" type="button" @click="$emit('make', 'task')">＋ Add a task</button>
+      </div>
+      <div v-else-if="items.length || board.loaded.value === 'some'" class="card timeline glass">
         <div class="grid" :style="{ height: `${gridHeight}px` }">
           <div v-for="h in hours" :key="h" class="hour" :style="{ top: `${y(h * 60)}px` }"><span class="mono muted">{{ String(h).padStart(2, '0') }}:00</span></div>
           <div v-for="b in placed" :key="b.item.key" class="item" :class="[`k-${b.item.kind}`, { short: b.height <= MIN_HEIGHT }]"
@@ -158,7 +173,7 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
         </div>
       </div>
     </section>
-    <aside>
+    <aside v-if="!bare">
       <section v-if="asks.length" class="card glass asks">
         <header class="section asks-head"><h2>Waiting on you</h2><span class="muted">Agents may ask. Only you answer.</span></header>
         <div v-for="{ ask: a, where } in asks" :key="a.key" class="ask-row">
@@ -236,5 +251,14 @@ aside input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color:
 .review-head span { font-size: 12.5px; }
 .day-head { margin-bottom: 14px; }
 @media (max-width: 760px) { .review-head { flex-direction: column; gap: 4px; } }
+.free { display: flex; align-items: center; gap: 18px; padding: 24px; }
+.free b { display: block; font: 400 24px/1.2 var(--serif); }
+.free small { font-size: 13.5px; }
+.sun { flex: none; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #ff8f85, #ad78ff 60%, #669eff); }
+@media (max-width: 760px) {
+  .free { padding: 18px; gap: 14px; }
+  .free .pillbtn { flex: none; height: 44px; }
+}
+.today.bare { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1100px) { .today { grid-template-columns: 1fr; } }
 </style>

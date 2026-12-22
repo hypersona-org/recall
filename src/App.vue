@@ -96,7 +96,7 @@ addEventListener('keydown', (event) => { if (event.key === 'Escape') { newOpen.v
     <main v-if="opening" aria-busy="true"></main>
     <SignedOut v-else-if="!board || lost" :session="session" :note="note" @failed="note = $event" />
     <template v-else>
-      <TodayView v-if="page === 'today'" :board="board" />
+      <TodayView v-if="page === 'today'" :board="board" @make="make" />
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />
       <BoardView v-else-if="page === 'board'" :board="board" @make="make" />
       <ProjectView v-else-if="page === 'project' && projectKey" :key="projectKey" :board="board" :project-key="projectKey" />
