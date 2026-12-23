@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/hypersona-org/recall/compare/v1.1.1...v1.1.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **kinds:** type the cycle, project and memory dates as dates ([#64](https://github.com/hypersona-org/recall/issues/64)) ([f029e19](https://github.com/hypersona-org/recall/commit/f029e19ac0f39a0c25c094bb854186f962950ee2))
+
 ## [1.1.1](https://github.com/hypersona-org/recall/compare/v1.1.0...v1.1.1) (2026-12-22)
 
 
