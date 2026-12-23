@@ -17,7 +17,7 @@ import { reviewShape, type Review } from './kinds/review'
 import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
-import { memoryFile } from './memories'
+import { memoryFile, pickedKind } from './memories'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
 
 export type { Answer, Ask, Decision, Event, Line, LineReview, Project, Review, Run, Task, Update }
@@ -118,7 +118,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const lines = openSync(client, lineShape, { container: 'Lines', ...common })
   const runs = openSync(client, runShape, { anywhere: true, ...common })
   const reviews = openSync(client, reviewShape, { container: 'Reviews', references: ['run', 'task', 'comment'], ...common })
-  const memories = openFileSync(client, memoryFile, { container: 'Memories', ...common })
+  const memories = openFileSync(client, memoryFile, { container: 'Memories', onConflict: pickedKind, ...common })
   const events = openSync(client, eventShape, { anywhere: true, ...common })
 
   const all = [projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, events] as Synced<unknown>[]
