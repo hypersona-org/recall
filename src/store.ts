@@ -11,16 +11,17 @@ import { askShape, type Ask } from './kinds/ask'
 import { decisionShape, type Decision } from './kinds/decision'
 import { eventShape, type Event } from './kinds/event'
 import { lineShape, type Line, type LineReview } from './kinds/line'
+import type { MemoryDetails } from './kinds/memoryDetails'
 import { projectShape, type Project } from './kinds/project'
 import { reviewShape, type Review } from './kinds/review'
 import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
-import { memoryFile, type StoredDetails } from './memories'
+import { memoryFile } from './memories'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
 
 export type { Answer, Ask, Decision, Event, Line, LineReview, Project, Review, Run, Task, Update }
-export type Memory = FileData<StoredDetails>
+export type Memory = FileData<MemoryDetails>
 
 export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
 /** The kinds an attachment can be, so the Open with menu knows which apps read it. */

@@ -1,24 +1,21 @@
-// A memory's kind (preference, fact, project or person) sits in the file's metadata as an address. The SDK carries
-// addresses there, not enumerations, so Recall keeps the address in the row and the screens name it through here.
+// Hypersona's Memory: its text is the file, and what it is about sits in the file's metadata. The SDK reads and writes
+// a memory's kind (preference, fact, project or person) by its short name.
 import type { FileKind } from '@hypersona-org/sdk/sync'
 import { memoryDetailsShape, type MemoryDetails } from './kinds/memoryDetails'
 
 export type MemoryKind = NonNullable<MemoryDetails['kind']>
-/** A memory's details as its row holds them: the kind by its address. */
-export type StoredDetails = Omit<MemoryDetails, 'kind'> & { kind?: string }
 
-type Details = NonNullable<FileKind<StoredDetails>['details']>
-const properties = memoryDetailsShape.properties as Details
-const kindProperty = properties.kind
-const ADDRESSES = kindProperty.values as Record<MemoryKind, string>
-
-/** Hypersona's Memory. It also reads the memories agents saved in notes 1.0.0, which have no details. */
-export const memoryFile: FileKind<StoredDetails> = {
+/** It also reads the memories agents saved in notes 1.0.0, which have no details. */
+export const memoryFile: FileKind<MemoryDetails> = {
   iri: 'https://hypersona.org/shapehub/notes@1.1.0#Memory', name: 'Memory', mediaType: 'text/markdown',
-  details: { ...properties, kind: { iri: kindProperty.iri, kind: 'iri', required: false } },
+  details: memoryDetailsShape.properties as NonNullable<FileKind<MemoryDetails>['details']>,
 }
 
-export const kindAddress = (kind: MemoryKind): string => ADDRESSES[kind]
-/** The kind an address names. Undefined for a memory without one, or with one Recall does not know. */
-export const kindNamed = (address?: string): MemoryKind | undefined =>
-  (Object.keys(ADDRESSES) as MemoryKind[]).find((kind) => ADDRESSES[kind] === address)
+const NAMES = Object.entries(memoryDetailsShape.properties.kind!.values!) as [MemoryKind, string][]
+/**
+ * The kind to show for what a row holds. Undefined for a memory without one, or with one Recall does not know, which
+ * the SDK gives as its address. The device copy of Recall 1.1.2 and earlier holds the address of every kind, and a
+ * memory that did not change since is not read again, so a known address gets its name here.
+ */
+export const kindShown = (held?: string): MemoryKind | undefined =>
+  NAMES.find(([name, address]) => held === name || held === address)?.[0]
