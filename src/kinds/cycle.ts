@@ -17,8 +17,8 @@ export const cycleShape: ShapeBinding<Cycle> = {
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Cycle",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},
-    starts: {"iri":"https://schema.org/startDate","kind":"string","required":true},
-    ends: {"iri":"https://schema.org/endDate","kind":"string","required":true},
+    starts: {"iri":"https://schema.org/startDate","kind":"date","required":true},
+    ends: {"iri":"https://schema.org/endDate","kind":"date","required":true},
     dateCreated: {"iri":"https://schema.org/dateCreated","kind":"dateTime","required":true},
   },
 }

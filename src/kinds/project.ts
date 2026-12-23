@@ -29,7 +29,7 @@ export const projectShape: ShapeBinding<Project> = {
     description: {"iri":"https://schema.org/description","kind":"string","required":false},
     stage: {"iri":"https://app.hypersona.org/shapes/laurens/board#stage","kind":"enum","required":false,"values":{"Idea":"https://app.hypersona.org/shapes/laurens/board#Idea","Planning":"https://app.hypersona.org/shapes/laurens/board#Planning","Building":"https://app.hypersona.org/shapes/laurens/board#Building","Finished":"https://app.hypersona.org/shapes/laurens/board#Finished"}},
     members: {"iri":"https://app.hypersona.org/shapes/laurens/board#member","kind":"string","required":false,"minLength":1,"many":true},
-    due: {"iri":"https://schema.org/endDate","kind":"string","required":false},
+    due: {"iri":"https://schema.org/endDate","kind":"date","required":false},
     attachments: {"iri":"https://app.hypersona.org/shapes/laurens/board#attachment","kind":"iri","required":false,"many":true},
     lines: {"iri":"https://app.hypersona.org/shapes/laurens/board#line","kind":"iri","required":false,"many":true},
     spec: {"iri":"https://app.hypersona.org/shapes/laurens/board#spec","kind":"iri","required":false},
