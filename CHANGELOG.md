@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.1](https://github.com/hypersona-org/recall/compare/v1.1.0...v1.1.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.13.1 and say once why Connect failed ([#59](https://github.com/hypersona-org/recall/issues/59)) ([323c164](https://github.com/hypersona-org/recall/commit/323c164cf3a5cab2a3650c81e46c437421596bc1))
+* **deps:** move to @hypersona-org/sdk 0.14.0, so offline changes in a second tab are kept ([#63](https://github.com/hypersona-org/recall/issues/63)) ([cdea7bd](https://github.com/hypersona-org/recall/commit/cdea7bd3e0146b9bd9bdee1a5690258c055ea2e8))
+
 ## [1.1.0](https://github.com/hypersona-org/recall/compare/v1.0.1...v1.1.0) (2026-12-22)
 
 
