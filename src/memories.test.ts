@@ -1,8 +1,9 @@
 import { createClient } from '@hypersona-org/sdk'
-import { openFileSync, type SyncOptions } from '@hypersona-org/sdk/sync'
+import { openFileSync, type FileData, type SyncOptions } from '@hypersona-org/sdk/sync'
 import type { StorageAdapter } from '@tanstack/offline-transactions'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { kindShown, memoryFile } from './memories'
+import type { MemoryDetails } from './kinds/memoryDetails'
+import { kindShown, memoryFile, pickedKind } from './memories'
 
 const KIND = 'https://hypersona.org/ns/notes#memoryKind'
 const FACT = 'https://hypersona.org/ns/notes#Fact'
@@ -30,6 +31,7 @@ const server: typeof fetch = async (input, init) => {
       : answer('Likes tea', { 'Content-Type': 'text/markdown', ETag: '"1"', Link: `<${FILE}/meta>; rel="describedby"` })
   }
   if (url === `${FILE}/meta` && init?.method === 'PUT') {
+    if (new Headers(init.headers).get('If-Match') !== `"${version}"`) return new Response(null, { status: 412 })
     metadata = String(init.body)
     version += 1
     return new Response(null, { status: 204, headers: { ETag: `"${version}"` } })
@@ -59,10 +61,10 @@ describe('memories', () => {
   let outbox: Device
   const client = createClient({ base: BASE, persona: 'one', fetch: server })
   const openMemories = () => openFileSync(client, memoryFile, {
-    anywhere: true, store: copies, outbox, live: false, broadcast: false, refreshEvery: 0,
+    anywhere: true, store: copies, outbox, onConflict: pickedKind, live: false, broadcast: false, refreshEvery: 0,
     onlineDetector: { subscribe: () => () => undefined, notifyOnline: () => undefined, isOnline: () => true, dispose: () => undefined },
     leaderElection: { requestLeadership: async () => true, releaseLeadership: () => undefined, isLeader: () => true, onLeadershipChange: () => () => undefined },
-  } satisfies Partial<SyncOptions<never>>)
+  } satisfies Partial<SyncOptions<FileData<MemoryDetails>>>)
   const kinds = (memories: ReturnType<typeof openMemories>) => memories.rows.toArray.map((row) => row.data.kind as string | undefined)
 
   beforeEach(() => {
@@ -83,13 +85,18 @@ describe('memories', () => {
     memories.close()
   })
 
-  it('names the kind in a device copy from before, which holds its address', async () => {
+  /** Leaves a device copy as Recall 1.1.2 made it, with the kind as its address. */
+  const copyFromBefore = async () => {
     const before = openMemories()
     await before.ready
     await until(() => [...copies.values.values()].some((copy) => copy.includes('"kind":"Fact"')))
     before.close()
     for (const [key, copy] of copies.values) copies.values.set(key, copy.replaceAll('"kind":"Fact"', `"kind":"${FACT}"`))
+  }
+  const DREAM = 'https://hypersona.org/ns/notes#Dream'
 
+  it('names the kind in a device copy from before, which holds its address', async () => {
+    await copyFromBefore()
     const memories = openMemories()
     await memories.ready
     await memories.refresh()
@@ -99,9 +106,31 @@ describe('memories', () => {
     memories.close()
   })
 
+  it('stores a kind picked on such a row when something else of the memory changed at the server since', async () => {
+    await copyFromBefore()
+    const memories = openMemories()
+    await memories.ready
+    await memories.refresh()
+    metadata = metadata.replace(' .', ' ; <https://schema.org/about> "tea" .')
+    version = 2
+    memories.update(FILE, { kind: 'Person' })
+    await until(() => metadata.includes('https://hypersona.org/ns/notes#Person'))
+    expect(metadata).toContain('"tea"')
+    expect(metadata).not.toContain(FACT)
+    memories.close()
+  })
+
+  it('leaves the stored kind when someone else changed it', () => {
+    const conflict = { key: FILE, property: 'kind', mine: 'Person' } as const
+    expect(pickedKind({ ...conflict, base: FACT, theirs: 'Fact' })).toBe('mine')
+    expect(pickedKind({ ...conflict, base: FACT, theirs: 'Project' })).toBeUndefined()
+    expect(pickedKind({ ...conflict, base: DREAM, theirs: 'https://hypersona.org/ns/notes#Idea' })).toBeUndefined()
+    expect(pickedKind({ ...conflict, property: 'about', base: 'you', theirs: 'you' })).toBeUndefined()
+  })
+
   it('shows a memory without a kind, or with one Recall does not know, as having none', () => {
     expect(kindShown('Fact')).toBe('Fact')
     expect(kindShown()).toBeUndefined()
-    expect(kindShown('https://hypersona.org/ns/notes#Dream')).toBeUndefined()
+    expect(kindShown(DREAM)).toBeUndefined()
   })
 })
