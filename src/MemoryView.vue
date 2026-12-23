@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { Making } from './Compose.vue'
 import { ago, colour, type Board, memoryText } from './store'
-import { kindAddress, kindNamed, type MemoryKind } from './memories'
+import { kindShown, type MemoryKind } from './memories'
 
 const props = defineProps<{ board: Board }>()
 defineEmits<{ make: [Making] }>()
@@ -11,7 +11,7 @@ const TONE: Record<MemoryKind, string> = { Preference: 'sky', Fact: 'slate', Per
 
 interface Item { key: string, body: string, kind?: MemoryKind, about?: string, writer?: string, learned?: string }
 const all = computed<Item[]>(() => props.board.rows.memories.value
-  .map((m): Item => ({ key: m.key, body: m.data.body, kind: kindNamed(m.data.kind), about: m.data.about, writer: m.data.writer, learned: m.data.learned }))
+  .map((m): Item => ({ key: m.key, body: m.data.body, kind: kindShown(m.data.kind), about: m.data.about, writer: m.data.writer, learned: m.data.learned }))
   .sort((a, b) => (b.learned ?? '').localeCompare(a.learned ?? '')))
 const filter = ref<MemoryKind | ''>('')
 const shown = computed(() => all.value.filter((m) => !filter.value || m.kind === filter.value))
@@ -26,7 +26,7 @@ function edit(m: Item) { editing.value = m.key; draft.value = m.body; draftKind.
 function save(m: Item) {
   const body = draft.value.trim()
   if (!body) return
-  props.board.memories.update(m.key, { body, kind: kindAddress(draftKind.value) })
+  props.board.memories.update(m.key, { body, kind: draftKind.value })
   editing.value = undefined
 }
 const remove = (m: Item) => { if (confirm(`Delete this memory?\n\n${firstLine(m.body)}`)) props.board.memories.remove(m.key) }
