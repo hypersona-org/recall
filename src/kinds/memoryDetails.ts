@@ -25,6 +25,6 @@ export const memoryDetailsShape: ShapeBinding<MemoryDetails> = {
     aboutPerson: {"iri":"https://hypersona.org/ns/notes#aboutPerson","kind":"iri","required":false},
     writer: {"iri":"https://schema.org/creator","kind":"string","required":false,"minLength":1},
     learned: {"iri":"https://schema.org/dateCreated","kind":"dateTime","required":false},
-    ends: {"iri":"https://schema.org/expires","kind":"string","required":false},
+    ends: {"iri":"https://schema.org/expires","kind":"date","required":false},
   },
 }
