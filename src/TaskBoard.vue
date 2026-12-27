@@ -80,7 +80,7 @@ function meta(t: Row<Task>, c: Column) {
       <button v-if="c === 'Open'" class="link add" type="button" @click="$emit('add')">＋ Add a task</button>
     </section>
   </div>
-  <Teleport to="body"><TaskSheet v-if="openTask" :key="opened" :board="board" :task="openTask" @close="close" /></Teleport>
+  <Teleport to="body"><TaskSheet v-if="openTask" :key="opened" :board="board" :task="openTask" @close="close" @open="opened = $event" /></Teleport>
 </template>
 
 <style scoped>

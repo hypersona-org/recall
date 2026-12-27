@@ -3,7 +3,7 @@
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
 export { memoryText, safeLink } from './text'
 import { linkTargets, safeLink } from './text'
-import { OAuthError, OAuthSession, bearerFetch, compatibleWith, createClient } from '@hypersona-org/sdk'
+import { OAuthError, OAuthSession, bearerFetch, compatibleWith, createClient, type Authors } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { answerShape, type Answer } from './kinds/answer'
@@ -39,9 +39,10 @@ const CHANGE = ['read', 'create', 'modify', 'delete'] as const
 // Sign-in sends the person back to the app's root. The app's client ID is the address of the client ID document it
 // serves next to it (scripts/client-document.mjs), unless VITE_CLIENT_ID names another, such as a local registration.
 const REDIRECT_URI = new URL(import.meta.env.BASE_URL, location.origin).href
+export const CLIENT_ID: string = import.meta.env.VITE_CLIENT_ID || new URL('client.json', REDIRECT_URI).href
 export const session = new OAuthSession({
   issuer: BASE,
-  clientId: import.meta.env.VITE_CLIENT_ID || new URL('client.json', REDIRECT_URI).href,
+  clientId: CLIENT_ID,
   redirectUri: REDIRECT_URI,
   store: localStorage,
   // The consent page shows one purpose for the whole request, so the server refuses two different ones: name it once.
@@ -93,6 +94,8 @@ export interface Board {
   sortingRefused: ShallowRef<boolean>
   /** Reads an attached thing's kind and title, for the Attached list. */
   describe(iri: string): Promise<Attachment>
+  /** Which apps wrote and last changed a stored thing, as Hypersona keeps it. Undefined when it cannot be read now. */
+  writers(resource: string): Promise<Authors | undefined>
   /** Fetches an attached thing with this persona's access, to save it. */
   download(a: Attachment): Promise<void>
   disconnect(): Promise<void>
@@ -231,6 +234,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
       }
       return found
     },
+    writers: (resource) => client.authors(resource).catch(() => undefined),
     async download(a) {
       const response = await authorized(a.iri, { cache: 'no-store' })
       if (!response.ok) throw new Error(`Could not read ${a.title}`)

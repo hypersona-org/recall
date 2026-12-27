@@ -2,7 +2,8 @@
 // The bar that changes every selected task at once, and the note after it that takes the change back.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { PRIORITIES, cyclesAround, whoHas } from './find'
+import { choicesOf } from './choices'
+import { PRIORITIES } from './find'
 import { MOVES } from './moves'
 import { plan, told, untouched, type Change, type Step } from './several'
 import { column, type Board, type Task } from './store'
@@ -12,22 +13,16 @@ const emit = defineEmits<{ stop: [fromBar: boolean] }>()
 
 interface Option { name: string, change: Change, now?: boolean }
 interface Action { name: string, icon: string, options: Option[] }
-const byName = (a: { data: { name: string } }, b: { data: { name: string } }) => a.data.name.localeCompare(b.data.name, 'en', { numeric: true })
-const today = () => new Date().toLocaleDateString('sv-SE')
-const agents = computed(() => [...new Set(props.board.rows.tasks.value.map((t) => whoHas(t.data)).filter((who): who is string => !!who && who !== 'you'))].sort((a, b) => a.localeCompare(b)))
+const { labels, cycles, projects, agents } = choicesOf(props.board)
 const actions = computed<Action[]>(() => {
-  const { labels, cycles, projects } = props.board.rows
   const named = (what: 'label' | 'cycle' | 'project', rows: { key: string, data: { name: string } }[]): Option[] =>
     rows.map(({ key, data }) => ({ name: data.name, change: { what, to: key, name: data.name } }))
-  const day = today()
-  const near = cyclesAround(cycles.value, day).near
-  const current = near.findIndex((cycle) => cycle.data.starts <= day && day <= cycle.data.ends)
   return [
     { name: 'Status', icon: 'M3 8h7M8 5l3 3-3 3', options: MOVES.map(({ to, label }) => ({ name: label, change: { what: 'status' as const, to, name: label } })) },
     { name: 'Priority', icon: 'M3 12V9M8 12V6M13 12V3', options: PRIORITIES.map((to) => ({ name: to, change: { what: 'priority' as const, to } })) },
-    { name: 'Label', icon: 'M3 3h5l5 5-5 5-5-5z', options: named('label', [...labels.value].sort(byName)) },
-    { name: 'Cycle', icon: 'M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3', options: named('cycle', near).map((option, i) => ({ ...option, now: i === current })) },
-    { name: 'Project', icon: 'M3 4h4v8H3zM9 4h4v5H9z', options: named('project', [...projects.value].sort(byName)) },
+    { name: 'Label', icon: 'M3 3h5l5 5-5 5-5-5z', options: named('label', labels.value) },
+    { name: 'Cycle', icon: 'M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3', options: named('cycle', cycles.value).map((option, i) => ({ ...option, now: cycles.value[i]!.now })) },
+    { name: 'Project', icon: 'M3 4h4v8H3zM9 4h4v5H9z', options: named('project', projects.value) },
     { name: 'Give to', icon: 'M8 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3.5 13a4.5 4.5 0 0 1 9 0',
       options: [...agents.value.map((to) => ({ name: to, change: { what: 'give' as const, to } })), { name: 'Any agent', change: { what: 'give' as const } }] },
   ].filter((action) => action.options.length)
