@@ -1,5 +1,5 @@
 import { LwsError, type Entity } from '@hypersona-org/sdk'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Numbering } from './kinds/numbering'
 import { numberer, numberingOf, takeNumber } from './numbers'
 
@@ -60,6 +60,7 @@ describe('numberingOf', () => {
 })
 
 describe('numberer', () => {
+  afterEach(() => { vi.useRealTimers() })
   const board = () => {
     const held = new Map<string, { data: { number?: number } }>([['a', { data: {} }], ['b', { data: {} }]])
     return { held, rows: held, currentKey: (key: string) => key, update: (key: string, patch: { number: number }) => { held.get(key)!.data = patch } }
@@ -86,6 +87,24 @@ describe('numberer', () => {
     online = true
     await retry()
     expect(tasks.held.get('a')!.data.number).toBe(7)
+  })
+
+  it('asks again by itself after a while when Hypersona could not give one', async () => {
+    vi.useFakeTimers()
+    const tasks = board()
+    let asked = 0
+    const { give } = numberer(async () => { if (++asked < 3) throw new LwsError({ status: 503 }); return 7 }, tasks)
+    give('a')
+    await vi.advanceTimersByTimeAsync(4_900)
+    expect(asked).toBe(1)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(asked).toBe(2)
+    await vi.advanceTimersByTimeAsync(9_000)
+    expect(asked).toBe(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(tasks.held.get('a')!.data.number).toBe(7)
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(asked).toBe(3)
   })
 
   it('follows a task to the address it got meanwhile', async () => {

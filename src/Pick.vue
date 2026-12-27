@@ -22,6 +22,8 @@ async function toggle() {
   right.value = left + MENU.width > edge
   up.value = bottom + MENU.height > innerHeight && top > MENU.height
   await nextTick()
+  // In a dialog that scrolls, the menu can open below what shows.
+  root.value?.querySelector('.options')?.scrollIntoView({ block: 'nearest' })
   root.value?.querySelector<HTMLElement>('.options button, .options input')?.focus({ preventScroll: true })
 }
 function close() {

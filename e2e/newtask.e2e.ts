@@ -22,7 +22,7 @@ async function choose(page: Page, chip: string | RegExp, option: string) {
   await menu.getByRole('button', { name: option }).click()
 }
 
-for (const [device, size] of [['computer', { width: 1440, height: 900 }], ['low window', { width: 1280, height: 640 }], ['phone', { width: 390, height: 844 }]] as const) {
+for (const [device, size] of [['computer', { width: 1440, height: 900 }], ['low window', { width: 1280, height: 640 }], ['phone', { width: 390, height: 844 }], ['phone held sideways', { width: 844, height: 390 }]] as const) {
   test.describe(`a new task on a ${device}`, () => {
     test.use({ viewport: size })
 
@@ -76,4 +76,44 @@ test('only closes a menu with a tap beside it on a phone, and does not add the t
   await form(page).getByRole('button', { name: /^Priority/ }).click()
   await form(page).getByRole('button', { name: 'Cancel' }).click({ force: true })
   await expect(form(page)).toBeVisible()
+})
+
+test('keeps its buttons inside the form in a low window', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await open(page)
+  const add = form(page).getByRole('button', { name: 'Add', exact: true })
+  await add.scrollIntoViewIfNeeded()
+  const [button, dialog] = [(await add.boundingBox())!, (await form(page).boundingBox())!]
+  expect(button.y).toBeGreaterThanOrEqual(dialog.y)
+  expect(button.y + button.height).toBeLessThanOrEqual(dialog.y + dialog.height)
+  expect(dialog.y + dialog.height).toBeLessThanOrEqual(390)
+})
+
+test('leaves the page where it was when it opens far down', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 })
+  await page.goto('/?board=sorted#/tasks')
+  await expect(page.getByText('HYP-214').filter({ visible: true }).first()).toBeVisible()
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  // Pressed from a script: a tap would first scroll to the button.
+  await page.getByRole('button', { name: '＋ New' }).evaluate((button: HTMLElement) => button.click())
+  await page.waitForTimeout(300)
+  const before = await page.evaluate(() => scrollY)
+  expect(before).toBeGreaterThan(500)
+  await page.getByRole('menuitem', { name: /^✓ ?Task/ }).evaluate((item: HTMLElement) => item.click())
+  await expect(form(page)).toBeInViewport()
+  expect(await page.evaluate(() => scrollY)).toBe(before)
+})
+
+test('goes on by keyboard after a label and a date, and does not add the task yet', async ({ page }) => {
+  await open(page)
+  await form(page).getByLabel('Name').fill('By keyboard')
+  await form(page).getByRole('button', { name: 'Label', exact: true }).press('Enter')
+  await form(page).locator('.options').getByRole('button', { name: 'Payments' }).press('Enter')
+  await expect(form(page).getByRole('button', { name: 'Label: Payments' })).toBeFocused()
+  await form(page).getByRole('button', { name: 'Due date' }).press('Enter')
+  await form(page).locator('input[type=date]').fill('2027-01-08')
+  await page.keyboard.press('Enter')
+  await expect(form(page).locator('.options')).toHaveCount(0)
+  await expect(form(page).getByRole('button', { name: 'Due date: 8 Jan' })).toBeFocused()
+  await expect(form(page).getByLabel('Name')).toHaveValue('By keyboard')
 })

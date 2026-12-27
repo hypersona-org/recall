@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import Pick, { type Option } from './Pick.vue'
 import { choicesOf } from './choices'
 import { PRIORITIES } from './find'
@@ -41,7 +41,13 @@ const cycleOptions = computed((): Option<string | undefined>[] => [
   { name: 'No cycle', value: undefined, on: !cycle.value },
 ])
 const labelOptions = computed((): Option<string>[] => labels.value.map((l) => ({ name: l.data.name, value: l.key, dot: `var(--${tone(l.data.name)})`, on: picked.value.includes(l.key) })))
-const toggleLabel = (key: string) => { picked.value = picked.value.includes(key) ? picked.value.filter((l) => l !== key) : [...picked.value, key] }
+const chips = ref<HTMLElement>()
+async function toggleLabel(key: string) {
+  picked.value = picked.value.includes(key) ? picked.value.filter((l) => l !== key) : [...picked.value, key]
+  await nextTick()
+  // The chip that was pressed can be gone, replaced by the label's own. The keyboard goes on from there.
+  if (!chips.value?.contains(document.activeElement)) [...chips.value?.querySelectorAll<HTMLElement>('.chip[aria-label^="Label"]') ?? []].at(-1)?.focus({ preventScroll: true })
+}
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const setDue = (event: Event) => { const day = wholeDay((event.target as HTMLInputElement).value); if (day) due.value = day }
 
@@ -98,7 +104,7 @@ function save() {
       <template v-else>
         <label>{{ kind === 'decision' ? 'What you decided' : 'Name' }}<input v-model="name" class="field" required :placeholder="kind === 'decision' ? 'Ship 0.3 on Friday' : kind === 'project' ? 'Planner app' : 'Write release notes for 0.3'" /></label>
         <label>{{ kind === 'decision' ? 'Because' : 'Description' }}<textarea v-model="text" class="field" :rows="kind === 'task' ? 4 : 2" :placeholder="kind === 'task' ? 'What should be true when it is done?' : undefined"></textarea></label>
-        <div v-if="kind === 'task'" class="chips" role="group" aria-label="Details">
+        <div v-if="kind === 'task'" ref="chips" class="chips" role="group" aria-label="Details">
           <Pick label="Project" :now="projectName" :options="projectOptions" @pick="project = $event"><span class="cut">{{ projectName }}</span></Pick>
           <Pick label="Who does it" :now="nameOf(who)" :options="people" @pick="who = $event"><span class="cut">{{ nameOf(who) }}</span></Pick>
           <Pick label="Priority" :now="priority ?? 'No priority'" :options="priorities" @pick="priority = $event">{{ priority ?? 'No priority' }}</Pick>
@@ -106,7 +112,7 @@ function save() {
           <Pick v-for="l in labelOptions.filter((o) => o.on)" :key="l.value" label="Label" :now="l.name" :options="labelOptions" @pick="toggleLabel"><i class="dot" :style="{ background: l.dot }"></i><span class="cut">{{ l.name }}</span></Pick>
           <Pick v-if="labelOptions.length && !picked.length" label="Label" :options="labelOptions" @pick="toggleLabel">Label</Pick>
           <Pick label="Due date" :now="due ? DAY.format(new Date(due)) : undefined" :options="[]">{{ due ? `Due ${DAY.format(new Date(due))}` : 'Due date' }}
-            <template #more="{ close }"><label class="date">Due date<input type="date" max="2999-12-31" :value="due" @change="setDue" /></label><button v-if="due" type="button" @click="due = ''; close()">No due date</button></template>
+            <template #more="{ close }"><label class="date">Due date<input type="date" max="2999-12-31" :value="due" @change="setDue" @keydown.enter.prevent="setDue($event); close()" /></label><button v-if="due" type="button" @click="due = ''; close()">No due date</button></template>
           </Pick>
         </div>
         <label v-if="kind === 'decision'">Project
@@ -134,8 +140,8 @@ function save() {
 .chips .date { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 12px; font-size: 13.5px; }
 .date input { border: 1px solid var(--line); border-radius: 9px; background: none; padding: 4px 8px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-@media (min-width: 761px) {
-  /* A chip's menu may go over the edge of the dialog. */
+@media (min-width: 761px) and (min-height: 640px) {
+  /* A chip's menu may go over the edge of the dialog. In a lower window the dialog scrolls, so that its buttons stay in reach. */
   .compose { overflow: visible; }
 }
 @media (max-width: 760px) {
