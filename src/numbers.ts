@@ -7,8 +7,8 @@ import type { Numbering } from './kinds/numbering'
 const TRIES = 20
 
 /** The Numbering that counts: the one made first. The address settles a tie, so every reader picks the same one. */
-export function numberingOf(all: Entity<Numbering>[]): Entity<Numbering> | undefined {
-  const made = (one: Entity<Numbering>) => Date.parse(one.data.dateCreated)
+export function numberingOf<T extends Pick<Entity<Numbering>, 'resource' | 'data'>>(all: T[]): T | undefined {
+  const made = (one: T) => Date.parse(one.data.dateCreated)
   return [...all].sort((a, b) => made(a) - made(b) || (a.resource < b.resource ? -1 : 1))[0]
 }
 

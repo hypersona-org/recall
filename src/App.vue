@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import AgentsView from './AgentsView.vue'
-import BoardView from './BoardView.vue'
 import LineEditor from './LineEditor.vue'
 import LinesView from './LinesView.vue'
 import Compose, { type Making } from './Compose.vue'
@@ -10,6 +9,7 @@ import ProjectView from './ProjectView.vue'
 import ProjectsView from './ProjectsView.vue'
 import TimelineView from './TimelineView.vue'
 import TodayView from './TodayView.vue'
+import WorkView from './WorkView.vue'
 import SignedOut from './signed-out/SignedOut.vue'
 import { open, session, type Board } from './store'
 
@@ -25,7 +25,7 @@ const page = computed(() => (route.value.split('/')[1] ?? 'today').split('?')[0]
 const projectKey = computed(() => (page.value === 'project' ? decodeURIComponent(route.value.split('/').slice(2).join('/')) : undefined))
 const lineKey = computed(() => (page.value === 'line' ? decodeURIComponent(route.value.split('/').slice(2).join('/')) : undefined))
 const newLine = computed(() => route.value.startsWith('#/lines/new'))
-const section = computed(() => (page.value === 'board' || page.value === 'project' ? 'projects' : page.value === 'line' || page.value.startsWith('lines') ? 'lines' : page.value))
+const section = computed(() => (page.value === 'board' || page.value === 'tasks' || page.value === 'project' ? 'projects' : page.value === 'line' || page.value.startsWith('lines') ? 'lines' : page.value))
 const ICON = `${import.meta.env.BASE_URL}icon.svg`
 const NAV = [['today', 'Today'], ['projects', 'Projects'], ['lines', 'Lines'], ['agents', 'Agents'], ['memory', 'Memory'], ['timeline', 'Timeline']]
 /** The phone tab bar has room for five. */
@@ -98,7 +98,7 @@ addEventListener('keydown', (event) => { if (event.key === 'Escape') { newOpen.v
     <template v-else>
       <TodayView v-if="page === 'today'" :board="board" @make="make" />
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />
-      <BoardView v-else-if="page === 'board'" :board="board" @make="make" />
+      <WorkView v-else-if="page === 'tasks' || page === 'board'" :board="board" :view="page" @make="make" @allow="go({ review: true })" />
       <ProjectView v-else-if="page === 'project' && projectKey" :key="projectKey" :board="board" :project-key="projectKey" />
       <LineEditor v-else-if="newLine" :key="route" :board="board" :example="route.includes('?example')" />
       <LinesView v-else-if="page === 'lines'" :board="board" />

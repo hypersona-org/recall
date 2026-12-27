@@ -8,19 +8,23 @@ import { openFileSync, openSync, type FileData, type Row, type Synced } from '@h
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { answerShape, type Answer } from './kinds/answer'
 import { askShape, type Ask } from './kinds/ask'
+import { cycleShape, type Cycle } from './kinds/cycle'
 import { decisionShape, type Decision } from './kinds/decision'
 import { eventShape, type Event } from './kinds/event'
+import { labelShape, type Label } from './kinds/label'
 import { lineShape, type Line, type LineReview } from './kinds/line'
 import type { MemoryDetails } from './kinds/memoryDetails'
+import { numberingShape } from './kinds/numbering'
 import { projectShape, type Project } from './kinds/project'
 import { reviewShape, type Review } from './kinds/review'
 import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
 import { memoryFile, pickedKind } from './memories'
+import { numberingOf } from './numbers'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
 
-export type { Answer, Ask, Decision, Event, Line, LineReview, Project, Review, Run, Task, Update }
+export type { Answer, Ask, Cycle, Decision, Event, Label, Line, LineReview, Project, Review, Run, Task, Update }
 export type Memory = FileData<MemoryDetails>
 
 export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
@@ -50,6 +54,8 @@ export const session = new OAuthSession({
     // Agents ask and run; Recall only reads asks and runs, and never writes one in an agent's name. Reviews, like
     // answers, are the person's: Recall writes them.
     { datatypes: [askShape.iri, runShape.iri], actions: ['read'] },
+    // What sorts tasks: their labels, cycles and the prefix of their numbers.
+    { datatypes: [labelShape.iri, cycleShape.iri, numberingShape.iri], actions: ['read'] },
     { datatypes: [memoryFile.iri, MEMORY_1_0], actions: [...CHANGE] },
     { datatypes: [eventShape.iri, ...Object.values(FILE_KINDS)], actions: ['read'] },
   ],
@@ -72,7 +78,8 @@ export interface Board {
   memories: Synced<Memory>
   rows: {
     projects: Rows<Project>, tasks: Rows<Task>, updates: Rows<Update>, asks: Rows<Ask>, answers: Rows<Answer>,
-    decisions: Rows<Decision>, lines: Rows<Line>, runs: Rows<Run>, reviews: Rows<Review>, memories: Rows<Memory>, events: Rows<Event>
+    decisions: Rows<Decision>, lines: Rows<Line>, runs: Rows<Run>, reviews: Rows<Review>, memories: Rows<Memory>, events: Rows<Event>,
+    labels: Rows<Label>, cycles: Rows<Cycle>
   }
   /** Asks the person has not answered yet. */
   waiting: ComputedRef<Row<Ask>[]>
@@ -80,6 +87,10 @@ export interface Board {
   live: ShallowRef<boolean>
   /** Whether the rows can be shown yet: `all` once every kind was read, `some` when a kind could not be read. */
   loaded: ShallowRef<'opening' | 'all' | 'some'>
+  /** What stands before a task's number, such as HYP in HYP-12. */
+  prefix: ComputedRef<string | undefined>
+  /** Whether the person's approval leaves out labels, cycles or numbers, as one from before Recall asked for them does. */
+  sortingRefused: ShallowRef<boolean>
   /** Reads an attached thing's kind and title, for the Attached list. */
   describe(iri: string): Promise<Attachment>
   /** Fetches an attached thing with this persona's access, to save it. */
@@ -121,6 +132,17 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const memories = openFileSync(client, memoryFile, { container: 'Memories', onConflict: pickedKind, ...common })
   const events = openSync(client, eventShape, { anywhere: true, ...common })
 
+  // An approval from before Recall asked for these three does not give them. The board works without them, so they stay
+  // out of `loaded`, and the task list offers to allow them.
+  const labels = openSync(client, labelShape, { anywhere: true, ...common })
+  const cycles = openSync(client, cycleShape, { anywhere: true, ...common })
+  const numberings = openSync(client, numberingShape, { anywhere: true, ...common })
+  const sorting = [labels, cycles, numberings] as Synced<unknown>[]
+  const sortingRefused = shallowRef(false)
+  for (const { ready } of sorting) {
+    ready.catch((error: unknown) => { if ([403, 404].includes((error as { status?: number }).status ?? 0)) sortingRefused.value = true })
+  }
+
   const all = [projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, events] as Synced<unknown>[]
   // A thing made on this device is keyed by its address once the server has stored it (SDK 0.4.0), and the key it
   // had before keeps naming it here only. A row that points at another kind, such as a task at its project, shows the
@@ -155,7 +177,8 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     refreshers.push(refresh)
     synced.rows.subscribeChanges(refreshAll)
     synced.onStatus(refresh)
-    void synced.ready.then(refresh)
+    // A kind that the approval leaves out never gets ready; whoever needs to know asks `ready` itself.
+    void synced.ready.then(refresh, () => undefined)
     return rows
   }
   const rows = {
@@ -169,7 +192,10 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     reviews: rowsOf(reviews, { run: runs, task: tasks, comment: updates }, true),
     memories: rowsOf(memories),
     events: rowsOf(events),
+    labels: rowsOf(labels), cycles: rowsOf(cycles),
   }
+  const numbers = rowsOf(numberings)
+  const prefix = computed(() => numberingOf(numbers.value.map((row) => ({ resource: row.key, data: row.data })))?.data.prefix)
   const pending = shallowRef(0)
   const live = shallowRef(false)
   const loaded = shallowRef<'opening' | 'all' | 'some'>('opening')
@@ -180,7 +206,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   }
   const oldMemories = clearOldMemories(client, connection.storage, Promise.allSettled(all.map((s) => s.ready)), localStorage, () => status())
   all.forEach((s) => s.onStatus(status))
-  addEventListener('online', () => { all.forEach((s) => s.retryNow()); status() })
+  addEventListener('online', () => { [...all, ...sorting].forEach((s) => s.retryNow()); status() })
 
   const waiting = computed(() => {
     // Only an Answer clears an ask. Agents may write a Decision that names an ask it settles, and decidedBy is a name
@@ -196,7 +222,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     name: connection.name ?? 'Personal',
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
-    rows, waiting, pending, live, loaded,
+    rows, waiting, pending, live, loaded, prefix, sortingRefused,
     describe(iri) {
       let found = described.get(iri)
       if (!found) {
@@ -214,7 +240,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     },
     async disconnect() {
-      await Promise.all([...all, oldMemories].map((s) => s.disconnect()))
+      await Promise.all([...all, ...sorting, oldMemories].map((s) => s.disconnect()))
       session.disconnect()
     },
   }
@@ -257,6 +283,12 @@ export function ago(iso: string | undefined, now = Date.now()): string {
 
 /** The column a task is in on the board. */
 export type Column = 'Open' | 'Working' | 'Waiting on you' | 'Review' | 'Done'
+/** What each column is called on the screens, with its colour, in the order of the board. */
+export const COLUMNS: { column: Column, label: string, dot: string }[] = [
+  { column: 'Open', label: 'To do', dot: '#868e96' }, { column: 'Working', label: 'Working', dot: 'var(--sky)' },
+  { column: 'Waiting on you', label: 'Waiting on you', dot: 'var(--amber)' },
+  { column: 'Review', label: 'Review', dot: 'var(--violet)' }, { column: 'Done', label: 'Done', dot: 'var(--green)' },
+]
 export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
   if (task.data.status === 'Done' || task.data.status === 'Dropped') return 'Done'
   if (waiting.some((a) => a.data.task === task.key)) return 'Waiting on you'
