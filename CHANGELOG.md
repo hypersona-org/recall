@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.3](https://github.com/hypersona-org/recall/compare/v1.1.2...v1.1.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.15.0, so connecting again keeps the persona ([#71](https://github.com/hypersona-org/recall/issues/71)) ([f62c741](https://github.com/hypersona-org/recall/commit/f62c74135f152edc94ac7cb5702326c85a56ff1d))
+* **memories:** keep a kind picked around the update (THU-1210) ([#70](https://github.com/hypersona-org/recall/issues/70)) ([06afd73](https://github.com/hypersona-org/recall/commit/06afd73d56a285b492227a156d877e2dd4cd9f7f))
+* **memories:** let the SDK read and write a memory's kind (THU-1210) ([#68](https://github.com/hypersona-org/recall/issues/68)) ([e5ccc1f](https://github.com/hypersona-org/recall/commit/e5ccc1f52dd5cef3905edf4fcd54cc497ab1becb))
+
 ## [1.1.2](https://github.com/hypersona-org/recall/compare/v1.1.1...v1.1.2) (2026-12-23)
 
 
