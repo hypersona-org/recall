@@ -124,7 +124,8 @@ dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 .empty { padding: 28px; text-align: center; color: var(--muted); }
-.foot { margin-top: 40px; display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
+/* Under the view, whose open panels may reach over it. */
+.foot { z-index: 0; margin-top: 40px; display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
 
 /* Phone: a floating glass pill tab bar at the bottom. */
 .tabs { display: none; }

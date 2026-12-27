@@ -50,6 +50,29 @@ test.describe('the task list', () => {
     await expect(names(page)).toHaveCount(9)
   })
 
+  test('shows the found words in a comment in full', async ({ page }) => {
+    await page.goto('/?board=crowded#/tasks')
+    for (const words of ['pull/75', 'changed them. Done', '**changed', 'I looked at all the places']) {
+      await search(page).fill(words)
+      const mark = page.locator('.said mark')
+      await expect(mark).toHaveText(words.replaceAll('*', ''))
+      // Nothing below the last line it shows.
+      expect(await page.locator('.said').evaluate((said) => said.scrollHeight <= said.clientHeight + 1), words).toBe(true)
+    }
+    await fits(page)
+  })
+
+  test('keeps a picked value in reach when no task has it any more', async ({ page }) => {
+    await page.goto('/?board=crowded#/tasks')
+    await page.getByRole('button', { name: 'Filter' }).tap()
+    await filter(page).getByRole('button', { name: 'codex' }).tap()
+    await filter(page).getByRole('button', { name: 'Show 1 task' }).tap()
+    await page.evaluate(() => (window as unknown as { board: { Task: { update(key: string, patch: object): void } } }).board.Task.update('https://pod.example/Task/1', { for: 'claude-code' }))
+    await expect(page.getByText('No task matches.')).toBeVisible()
+    await page.getByRole('button', { name: 'Remove Who codex' }).tap()
+    await expect(names(page)).toHaveCount(1)
+  })
+
   test('shows a comment as text, never as a page', async ({ page }) => {
     await page.goto('/?board=sorted#/tasks')
     await search(page).fill('the keyboard')
@@ -125,5 +148,23 @@ test.describe('the task list', () => {
       await expect(filter(page)).toHaveCount(0)
       await fits(page)
     })
+
+    test('keeps every value of the filter in reach when few tasks are left', async ({ page }) => {
+      await page.goto('/?board=sorted#/board')
+      await page.getByRole('button', { name: /^Filter/ }).click()
+      await filter(page).getByRole('button', { name: 'Urgent' }).click()
+      await filter(page).getByRole('button', { name: 'Show every cycle' }).click()
+      await expect(filter(page).getByRole('button', { name: 'Cycle 30' })).toBeVisible()
+    })
+
+    for (const width of [820, 1024, 1110, 1290, 1310, 1440]) {
+      test(`leaves room for a name beside many labels at ${width} pixels`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto('/?board=crowded#/tasks')
+        await expect(page.locator('.what')).toBeVisible()
+        expect((await page.locator('.what').boundingBox())!.width).toBeGreaterThan(280)
+        await fits(page)
+      })
+    }
   })
 })

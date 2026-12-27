@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byPriority, cyclesAround, noFilters, passesFilters, picked, pieces, search, snippet, taskNumber, whoHas, type Kept } from './find'
+import { byPriority, cyclesAround, noFilters, passesFilters, picked, pieces, plain, search, snippet, taskNumber, whoHas, type Kept } from './find'
 import type { Cycle } from './kinds/cycle'
 import type { Task } from './kinds/task'
 import type { Update } from './kinds/update'
@@ -22,6 +22,11 @@ describe('search', () => {
     expect([...search(tasks, comments, 'blue').keys()]).toEqual(['c'])
   })
   it('leaves comments out of a search of two letters', () => expect(search(tasks, [comment('1', 'c', 'Blue')], 'bl').size).toBe(0))
+  it('looks in a comment as the list shows it, whatever its Markdown marks', () => {
+    const comments = [comment('1', 'c', 'Run `npm test` first,\nthen **build**')]
+    for (const words of ['npm test first', '`npm', '**build**', 'first, then']) expect([...search(tasks, comments, words).keys()], words).toEqual(['c'])
+    expect(search(tasks, comments, '***').size).toBe(0)
+  })
   it('takes signs as they are', () => {
     expect(search(tasks, [], '.*').size).toBe(0)
     expect(search([task('d', { name: 'Why (not) a/b-c [x]?' })], [], '(not) a/b-c [x]?').size).toBe(1)
@@ -42,6 +47,12 @@ describe('showing what was found', () => {
     expect(shown).toMatch(/^…before (before )*needle after .*…$/)
     expect(shown.length).toBeLessThan(115)
   })
+  it('shows what was found at the end of a long address', () => {
+    const text = `I looked at all the places where this happens and changed them. Done, see https://github.com/some-organization/a-repository-name/pull/75`
+    expect(snippet(text, 'pull/75')).toBe('…me-organization/a-repository-name/pull/75')
+  })
+  it('shows what was found with Markdown marks in the search', () => expect(snippet('Run `npm test` first', '`npm')).toBe('Run npm test first'))
+  it('takes the marks out of a text', () => expect(plain('# One\n\n* **two**\n- `three`')).toBe('One two three'))
   it('keeps one long word whole when it starts the match', () => expect(snippet('x'.repeat(60) + 'needle', 'needle')).toContain('needle'))
 })
 

@@ -44,6 +44,16 @@ export function pieces(text: string, search: string): string[] {
 const escaped = (search: string) => search.replace(/[\\^$.*+?()[\]{}|/-]/g, (sign) => (sign === '-' ? '\\x2d' : `\\${sign}`))
 const has = (text: string | undefined, search: string) => text !== undefined && new RegExp(escaped(search), 'iu').test(text)
 
+/** A comment's text on one line and without Markdown marks: the search looks in what the list shows. */
+export const plain = (text: string) => text.replace(/\*\*|`|^#+ |^[-*] /gm, '').replace(/\s+/g, ' ').trim()
+/** The texts of a board's comments, kept so a next letter does not read them all again. */
+const plains = new WeakMap<Update, string>()
+function plainOf(comment: Update): string {
+  const known = plains.get(comment) ?? plain(comment.text)
+  plains.set(comment, known)
+  return known
+}
+
 /**
  * What a search finds: the tasks whose name, number or name elsewhere holds the words, and those with a comment that
  * does. A comment is named under its task, the newest one when several match.
@@ -52,10 +62,12 @@ export function search(tasks: Kept<Task>[], comments: Kept<Update>[], words: str
   const wanted = words.trim()
   if (!wanted) return new Map(tasks.map((task) => [task.key, undefined]))
   const said = new Map<string, Kept<Update>>()
-  if (wanted.length >= COMMENT_LETTERS) {
+  const inComments = plain(wanted)
+  if (inComments.length >= COMMENT_LETTERS) {
+    const holds = new RegExp(escaped(inComments), 'iu')
     for (const comment of comments) {
-      const { task, text, dateCreated } = comment.data
-      if (!task || !has(text, wanted)) continue
+      const { task, dateCreated } = comment.data
+      if (!task || !holds.test(plainOf(comment.data))) continue
       const known = said.get(task)
       if (!known || known.data.dateCreated < dateCreated) said.set(task, comment)
     }
@@ -69,14 +81,14 @@ export function search(tasks: Kept<Task>[], comments: Kept<Update>[], words: str
 
 const BEFORE = 34
 const LONGEST = 110
-/** The part of a comment around what was found, on one line and without Markdown marks. */
+/** The part of a comment around what was found. It starts at a whole word, unless a long address leaves none. */
 export function snippet(text: string, words: string): string {
-  const plain = text.replace(/\*\*|`|^#+ |^[-*] /gm, '').replace(/\s+/g, ' ').trim()
-  const at = plain.search(new RegExp(escaped(words.trim()), 'iu'))
-  const start = at > BEFORE ? plain.indexOf(' ', at - BEFORE) + 1 : 0
-  const from = start > at ? at : start
-  const cut = plain.slice(from, from + LONGEST)
-  return `${from > 0 ? '…' : ''}${cut}${from + LONGEST < plain.length ? '…' : ''}`
+  const line = plain(text)
+  const at = Math.max(0, line.search(new RegExp(escaped(plain(words)), 'iu')))
+  const earliest = Math.max(0, at - BEFORE)
+  const space = line.slice(earliest, at).indexOf(' ')
+  const from = earliest && space >= 0 ? earliest + space + 1 : earliest
+  return `${from > 0 ? '…' : ''}${line.slice(from, from + LONGEST)}${from + LONGEST < line.length ? '…' : ''}`
 }
 
 /** The order within one status: the most urgent first, then what changed last. */

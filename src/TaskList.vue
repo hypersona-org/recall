@@ -5,7 +5,7 @@ import { computed, nextTick, ref } from 'vue'
 import Found from './Found.vue'
 import Priority from './Priority.vue'
 import TaskSheet from './TaskSheet.vue'
-import { byPriority, changed, snippet, taskNumber, whoHas, type Kept } from './find'
+import { byPriority, changed, plain, snippet, taskNumber, whoHas, type Kept } from './find'
 import { COLUMNS, ago, colour, column, tone, type Board, type Column, type Task, type Update } from './store'
 
 const props = defineProps<{ board: Board, tasks: Row<Task>[], words: string, said: Map<string, Kept<Update> | undefined> }>()
@@ -21,6 +21,8 @@ const projects = computed(() => names(props.board.rows.projects.value))
 const cycles = computed(() => names(props.board.rows.cycles.value))
 const labels = computed(() => names(props.board.rows.labels.value))
 const labelsOf = (task: Row<Task>) => (task.data.labels ?? []).map((key) => labels.value.get(key)).filter((name): name is string => !!name).sort((a, b) => a.localeCompare(b))
+/** How many labels the column shows before it counts the rest, so the names keep their room. */
+const LABELS = 2
 const nameOf = (who: string) => (who === 'you' ? 'You' : who)
 
 const opened = ref<string>()
@@ -46,14 +48,14 @@ async function close() {
           <span class="num"><Found :text="taskNumber(t.data.number, board.prefix.value)" :words="words" /></span>
           <span class="what">
             <button type="button" class="name" :class="{ done: g.column === 'Done' }" @click.stop="opened = t.key"><Found :text="t.data.name" :words="words" /></button>
-            <small v-if="said.get(t.key)" class="said"><b>{{ nameOf(said.get(t.key)!.data.from) }}</b> <Found :text="snippet(said.get(t.key)!.data.text, words)" :words="words" /></small>
+            <small v-if="said.get(t.key)" class="said"><b>{{ nameOf(said.get(t.key)!.data.from) }}</b> <Found :text="snippet(said.get(t.key)!.data.text, words)" :words="plain(words)" /></small>
             <small class="under">
-              <span v-if="t.data.number !== undefined">{{ taskNumber(t.data.number, board.prefix.value) }}</span>
+              <span v-if="t.data.number !== undefined" class="its-number">{{ taskNumber(t.data.number, board.prefix.value) }}</span>
               <span v-for="l in labelsOf(t)" :key="l"><i class="dot" :style="{ background: `var(--${tone(l)})` }"></i>{{ l }}</span>
-              <span v-if="t.data.project">{{ projects.get(t.data.project) }}</span>
+              <span v-if="t.data.project" class="its-project">{{ projects.get(t.data.project) }}</span>
             </small>
           </span>
-          <span class="labels"><span v-for="l in labelsOf(t)" :key="l"><i class="dot" :style="{ background: `var(--${tone(l)})` }"></i>{{ l }}</span></span>
+          <span class="labels" :title="labelsOf(t).join(', ')"><span v-for="l in labelsOf(t).slice(0, LABELS)" :key="l"><i class="dot" :style="{ background: `var(--${tone(l)})` }"></i><span>{{ l }}</span></span><small v-if="labelsOf(t).length > LABELS" :aria-label="`and ${labelsOf(t).length - LABELS} more labels`">+{{ labelsOf(t).length - LABELS }}</small></span>
           <span class="project">{{ t.data.project && projects.get(t.data.project) }}</span>
           <span class="cycle">{{ t.data.cycle && cycles.get(t.data.cycle) }}</span>
           <span class="who">
@@ -87,25 +89,39 @@ async function close() {
 .name { font: inherit; font-size: 14.5px; font-weight: 500; line-height: 1.4; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; overflow-wrap: anywhere; }
 .name.done { color: var(--muted); font-weight: 400; }
 .under { display: none; }
-.said { display: block; color: var(--muted); font-size: 12.5px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Room for the whole piece, so what was found is never cut off. */
+.said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-top: 3px; overflow-wrap: anywhere; }
 .said b { font-weight: 500; color: var(--fg); }
-.labels { display: flex; gap: 12px; }
-.labels span, .under span { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: #4b4563; white-space: nowrap; }
+.labels { display: flex; gap: 12px; align-items: center; }
+.labels > span, .under span { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: #4b4563; white-space: nowrap; }
+.labels > span > span { max-width: 124px; overflow: hidden; text-overflow: ellipsis; }
+.labels small { color: var(--muted); font-size: 12px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .who { display: grid; }
 .face.me { background: #d9d3f2; color: var(--primary); font-size: 11px; font-weight: 600; }
 .face.me::before, .face.me::after { display: none; }
 .nobody { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px dashed #cfcadc; }
+/* Narrower, the labels go under the name, where they wrap. */
+@media (max-width: 1300px) {
+  .labels { display: none; }
+  .under { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 4px; }
+  .under:empty { display: none; }
+  .under span { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-width: 1300px) and (min-width: 761px) {
+  .line { grid-template-columns: 16px 66px minmax(0, 1fr) 118px 72px 24px 88px; }
+  .under .its-number, .under .its-project { display: none; }
+}
 @media (max-width: 1100px) and (min-width: 761px) {
-  .line { grid-template-columns: 16px 66px minmax(0, 1fr) auto 24px 88px; }
+  .line { grid-template-columns: 16px 66px minmax(0, 1fr) 24px 88px; }
   .project, .cycle { display: none; }
+  .under .its-project { display: inline-flex; }
 }
 @media (max-width: 760px) {
   .list { gap: 22px; }
   .line { grid-template-columns: 16px minmax(0, 1fr) 24px; gap: 12px; padding: 13px 16px; min-height: 64px; contain-intrinsic-height: auto 68px; }
-  .num, .labels, .project, .cycle, .when { display: none; }
+  .num, .project, .cycle, .when { display: none; }
   .name { font-size: 15px; line-height: 1.35; }
-  .under { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 4px; }
   .under span { color: var(--muted); }
 }
 </style>

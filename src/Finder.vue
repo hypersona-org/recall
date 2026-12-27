@@ -17,18 +17,19 @@ const WORKING_FIRST = ['Working', 'Waiting on you', 'Review', 'Open', 'Done']
 const cycles = computed(() => cyclesAround(props.board.rows.cycles.value, new Date().toLocaleDateString('sv-SE')))
 /** All values of each facet, and how many to show before More: a board can have a hundred cycles. */
 const FIRST = 12
+const NAMES: Record<Facet, string> = { status: 'Status', priority: 'Priority', label: 'Label', cycle: 'Cycle', project: 'Project', who: 'Who' }
 const facets = computed<{ facet: Facet, name: string, all: Option[], first: Option[] }[]>(() => {
   const named = (rows: { key: string, data: { name: string } }[]) => rows.map(({ key, data }): Option => ({ value: key, name: data.name }))
   const labels = named(props.board.rows.labels.value).map((o) => ({ ...o, dot: `var(--${tone(o.name)})` })).sort(byName)
   const projects = named(props.board.rows.projects.value).sort(byName)
   const who = [...new Set(props.board.rows.tasks.value.map((t) => whoHas(t.data)).filter((w): w is string => !!w))]
     .map((w): Option => ({ value: w, name: w === 'you' ? 'You' : w, face: w })).sort((a, b) => Number(a.value === 'you') - Number(b.value === 'you') || byName(a, b))
-  const some = (facet: Facet, name: string, all: Option[], first = all.slice(0, FIRST)) => ({ facet, name, all, first })
+  const some = (facet: Facet, all: Option[], first = all.slice(0, FIRST)) => ({ facet, name: NAMES[facet], all, first })
   return [
-    some('status', 'Status', WORKING_FIRST.map((c) => COLUMNS.find((s) => s.column === c)!).map((s) => ({ value: s.column, name: s.label, dot: s.dot }))),
-    some('priority', 'Priority', PRIORITIES.map((p) => ({ value: p, name: p, priority: p }))),
-    some('label', 'Label', labels), some('cycle', 'Cycle', named(cycles.value.all), named(cycles.value.near)),
-    some('project', 'Project', projects), some('who', 'Who', who),
+    some('status', WORKING_FIRST.map((c) => COLUMNS.find((s) => s.column === c)!).map((s) => ({ value: s.column, name: s.label, dot: s.dot }))),
+    some('priority', PRIORITIES.map((p) => ({ value: p, name: p, priority: p }))),
+    some('label', labels), some('cycle', named(cycles.value.all), named(cycles.value.near)),
+    some('project', projects), some('who', who),
   ].filter((f) => f.all.length)
 })
 const more = ref<Facet[]>([])
@@ -42,8 +43,11 @@ const toggle = (facet: Facet, value: string) => {
   filters.value = { ...filters.value, [facet]: now.includes(value) ? now.filter((v) => v !== value) : [...now, value] }
 }
 const clear = () => { filters.value = noFilters() }
-const applied = computed(() => facets.value.flatMap((f) => f.all.filter((o) => filters.value[f.facet].includes(o.value)).map((o) => ({ ...o, facet: f.facet, of: f.name })))
-  .sort((a, b) => FACETS.indexOf(a.facet) - FACETS.indexOf(b.facet)))
+/** What is picked, also a value no task or thing has any more, so what holds back tasks can always be taken off. */
+const applied = computed(() => FACETS.flatMap((facet) => {
+  const known = facets.value.find((f) => f.facet === facet)
+  return filters.value[facet].map((value) => ({ facet, value, of: NAMES[facet], name: known?.all.find((o) => o.value === value)?.name ?? (facet !== 'who' ? 'Not there any more' : value === 'you' ? 'You' : value) }))
+}))
 
 const open = ref(false)
 const button = ref<HTMLButtonElement>()

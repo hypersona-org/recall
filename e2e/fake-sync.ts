@@ -1,7 +1,8 @@
 // The browser tests' stand-in for the SDK's sync: each kind kept in memory. Vite swaps it in when RECALL_E2E is set
 // (vite.config.ts); the built app never contains it. `?board=busy` opens a small board, `?board=empty` one with
 // nothing on it, `?board=slow` an empty one that is never read, `?board=sorted` one whose tasks have numbers, priorities,
-// labels and cycles, and `?board=refused` the same one under an approval that leaves out labels, cycles and numbers.
+// labels and cycles, `?board=refused` the same one under an approval that leaves out labels, cycles and numbers, and
+// `?board=crowded` one task with many labels and a long comment.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
 
 const BOARD = new URLSearchParams(location.search).get('board')
@@ -46,7 +47,13 @@ const SORTED: Record<string, Record<string, unknown>[]> = {
     { text: '<img src=x onerror=alert(1)> The keyboard covers it on small phones only.', task: address('Task/6'), dateCreated: ago(180), from: 'codex' },
   ],
 }
-const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED }
+const CROWDED: Record<string, Record<string, unknown>[]> = {
+  ...SORTED,
+  Label: named(['Improvement', 'Security review', 'Waits on someone else', 'Good first task', 'A label somebody wrote as a whole sentence about the work']),
+  Task: [task(300, 'Keep the names readable next to many labels', 'Open', 'High', 1, [1, 2, 3, 4, 5], 13, 5, { for: 'codex' })],
+  Update: [{ text: 'I looked at all the places where this happens and **changed them**. Done, see https://github.com/some-organization/a-repository-name/pull/75', task: address('Task/1'), dateCreated: ago(5), from: 'claude-code' }],
+}
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED }
 /** What Hypersona answers for a kind the approval leaves out. */
 const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 
