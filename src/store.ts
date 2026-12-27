@@ -94,8 +94,8 @@ export interface Board {
   sortingRefused: ShallowRef<boolean>
   /** Reads an attached thing's kind and title, for the Attached list. */
   describe(iri: string): Promise<Attachment>
-  /** Which apps wrote and last changed a stored thing, as Hypersona keeps it. Undefined when it cannot be read now. */
-  writers(resource: string): Promise<Authors | undefined>
+  /** Which apps wrote and last changed a stored thing, as Hypersona keeps it. Rejects when it cannot be read now, so that nobody takes that for an answer. */
+  writers(resource: string): Promise<Authors>
   /** Fetches an attached thing with this persona's access, to save it. */
   download(a: Attachment): Promise<void>
   disconnect(): Promise<void>
@@ -234,7 +234,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
       }
       return found
     },
-    writers: (resource) => client.authors(resource).catch(() => undefined),
+    writers: (resource) => client.authors(resource),
     async download(a) {
       const response = await authorized(a.iri, { cache: 'no-store' })
       if (!response.ok) throw new Error(`Could not read ${a.title}`)

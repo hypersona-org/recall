@@ -22,6 +22,14 @@ describe('the parts of a line', () => {
   })
   it('shows the real address when the name pretends to be one', () =>
     expect(line('[https://bank.example](https://other.example/)')).toEqual([{ is: 'a', text: 'https://other.example/', href: 'https://other.example/' }]))
+  it('says where a name that reads as an address without https goes, also after a sign nobody sees', () => {
+    const name = (text: string) => (line(text)[0] as { text: string }).text
+    expect(name('[bank.example/login](https://other.example/)')).toBe('bank.example/login (other.example)')
+    expect(name('[\u200Bhttps://bank.example](https://other.example/)')).toBe('https://other.example/')
+    expect(name('[\u200Bbank.example](https://other.example/)')).toContain('(other.example)')
+    expect(name('[other.example/a](https://other.example/a)')).toBe('other.example/a')
+    expect(name('[the plan, v1.2 of it](https://other.example/)')).toBe('the plan, v1.2 of it')
+  })
   it('makes an image a link, so nothing loads', () => expect(line('![shot](https://example.org/a.png)')).toEqual([{ is: 'a', text: 'shot', href: 'https://example.org/a.png' }]))
   it('keeps HTML as text', () => expect(line('<img src=x onerror=alert(1)>')).toEqual(['<img src=x onerror=alert(1)>']))
 })

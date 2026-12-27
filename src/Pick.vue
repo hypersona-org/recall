@@ -35,6 +35,8 @@ onUnmounted(() => removeEventListener('click', outside))
 <template>
   <span ref="root" class="pick" :class="{ small }" @keydown.esc="escape">
     <button ref="button" type="button" class="chip" :class="{ empty: !now }" :aria-label="now ? `${label}: ${now}` : label" :aria-expanded="open" @click="toggle"><slot /></button>
+    <!-- Takes a tap beside the menu on a phone, where the card is dimmed, so that it only closes the menu. -->
+    <span v-if="open" class="behind" aria-hidden="true" @click="close"></span>
     <span v-if="open" class="options" :class="{ 'to-left': right }" role="group" :aria-label="label">
       <button v-for="(o, i) in options" :key="i" type="button" :aria-pressed="o.on" @click="pick(o.value)">
         <i v-if="o.dot" class="dot" :style="{ background: o.dot }"></i><span class="grow">{{ o.name }}</span><small v-if="o.side">{{ o.side }}</small><span v-if="o.on" aria-hidden="true">✓</span>
@@ -50,6 +52,7 @@ onUnmounted(() => removeEventListener('click', outside))
 .chip:hover, .chip[aria-expanded='true'] { background: #f4f1fc; }
 .chip.empty { color: var(--muted); }
 .small .chip { width: 30px; padding: 0; justify-content: center; }
+.behind { display: none; }
 .options { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: 240px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 6px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 18px 48px rgb(41 31 97 / 0.2); }
 .options.to-left { left: auto; right: 0; }
 .options button { display: flex; gap: 9px; align-items: center; width: 100%; padding: 9px 12px; border: 0; border-radius: 11px; background: none; font-size: 13.5px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
@@ -59,7 +62,8 @@ onUnmounted(() => removeEventListener('click', outside))
 @media (max-width: 760px) {
   .chip { height: 36px; padding: 0 13px; font-size: 13.5px; }
   .small .chip { width: 36px; }
-  .options, .options.to-left { position: fixed; z-index: 45; top: auto; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 14px); width: auto; max-height: 60dvh; border-radius: 22px; box-shadow: 0 0 0 100vmax rgb(23 19 41 / 0.28); }
+  .behind { display: block; position: fixed; z-index: 44; inset: 0; background: rgb(23 19 41 / 0.28); }
+  .options, .options.to-left { position: fixed; z-index: 45; top: auto; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 14px); width: auto; max-height: 60dvh; border-radius: 22px; }
   .options button { padding: 14px 16px; font-size: 15px; }
 }
 </style>

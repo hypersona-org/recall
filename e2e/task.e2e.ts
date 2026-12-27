@@ -44,6 +44,62 @@ test.describe('an open task', () => {
     await expect(entries.nth(2).locator('.mine')).toHaveCount(0)
   })
 
+  for (const [how, back] of [['at once when the connection is back', true], ['by itself after a while', false]] as const) {
+    test(`asks again who wrote a comment when that failed, ${how}`, async ({ page }) => {
+      await page.addInitScript(() => { window.unreachable = true })
+      await open(page)
+      const last = card(page).locator('.entry').nth(2)
+      await expect(last.locator('.meta b')).toHaveText('You')
+      await page.evaluate((online) => { window.unreachable = false; if (online) dispatchEvent(new Event('online')) }, back)
+      await expect(last).toContainText('Signed as you, but written by Claude', { timeout: back ? 1_500 : 9_000 })
+    })
+  }
+
+  test('only closes a menu with a tap beside it on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page)
+    const before = await task(page)
+    const targets = [card(page).getByRole('button', { name: 'Done', exact: true }), card(page).getByRole('button', { name: 'Close' })]
+    for (const target of targets) {
+      const box = (await target.boundingBox())!
+      await card(page).getByRole('button', { name: 'Priority: High' }).click()
+      const menu = card(page).getByRole('group', { name: 'Priority', exact: true })
+      await expect(menu).toBeVisible()
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await expect(menu).toHaveCount(0)
+      await expect(card(page)).toBeVisible()
+    }
+    expect(await task(page)).toEqual(before)
+  })
+
+  test('takes no due date of more than four digits for the year', async ({ page }) => {
+    await open(page)
+    await card(page).getByRole('button', { name: 'Add a label or a date' }).click()
+    await card(page).getByLabel('Due date').evaluate((field: HTMLInputElement) => { field.value = '20289-04-03'; field.dispatchEvent(new Event('change')) })
+    expect(await task(page)).not.toHaveProperty('due')
+  })
+
+  test('keeps names of a hundred letters inside the card', async ({ page }) => {
+    await open(page)
+    const long = 'x'.repeat(100)
+    await page.evaluate((name) => {
+      const { board } = window as unknown as { board: Record<string, { update(key: string, patch: object): void }> }
+      board.Project!.update('https://pod.example/Project/1', { name })
+      board.Label!.update('https://pod.example/Label/1', { name })
+      board.Task!.update('https://pod.example/Task/2', { name, claimedBy: name })
+    }, long)
+    await expect(card(page).locator('h2')).toHaveText(long)
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 })
+      const { x, width: wide } = (await card(page).boundingBox())!
+      for (const part of [card(page).getByRole('button', { name: 'Close' }), ...await card(page).locator('.chip, h2').all()]) {
+        const box = (await part.boundingBox())!
+        expect(box.x + box.width, `at ${width} pixels`).toBeLessThanOrEqual(x + wide + 0.5)
+      }
+      expect(await card(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+  })
+
   test('shows HTML in a comment as text', async ({ page }) => {
     await open(page, 'Checkout button hides behind the keyboard')
     await expect(card(page).locator('.bubble')).toContainText('<img src=x onerror=alert(1)>')

@@ -50,8 +50,15 @@ function part(groups: Record<string, string | undefined>): { part: Inline, over:
     return href ? { part: { is: 'a', text: url.slice(0, end), href }, over: url.length - end } : undefined
   }
   const href = safeLink(to)
-  // A name that reads as an address could name another one than it opens, so the real one is shown.
-  return href ? { part: { is: 'a', text: /^\s*(?:https?:|www\.)/i.test(name!) ? href : name!, href }, over: 0 } : undefined
+  return href ? { part: { is: 'a', text: honest(name!, href), href }, over: 0 } : undefined
+}
+/** A name that reads as an address could name another one than it opens, so where it goes is shown too. */
+function honest(name: string, href: string): string {
+  const read = name.replace(/[\p{Cf}\p{DI}]/gu, '').trim()
+  if (/^(?:https?:|www\.)/i.test(read)) return href
+  const host = /^[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?=[/:?#]|$)/u.exec(read)?.[0]
+  const to = new URL(href).hostname
+  return host && host.toLowerCase() !== to ? `${name} (${to})` : name
 }
 
 const ITEM = /^\s*(?:[-*+]|(\d{1,9})[.)])\s+(\S.*)?$/

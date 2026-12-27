@@ -14,6 +14,7 @@ import type { TaskPriority } from './kinds/task'
 import { MOVES, canMoveTo, moved, type MoveTo } from './moves'
 import { plan } from './several'
 import { CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, review, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
+import { wholeDay } from './text'
 import { notByYou, type Written } from './writers'
 
 const props = defineProps<{ board: Board, task: Row<Task> }>()
@@ -53,10 +54,10 @@ function toggleLabel(key: string) {
 }
 const dueDay = computed(() => props.task.data.due?.slice(0, 10))
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-/** Whether it took the date. While someone types a year, the field already gives a date in the year 2 or 20. */
+/** Whether it took the date. */
 function setDue(event: Event) {
-  const day = (event.target as HTMLInputElement).value
-  if (day < '2000') return false
+  const day = wholeDay((event.target as HTMLInputElement).value)
+  if (!day) return false
   change({ due: new Date(day).toISOString() })
   return true
 }
@@ -119,16 +120,39 @@ const signed = computed(() => [
 ])
 const written = shallowRef(new Map<string, Written>())
 const asked = new Set<string>()
-watch(signed, (all) => all.forEach(async ({ key, resource, text }) => {
+/** How long to wait after a check that failed, longer each time. */
+const FIRST_WAIT = 5_000
+const LONGEST_WAIT = 60_000
+let wait = FIRST_WAIT
+let retry: ReturnType<typeof setTimeout> | undefined
+let closed = false
+function later() {
+  if (closed || retry !== undefined) return
+  retry = setTimeout(() => { retry = undefined; check() }, wait)
+  wait = Math.min(wait * 2, LONGEST_WAIT)
+}
+const check = () => signed.value.forEach(async ({ key, resource, text }) => {
   // Again when the text changed: that can be another app too.
   const version = JSON.stringify([key, text])
   if (asked.has(version)) return
   asked.add(version)
-  const authors = await props.board.writers(resource)
+  let authors
+  try {
+    authors = await props.board.writers(resource)
+  } catch {
+    // Without a connection, say. Until it is known the name stands without a mark, so it is asked again.
+    asked.delete(version)
+    later()
+    return
+  }
   // Agents change a task as they work on it, so for the task only who made it counts.
-  const by = notByYou(key === 'made' ? { created: authors?.created } : authors, CLIENT_ID)
+  const by = notByYou(key === 'made' ? { created: authors.created } : authors, CLIENT_ID)
   if (by) written.value = new Map(written.value).set(key, by)
-}), { immediate: true })
+})
+watch(signed, check, { immediate: true })
+const online = () => { wait = FIRST_WAIT; check() }
+onMounted(() => addEventListener('online', online))
+onUnmounted(() => { closed = true; clearTimeout(retry); removeEventListener('online', online) })
 /** Who an entry is from, as far as Hypersona can tell. */
 const writer = (e: Entry) => written.value.get(e.key)?.by ?? e.who
 const isYou = (e: Entry) => writer(e) === 'you'
@@ -176,7 +200,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
     <header class="head">
       <div class="crumbs">
         <template v-if="task.data.number !== undefined"><b class="num">{{ taskNumber(task.data.number, board.prefix.value) }}</b><span class="muted" aria-hidden="true">·</span></template>
-        <span class="muted">{{ project?.data.name ?? 'No project' }}</span>
+        <span class="muted cut">{{ project?.data.name ?? 'No project' }}</span>
         <template v-if="!canMoveTo(where)"><span class="muted" aria-hidden="true">·</span><span class="review">{{ where }}</span></template>
         <span class="grow"></span>
         <button ref="closeButton" class="close" type="button" aria-label="Close" @click="emit('close')">✕</button>
@@ -195,15 +219,15 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
         <dt class="wide">Details</dt>
         <dd class="wrap details">
           <Pick label="Priority" :now="task.data.priority" :options="priorities" @pick="change({ priority: $event })"><Priority :priority="task.data.priority" aria-hidden="true" />{{ task.data.priority ?? 'Priority' }}</Pick>
-          <Pick v-if="canGive" label="Who does it" :now="nameOf(who)" :options="people" @pick="give"><span v-if="who" class="face" :class="{ me: who === 'you' }" :style="who === 'you' ? {} : { background: colour(who) }"></span>{{ nameOf(who) }}</Pick>
-          <span v-else-if="who" class="still"><span class="face" :class="{ me: who === 'you' }" :style="who === 'you' ? {} : { background: colour(who) }"></span>{{ nameOf(who) }}</span>
-          <Pick v-if="cycles.length" label="Cycle" :now="cycle?.data.name" :options="cycleOptions" @pick="change({ cycle: $event })">{{ cycle?.data.name ?? 'Cycle' }}</Pick>
-          <Pick v-for="l in labelOptions.filter((o) => o.on)" :key="l.value" label="Label" :now="l.name" :options="labelOptions" @pick="toggleLabel"><i class="dot" :style="{ background: l.dot }"></i>{{ l.name }}</Pick>
+          <Pick v-if="canGive" label="Who does it" :now="nameOf(who)" :options="people" @pick="give"><span v-if="who" class="face" :class="{ me: who === 'you' }" :style="who === 'you' ? {} : { background: colour(who) }"></span><span class="cut">{{ nameOf(who) }}</span></Pick>
+          <span v-else-if="who" class="still"><span class="face" :class="{ me: who === 'you' }" :style="who === 'you' ? {} : { background: colour(who) }"></span><span class="cut">{{ nameOf(who) }}</span></span>
+          <Pick v-if="cycles.length" label="Cycle" :now="cycle?.data.name" :options="cycleOptions" @pick="change({ cycle: $event })"><span class="cut">{{ cycle?.data.name ?? 'Cycle' }}</span></Pick>
+          <Pick v-for="l in labelOptions.filter((o) => o.on)" :key="l.value" label="Label" :now="l.name" :options="labelOptions" @pick="toggleLabel"><i class="dot" :style="{ background: l.dot }"></i><span class="cut">{{ l.name }}</span></Pick>
           <Pick v-if="dueDay" label="Due date" :now="DAY.format(new Date(dueDay))" :options="[]">Due {{ DAY.format(new Date(dueDay)) }}
-            <template #more="{ close }"><label class="date">Due date<input type="date" :value="dueDay" @change="setDue($event)" /></label><button type="button" @click="change({ due: undefined }); close()">No due date</button></template>
+            <template #more="{ close }"><label class="date">Due date<input type="date" max="2999-12-31" :value="dueDay" @change="setDue($event)" /></label><button type="button" @click="change({ due: undefined }); close()">No due date</button></template>
           </Pick>
           <Pick label="Add a label or a date" small :options="labelOptions.filter((o) => !o.on)" @pick="toggleLabel">＋
-            <template v-if="!dueDay" #more="{ close }"><label class="date">Due date<input type="date" @change="setDue($event) && close()" /></label></template>
+            <template v-if="!dueDay" #more="{ close }"><label class="date">Due date<input type="date" max="2999-12-31" @change="setDue($event) && close()" /></label></template>
           </Pick>
         </dd>
         <template v-if="link"><dt>Result</dt><dd><a class="result-link" :href="link" target="_blank" rel="noopener"><span class="mono">{{ linkLabel(link) }}</span><span class="open">{{ isGitHub(link) ? 'Open with GitHub' : 'Open' }}</span></a></dd></template>
@@ -277,7 +301,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
 <style scoped>
 .sheet { position: fixed; z-index: 30; top: 88px; right: 24px; bottom: 24px; width: min(580px, calc(100vw - 48px)); display: flex; flex-direction: column;
   background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 48px rgb(41 31 97 / 0.16); overflow: hidden; }
-.head { padding: 20px 28px 16px; display: grid; gap: 12px; }
+.head { padding: 20px 28px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .crumbs { display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 500; }
 .review { color: var(--sky); }
 .status { margin: 0; min-width: 0; background: var(--soft); border: 0; padding: 3px; border-radius: 12px; }
@@ -285,8 +309,8 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
 .status i { width: 7px; height: 7px; border-radius: 50%; opacity: 0.45; }
 .status [aria-pressed='true'] i { opacity: 1; }
 .close { border: 0; background: none; font-size: 15px; color: var(--muted); cursor: pointer; padding: 2px 4px; }
-h2 { font: 400 30px/1.15 var(--serif); margin: 0; }
-.props { display: grid; grid-template-columns: 84px 1fr; gap: 10px 10px; margin: 4px 0 0; font-size: 12.5px; align-items: center; }
+h2 { font: 400 30px/1.15 var(--serif); margin: 0; overflow-wrap: anywhere; }
+.props { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px 10px; margin: 4px 0 0; font-size: 12.5px; align-items: center; }
 .props dt { color: var(--muted); }
 .props dd { margin: 0; display: flex; gap: 6px; align-items: center; min-width: 0; }
 .props .wrap { flex-wrap: wrap; }
@@ -302,7 +326,7 @@ h2 { font: 400 30px/1.15 var(--serif); margin: 0; }
 .scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .num { font-variant-numeric: tabular-nums; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #868e96; }
-.still { display: inline-flex; gap: 7px; align-items: center; height: 30px; padding: 0 6px; font-size: 12.5px; }
+.still { max-width: 100%; box-sizing: border-box; display: inline-flex; gap: 7px; align-items: center; height: 30px; padding: 0 6px; font-size: 12.5px; }
 .date { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 12px; font-size: 13.5px; }
 .date input { border: 1px solid var(--line); border-radius: 9px; background: none; padding: 4px 8px; }
 .about { padding: 4px 28px 20px; font-size: 14.5px; line-height: 1.6; }
