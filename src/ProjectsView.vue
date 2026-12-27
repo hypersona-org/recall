@@ -59,7 +59,7 @@ const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'nu
         <h1>Projects</h1>
         <p class="lede">Hand work to your agents and see it move while you are away. Every task lives in your Hypersona, so any agent can pick it up.</p>
         <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap">
-          <nav class="segment light" aria-label="View"><button aria-pressed="true">Projects</button><a href="#/board">Board</a></nav>
+          <nav class="segment light" aria-label="View"><button aria-pressed="true">Projects</button><a href="#/tasks">List</a><a href="#/board">Board</a></nav>
           <button class="ghost pillbtn" type="button" @click="$emit('make', 'project')">＋ Project</button>
         </div>
         <a v-if="away" class="card away" href="#/timeline"><span>🕑</span><span class="grow clamp">{{ away }}</span><span>See timeline</span></a>

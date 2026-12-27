@@ -1,6 +1,8 @@
 // The browser tests' stand-in for the SDK's sync: each kind kept in memory. Vite swaps it in when RECALL_E2E is set
 // (vite.config.ts); the built app never contains it. `?board=busy` opens a small board, `?board=empty` one with
-// nothing on it, and `?board=slow` an empty one that is never read.
+// nothing on it, `?board=slow` an empty one that is never read, `?board=sorted` one whose tasks have numbers, priorities,
+// labels and cycles, `?board=refused` the same one under an approval that leaves out labels, cycles and numbers, and
+// `?board=crowded` one task with many labels and a long comment.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
 
 const BOARD = new URLSearchParams(location.search).get('board')
@@ -14,6 +16,46 @@ const BUSY: Record<string, Record<string, unknown>[]> = {
     { name: 'Add frost dates', status: 'Review', claimedBy: 'claude', from: 'you', dateCreated: EARLIER },
   ],
 }
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+const named = (names: string[], more = (_: number): Record<string, unknown> => ({})) => names.map((name, i) => ({ name, dateCreated: EARLIER, ...more(i) }))
+const CYCLES = 30
+const task = (number: number, name: string, status: string, priority: string | undefined, project: number, labels: number[], cycle: number, minutes: number, who: Record<string, unknown> = {}) => ({
+  number, name, status, from: 'you', project: address(`Project/${project}`), labels: labels.map((l) => address(`Label/${l}`)),
+  cycle: address(`Cycle/${cycle}`), dateCreated: EARLIER, dateModified: ago(minutes), ...(priority ? { priority } : {}), ...who,
+})
+const SORTED: Record<string, Record<string, unknown>[]> = {
+  Project: named(['Invoices app', 'Shop website', 'Studio move'], () => ({ from: 'you', stage: 'Building' })),
+  Label: named(['Bug', 'Design', 'Docs', 'Payments', 'Speed']),
+  // Cycle 13 is the one of today.
+  Cycle: named(Array.from({ length: CYCLES }, (_, i) => `Cycle ${i + 1}`), (i) => ({ starts: day((i - 12) * 7 - 3), ends: day((i - 12) * 7 + 3) })),
+  Numbering: [{ next: 236, prefix: 'HYP', dateCreated: EARLIER }],
+  Task: [
+    task(209, 'Show totals per customer', 'Claimed', 'Medium', 1, [], 13, 48, { claimedBy: 'codex' }),
+    task(214, 'Send a reminder when an invoice is a week late', 'Claimed', 'High', 1, [4], 13, 12, { claimedBy: 'claude-code' }),
+    task(217, 'Rewrite the delivery page', 'Review', 'Medium', 2, [3], 13, 160, { claimedBy: 'codex' }),
+    task(221, 'Rounding is off by a cent on some invoices', 'Review', 'Urgent', 1, [1, 4], 13, 33, { claimedBy: 'claude-code' }),
+    task(224, 'Explain returns in one paragraph', 'Open', 'Low', 2, [3], 14, 2900),
+    task(226, 'Checkout button hides behind the keyboard', 'Open', 'High', 2, [1], 13, 300),
+    task(231, 'Export invoices for the accountant', 'Open', 'High', 1, [4], 13, 220),
+    task(233, 'Choose a floor plan for the new studio', 'Open', undefined, 3, [2], 14, 1600, { for: 'you' }),
+    task(198, 'Store the due date with each invoice', 'Done', 'High', 1, [4], 13, 1700, { claimedBy: 'claude-code', externalId: 'OLD-77' }),
+    task(202, 'An idea nobody wanted', 'Dropped', 'High', 1, [], 13, 1700),
+  ],
+  Update: [
+    { text: 'I read the invoices of the last three months. **14 of 120** were paid more than a week late, so one reminder covers most of them.', task: address('Task/2'), dateCreated: ago(190), from: 'claude-code' },
+    { text: '<img src=x onerror=alert(1)> The keyboard covers it on small phones only.', task: address('Task/6'), dateCreated: ago(180), from: 'codex' },
+  ],
+}
+const CROWDED: Record<string, Record<string, unknown>[]> = {
+  ...SORTED,
+  Label: named(['Improvement', 'Security review', 'Waits on someone else', 'Good first task', 'A label somebody wrote as a whole sentence about the work']),
+  Task: [task(300, 'Keep the names readable next to many labels', 'Open', 'High', 1, [1, 2, 3, 4, 5], 13, 5, { for: 'codex' })],
+  Update: [{ text: 'I looked at all the places where this happens and **changed them**. Done, see https://github.com/some-organization/a-repository-name/pull/75', task: address('Task/1'), dateCreated: ago(5), from: 'claude-code' }],
+}
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED }
+/** What Hypersona answers for a kind the approval leaves out. */
+const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 
 function memory<T>(name: string): Synced<T> {
   const rows = new Map<string, Row<T>>()
@@ -27,14 +69,14 @@ function memory<T>(name: string): Synced<T> {
     queueMicrotask(changed)
     return row
   }
-  if (BOARD === 'busy') BUSY[name]?.forEach((data) => add(data as T))
+  if (!refused(name)) BOARDS[BOARD ?? '']?.[name]?.forEach((data) => add(data as T))
   return {
     rows: {
       get toArray() { return [...rows.values()] },
       get: (key: string) => rows.get(key),
       subscribeChanges: (listener: () => void) => ({ unsubscribe: listen(listener) }),
     },
-    ready: BOARD === 'slow' ? new Promise(() => {}) : Promise.resolve(),
+    ready: BOARD === 'slow' ? new Promise(() => {}) : refused(name) ? Promise.reject(Object.assign(new Error('Not found'), { status: 404 })) : Promise.resolve(),
     fresh: true,
     live: true,
     insert: add,

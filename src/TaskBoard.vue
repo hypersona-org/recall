@@ -7,14 +7,10 @@ import { computed, nextTick, ref } from 'vue'
 import AskCard from './AskCard.vue'
 import TaskSheet from './TaskSheet.vue'
 import { canMoveTo, moved } from './moves'
-import { ago, colour, column, lastRun, lineOf, passes, tone, type Board, type Column, type Task } from './store'
+import { COLUMNS, ago, colour, column, lastRun, lineOf, passes, tone, type Board, type Column, type Task } from './store'
 
 const props = defineProps<{ board: Board, tasks: Row<Task>[], showProject?: boolean, loose?: boolean }>()
 defineEmits<{ add: [] }>()
-const COLUMNS: [Column, string, string][] = [
-  ['Open', 'To do', '#868e96'], ['Working', 'Working', 'var(--sky)'], ['Waiting on you', 'Waiting on you', 'var(--amber)'],
-  ['Review', 'Review', 'var(--violet)'], ['Done', 'Done', 'var(--green)'],
-]
 const shown = ref<Column>('Open')
 const inColumn = (c: Column) => props.tasks.filter((t) => column(t, props.board.waiting.value) === c)
 const askOf = (t: Row<Task>) => props.board.waiting.value.find((a) => a.data.task === t.key)
@@ -56,10 +52,10 @@ function meta(t: Row<Task>, c: Column) {
 
 <template>
   <nav class="pills" aria-label="Columns">
-    <button v-for="[c, label] in COLUMNS" :key="c" type="button" :aria-pressed="shown === c" @click="shown = c">{{ label }} <span>{{ count(c) }}</span></button>
+    <button v-for="{ column: c, label } in COLUMNS" :key="c" type="button" :aria-pressed="shown === c" @click="shown = c">{{ label }} <span>{{ count(c) }}</span></button>
   </nav>
   <div ref="columns" class="columns">
-    <section v-for="[c, label, dot] in COLUMNS" :key="c" class="col" :class="{ shown: shown === c }" @dragover.prevent @drop="drop(c)">
+    <section v-for="{ column: c, label, dot } in COLUMNS" :key="c" class="col" :class="{ shown: shown === c }" @dragover.prevent @drop="drop(c)">
       <header><span class="dot" :style="{ background: dot }"></span><h2>{{ label }}</h2><span class="count">{{ count(c) }}</span></header>
       <article v-for="t in inColumn(c)" :key="t.key" class="card tcard" :data-task="t.key" :class="{ picked: openTask?.key === t.key, review: c === 'Review' }" draggable="true"
         @dragstart="dragged = t.key" @click="opened = t.key">

@@ -124,7 +124,17 @@ dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 .empty { padding: 28px; text-align: center; color: var(--muted); }
-.foot { margin-top: 40px; display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
+/* Under the view, whose open panels may reach over it. */
+.foot { z-index: 0; margin-top: 40px; display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
+
+/* On a tablet the top bar drops the persona's name, as on a phone, so it is never wider than the window. */
+@media (max-width: 960px) {
+  .persona .dot + span { display: none; }
+  .persona { padding: 0 10px 0 6px; }
+  .nav { gap: 0; }
+  .nav a { padding: 0 8px; }
+  .big { white-space: nowrap; }
+}
 
 /* Phone: a floating glass pill tab bar at the bottom. */
 .tabs { display: none; }
@@ -135,8 +145,6 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
   .shell { padding: calc(env(safe-area-inset-top) + 12px) 16px 120px; }
   .bar { position: relative; top: 0; grid-template-columns: 1fr auto; height: 52px; }
   .bar .nav { display: none; }
-  .persona .dot + span { display: none; }
-  .persona { padding: 0 10px 0 6px; }
   h1 { font-size: 46px; }
   h1.alone { margin-top: 40px; }
   /* The page fades out under the tab bar, so no text shows through it or beside it. */
