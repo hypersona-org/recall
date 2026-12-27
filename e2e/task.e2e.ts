@@ -83,12 +83,14 @@ test.describe('an open task', () => {
     await open(page)
     const long = 'x'.repeat(100)
     await page.evaluate((name) => {
-      const { board } = window as unknown as { board: Record<string, { update(key: string, patch: object): void }> }
+      const { board } = window as unknown as { board: Record<string, { update(key: string, patch: object): void, insert(data: object): void }> }
       board.Project!.update('https://pod.example/Project/1', { name })
       board.Label!.update('https://pod.example/Label/1', { name })
       board.Task!.update('https://pod.example/Task/2', { name, claimedBy: name })
+      board.Update!.insert({ text: 'Done', from: name, task: 'https://pod.example/Task/2', dateCreated: new Date().toISOString() })
     }, long)
     await expect(card(page).locator('h2')).toHaveText(long)
+    await expect(card(page).locator('.entry').last()).toContainText('Done')
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 844 })
       const { x, width: wide } = (await card(page).boundingBox())!

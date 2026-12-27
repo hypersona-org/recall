@@ -271,6 +271,21 @@ test.describe('several tasks at once', () => {
   })
 })
 
+test.describe('a window on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false })
+
+  test('lets the list get narrower after the window got lower', async ({ page }) => {
+    await page.goto('/?board=sorted#/tasks')
+    await expect(page.getByText(EXPORT).filter({ visible: true }).first()).toBeVisible()
+    // Lines out of sight remember how wide they were drawn, so the window has to be drawn at each size.
+    for (const size of [{ width: 1280, height: 600 }, { width: 700, height: 600 }]) {
+      await page.setViewportSize(size)
+      await page.waitForTimeout(300)
+    }
+    await fits(page)
+  })
+})
+
 test('fits a name of a hundred letters without a space, in the filter and on the board', async ({ page }) => {
   await page.goto('/?board=sorted#/board')
   const long = 'x'.repeat(100)

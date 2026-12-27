@@ -345,7 +345,7 @@ h2 { font: 400 30px/1.15 var(--serif); margin: 0; overflow-wrap: anywhere; }
 .say textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: none; font: inherit; font-size: 14px; line-height: 1.5; padding: 7px 0; max-height: 160px; color: var(--fg); }
 .go { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .go:disabled { opacity: 0.25; }
-.body { padding: 24px 28px 30px; display: grid; gap: 30px; align-content: start; }
+.body { padding: 24px 28px 30px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; align-content: start; }
 .event { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
 .entry { display: flex; gap: 10px; align-items: flex-start; }
 .face.small { width: 20px; height: 20px; }
@@ -354,7 +354,8 @@ h2 { font: 400 30px/1.15 var(--serif); margin: 0; overflow-wrap: anywhere; }
 .face.me::before, .face.me::after { display: none; }
 .time { color: var(--muted); font-size: 12px; }
 .meta { display: flex; gap: 6px; align-items: center; font-size: 12.5px; margin-bottom: 8px; }
-.meta b { font-weight: 600; }
+.meta b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.entry > .grow { min-width: 0; }
 .bubble { display: grid; gap: 10px; padding: 14px 16px; border-radius: 12px; background: #f8f7fa; font-size: 13.5px; line-height: 1.55; }
 .bubble.mine { background: var(--violet-soft); }
 .bubble small { font-size: 12px; font-weight: 500; }
