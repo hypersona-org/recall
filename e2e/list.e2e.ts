@@ -157,7 +157,7 @@ test.describe('the task list', () => {
       await expect(filter(page).getByRole('button', { name: 'Cycle 30' })).toBeVisible()
     })
 
-    for (const width of [820, 1024, 1110, 1290, 1310, 1440]) {
+    for (const width of [770, 820, 1024, 1110, 1290, 1310, 1440]) {
       test(`leaves room for a name beside many labels at ${width} pixels`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto('/?board=crowded#/tasks')
