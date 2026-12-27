@@ -54,7 +54,8 @@ function part(groups: Record<string, string | undefined>): { part: Inline, over:
   return href ? { part: { is: 'a', text: /^\s*(?:https?:|www\.)/i.test(name!) ? href : name!, href }, over: 0 } : undefined
 }
 
-const ITEM = /^\s*(?:[-*+]|(\d{1,9})[.)])\s+(.*)$/
+const ITEM = /^\s*(?:[-*+]|(\d{1,9})[.)])\s+(\S.*)?$/
+const HEADING = /^#{1,6}\s+(\S.*)?$/
 const TICK = /^\[([ xX])\]\s+/
 const FENCE = /^\s*```/
 const DEEPEST_QUOTE = 3
@@ -65,37 +66,50 @@ export function markdown(text: string, depth = 0): Block[] {
   const out: Block[] = []
   let paragraph: string[] = []
   const flush = () => { if (paragraph.length) out.push({ is: 'p', of: inline(paragraph.join('\n')) }); paragraph = [] }
-  for (let at = 0; at < lines.length; at++) {
+  let at = 0
+  /** The lines from here on that pass, taken out of the text. */
+  const take = (passes: (line: string) => boolean) => {
+    const from = at
+    while (at < lines.length && passes(lines[at]!)) at++
+    return lines.slice(from, at)
+  }
+  while (at < lines.length) {
     const line = lines[at]!
-    const heading = /^#{1,6}\s+(.*)$/.exec(line)
+    const heading = HEADING.exec(line)
+    const item = ITEM.exec(line)
     if (FENCE.test(line)) {
       flush()
-      const code: string[] = []
-      while (++at < lines.length && !FENCE.test(lines[at]!)) code.push(lines[at]!)
-      out.push({ is: 'pre', text: code.join('\n') })
+      at++
+      out.push({ is: 'pre', text: take((l) => !FENCE.test(l)).join('\n') })
+      at++
     } else if (heading) {
       flush()
-      out.push({ is: 'h', of: inline(heading[1]!) })
+      out.push({ is: 'h', of: inline(heading[1] ?? '') })
+      at++
     } else if (depth < DEEPEST_QUOTE && line.startsWith('>')) {
       flush()
-      const quoted = [line]
-      while (lines[at + 1]?.startsWith('>')) quoted.push(lines[++at]!)
-      out.push({ is: 'quote', of: markdown(quoted.map((l) => l.replace(/^> ?/, '')).join('\n'), depth + 1) })
-    } else if (ITEM.test(line)) {
+      const quoted = take((l) => l.startsWith('>')).map((l) => l.replace(/^> ?/, ''))
+      out.push({ is: 'quote', of: markdown(quoted.join('\n'), depth + 1) })
+    } else if (item) {
       flush()
-      const items: string[] = []
-      const start = ITEM.exec(line)![1]
-      for (; at < lines.length; at++) {
-        const item = ITEM.exec(lines[at]!)
-        if (item) items.push(item[2]!.replace(TICK, (_, x: string) => (x === ' ' ? '☐ ' : '☑ ')))
-        else if (/^\s+\S/.test(lines[at]!)) items.push(`${items.pop()}\n${lines[at]!.trim()}`)
-        else break
-      }
-      at--
-      out.push({ is: start === undefined ? 'ul' : 'ol', ...(start === undefined ? {} : { start: Number(start) }), items: items.map(inline) })
-    } else if (!line.trim() || /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) flush()
-    else paragraph.push(line)
+      const of = items(take((l) => ITEM.test(l) || /^\s+\S/.test(l))).map(inline)
+      out.push(item[1] === undefined ? { is: 'ul', items: of } : { is: 'ol', start: Number(item[1]), items: of })
+    } else {
+      if (!line.trim() || /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) flush()
+      else paragraph.push(line)
+      at++
+    }
   }
   flush()
+  return out
+}
+/** The items of a list. A line that is moved in belongs to the item above it. */
+function items(lines: string[]): string[] {
+  const out: string[] = []
+  for (const line of lines) {
+    const item = ITEM.exec(line)
+    if (item) out.push((item[2] ?? '').replace(TICK, (_, x: string) => (x === ' ' ? '☐ ' : '☑ ')))
+    else out.push(`${out.pop()}\n${line.trim()}`)
+  }
   return out
 }
