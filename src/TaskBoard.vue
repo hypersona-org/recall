@@ -85,12 +85,12 @@ function meta(t: Row<Task>, c: Column) {
 
 <style scoped>
 .columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.col { border-radius: 20px; padding: 12px 10px; display: grid; gap: 12px; min-height: 120px; align-content: start; background: rgb(241 239 246 / 0.6); }
+.col { border-radius: 20px; padding: 12px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-height: 120px; align-content: start; background: rgb(241 239 246 / 0.6); }
 .col header { display: flex; align-items: center; gap: 8px; padding: 4px 8px; }
 .col h2 { font-size: 13.5px; font-weight: 600; margin: 0; }
 .count { color: var(--muted); font-size: 12.5px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; }
-.tcard { padding: 16px 18px; display: grid; gap: 8px; cursor: pointer; border-color: #efedf3; }
+.tcard { padding: 16px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; cursor: pointer; border-color: #efedf3; }
 .tcard:hover { border-color: var(--line); box-shadow: 0 4px 16px rgb(23 19 41 / 0.05); }
 .tcard.picked { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .tcard.review { position: relative; }
@@ -98,6 +98,7 @@ function meta(t: Row<Task>, c: Column) {
 .tcard .tname { font: inherit; font-weight: 500; font-size: 14.5px; line-height: 1.4; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .tcard .done { color: var(--muted); }
 .quiet { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.quiet .badge { max-width: 100%; height: auto; min-height: 20px; box-sizing: border-box; white-space: normal; }
 .who { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }
 .who .face { width: 16px; height: 16px; }
 .add { text-decoration: none; color: var(--muted); padding: 4px 10px; text-align: left; }

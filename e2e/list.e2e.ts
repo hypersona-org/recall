@@ -164,6 +164,9 @@ test.describe('the task list', () => {
         await expect(page.locator('.what')).toBeVisible()
         expect((await page.locator('.what').boundingBox())!.width).toBeGreaterThan(280)
         await fits(page)
+        // The top bar keeps on one line.
+        const button = page.getByRole('button', { name: '＋ New' })
+        expect(await button.evaluate((e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth)).toBe(true)
       })
 
       for (const view of ['tasks', 'board']) {
@@ -178,4 +181,116 @@ test.describe('the task list', () => {
       }
     }
   })
+})
+
+/** What the board holds for a task, by its name. */
+const held = (page: Page, name: string) => page.evaluate((wanted) => {
+  const { Task } = (window as unknown as { board: { Task: { rows: { toArray: { data: Record<string, unknown> }[] } } } }).board
+  return Task.rows.toArray.find((row) => row.data.name === wanted)!.data
+}, name)
+const bar = (page: Page) => page.getByRole('group', { name: 'Change the selected tasks' })
+const EXPORT = 'Export invoices for the accountant'
+const RETURNS = 'Explain returns in one paragraph'
+
+test.describe('several tasks at once', () => {
+  test('moves them to another cycle, and takes it back', async ({ page }) => {
+    await page.goto('/?board=sorted#/tasks')
+    const before = await held(page, EXPORT)
+    await page.getByRole('button', { name: 'Select', exact: true }).tap()
+    await expect(bar(page).getByRole('button', { name: 'Status' })).toBeDisabled()
+    // While selecting, a press anywhere on a row selects it instead of opening it.
+    await page.getByRole('button', { name: EXPORT }).tap()
+    await page.getByRole('checkbox', { name: `Select ${RETURNS}` }).tap()
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2)
+    await expect(bar(page).locator('b')).toHaveText(/^2/)
+    await fits(page)
+
+    await bar(page).getByRole('button', { name: 'Cycle' }).tap()
+    await expect(bar(page).getByRole('button', { name: 'Cycle 13' })).toHaveText(/now/)
+    await bar(page).getByRole('button', { name: 'Cycle 15' }).tap()
+    await expect(bar(page)).toHaveCount(0)
+    await expect(page.getByText('2 tasks moved to Cycle 15')).toBeVisible()
+    expect((await held(page, EXPORT)).cycle).toBe('https://pod.example/Cycle/15')
+    expect((await held(page, RETURNS)).cycle).toBe('https://pod.example/Cycle/15')
+
+    await page.getByRole('button', { name: 'Undo' }).tap()
+    await expect(page.getByText('Undone')).toBeVisible()
+    expect(await held(page, EXPORT)).toEqual(before)
+    expect((await held(page, RETURNS)).cycle).toBe('https://pod.example/Cycle/14')
+  })
+
+  test('leaves what waits for a review, and what changed since', async ({ page }) => {
+    await page.goto('/?board=sorted#/tasks')
+    await page.getByRole('button', { name: 'Select', exact: true }).tap()
+    for (const name of [EXPORT, RETURNS, 'Rewrite the delivery page']) await page.getByRole('checkbox', { name: `Select ${name}` }).tap()
+    await bar(page).getByRole('button', { name: 'Status' }).tap()
+    await bar(page).getByRole('button', { name: 'Done' }).tap()
+    await expect(page.getByText('2 tasks moved to Done. 1 task left as it was, waiting for your answer or review')).toBeVisible()
+    await fits(page)
+    // An agent goes on with one of them before the person takes it back.
+    await page.evaluate(() => (window as unknown as { board: { Task: { update(key: string, patch: object): void } } }).board.Task.update('https://pod.example/Task/7', { result: 'https://example.org/7' }))
+    await page.evaluate(() => (window as unknown as { board: { Task: { update(key: string, patch: object): void } } }).board.Task.update('https://pod.example/Task/5', { status: 'Claimed', claimedBy: 'codex' }))
+    await page.getByRole('button', { name: 'Undo' }).tap()
+    await expect(page.getByText('Undone, except for 1 task that changed since')).toBeVisible()
+    expect(await held(page, EXPORT)).toMatchObject({ status: 'Open', result: 'https://example.org/7' })
+    expect(await held(page, RETURNS)).toMatchObject({ status: 'Claimed', claimedBy: 'codex' })
+  })
+
+  test('counts only the tasks the list shows', async ({ page }) => {
+    await page.goto('/?board=sorted#/tasks')
+    await page.getByRole('button', { name: 'Select', exact: true }).tap()
+    for (const name of [EXPORT, RETURNS]) await page.getByRole('checkbox', { name: `Select ${name}` }).tap()
+    await search(page).fill('returns')
+    await expect(bar(page).locator('b')).toHaveText(/^1/)
+    await page.getByRole('link', { name: 'Board' }).tap()
+    await expect(bar(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Select', exact: true })).toHaveCount(0)
+  })
+
+  test.describe('on a desktop', () => {
+    test.use({ viewport: { width: 1440, height: 960 }, isMobile: false, hasTouch: false })
+
+    test('works from the keyboard, and gives tasks to an agent', async ({ page }) => {
+      await page.goto('/?board=sorted#/tasks')
+      await page.getByRole('checkbox', { name: `Select ${EXPORT}` }).press('Space')
+      await expect(bar(page).locator('b')).toHaveText('1 selected')
+      await bar(page).getByRole('button', { name: 'Project' }).press('Enter')
+      await expect(bar(page).getByRole('button', { name: 'Invoices app' })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(bar(page).getByRole('button', { name: 'Project' })).toBeFocused()
+      await bar(page).getByRole('button', { name: 'Give to' }).press('Enter')
+      await bar(page).getByRole('button', { name: 'codex' }).press('Enter')
+      await expect(page.getByText('1 task given to codex')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Select', exact: true })).toBeFocused()
+      expect(await held(page, EXPORT)).toMatchObject({ status: 'Open', for: 'codex' })
+      await page.getByRole('checkbox', { name: `Select ${RETURNS}` }).click()
+      await page.keyboard.press('Escape')
+      await expect(bar(page)).toHaveCount(0)
+      await fits(page)
+    })
+  })
+})
+
+test('fits a name of a hundred letters without a space, in the filter and on the board', async ({ page }) => {
+  await page.goto('/?board=sorted#/board')
+  const long = 'x'.repeat(100)
+  await page.evaluate((name) => {
+    const { board } = window as unknown as { board: Record<string, { insert(data: object): { key: string } }> }
+    const dateCreated = new Date().toISOString()
+    const project = board.Project!.insert({ name, from: 'you', stage: 'Building', dateCreated }).key
+    const label = board.Label!.insert({ name, dateCreated }).key
+    board.Task!.insert({ name, status: 'Open', from: 'you', for: name, project, labels: [label], dateCreated })
+  }, long)
+  for (const width of [390, 820, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const view of ['board', 'tasks']) {
+      await page.evaluate((hash) => { location.hash = hash }, `#/${view}`)
+      await expect(page.getByText(long).filter({ visible: true }).first()).toBeVisible()
+      await fits(page)
+    }
+    await page.getByRole('button', { name: /^Filter/ }).click()
+    const facets = filter(page).locator('.facets')
+    expect(await facets.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    await page.keyboard.press('Escape')
+  }
 })

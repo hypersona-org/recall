@@ -55,7 +55,7 @@ a { color: inherit; }
 .persona small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.3; }
 
 .primary { background: var(--primary); color: var(--on-primary); border: 0; border-radius: 12px; height: 34px; padding: 0 14px; font-weight: 500; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
-.big { height: 40px; border-radius: 14px; padding: 0 16px; font-size: 15px; }
+.big { height: 40px; border-radius: 14px; padding: 0 16px; font-size: 15px; white-space: nowrap; }
 .ghost { background: var(--card); border: 1px solid var(--line); border-radius: 12px; height: 32px; padding: 0 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 /* A select drawn as a button: its own arrow, at the same distance from the edge as the text. */
 select.ghost { appearance: none; padding-right: 30px; background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='%236b667d' stroke-width='1.4'%3E%3Cpath d='M2 3.5l3 3 3-3'/%3E%3C/svg%3E") no-repeat right 12px center; }
@@ -127,13 +127,12 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* Under the view, whose open panels may reach over it. */
 .foot { z-index: 0; margin-top: 40px; display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
 
-/* On a tablet the top bar drops the persona's name, as on a phone, so it is never wider than the window. */
-@media (max-width: 960px) {
+/* On a tablet, also held sideways, the top bar drops the persona's name, as on a phone, so it is never wider than the window. */
+@media (max-width: 1100px) {
   .persona .dot + span { display: none; }
   .persona { padding: 0 10px 0 6px; }
   .nav { gap: 0; }
   .nav a { padding: 0 8px; }
-  .big { white-space: nowrap; }
 }
 
 /* Phone: a floating glass pill tab bar at the bottom. */
