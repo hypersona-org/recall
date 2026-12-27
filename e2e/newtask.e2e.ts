@@ -89,6 +89,29 @@ test('keeps its buttons inside the form in a low window', async ({ page }) => {
   expect(dialog.y + dialog.height).toBeLessThanOrEqual(390)
 })
 
+test('keeps its buttons inside the form with a long description and many labels', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 })
+  await open(page)
+  await form(page).getByLabel('Description').evaluate((field) => { field.style.height = '640px' })
+  const inside = async () => {
+    const add = form(page).getByRole('button', { name: 'Add', exact: true })
+    await add.scrollIntoViewIfNeeded()
+    const [button, dialog] = [(await add.boundingBox())!, (await form(page).boundingBox())!]
+    expect(button.y + button.height).toBeLessThanOrEqual(dialog.y + dialog.height)
+    expect(dialog.y + dialog.height).toBeLessThanOrEqual(640)
+  }
+  await inside()
+  await choose(page, 'Label', 'Payments')
+  for (;;) {
+    await form(page).getByRole('button', { name: /^Label:/ }).last().click()
+    const more = form(page).locator('.options button[aria-pressed="false"]')
+    if (!await more.count()) break
+    await more.first().click()
+  }
+  await page.keyboard.press('Escape')
+  await inside()
+})
+
 test('leaves the page where it was when it opens far down', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 })
   await page.goto('/?board=sorted#/tasks')

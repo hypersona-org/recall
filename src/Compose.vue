@@ -88,7 +88,7 @@ function save() {
 </script>
 
 <template>
-  <dialog ref="dialog" class="compose" aria-labelledby="compose-title" @close="emit('close')">
+  <dialog ref="dialog" class="compose" :class="{ long: picked.length > 3 }" aria-labelledby="compose-title" @close="emit('close')">
     <form @submit.prevent="save">
       <h2 id="compose-title">{{ TITLES[kind] }}</h2>
       <template v-if="kind === 'memory'">
@@ -141,8 +141,9 @@ function save() {
 .date input { border: 1px solid var(--line); border-radius: 9px; background: none; padding: 4px 8px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 @media (min-width: 761px) and (min-height: 640px) {
-  /* A chip's menu may go over the edge of the dialog. In a lower window the dialog scrolls, so that its buttons stay in reach. */
-  .compose { overflow: visible; }
+  /* A chip's menu may go over the edge of the dialog. In a lower window or with many labels the dialog scrolls, so that its buttons stay in reach. */
+  .compose:not(.long) { overflow: visible; }
+  .compose textarea { max-height: calc(100dvh - 470px); }
 }
 @media (max-width: 760px) {
   .compose { box-sizing: border-box; width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; padding: 26px 24px calc(env(safe-area-inset-bottom) + 24px); border-radius: 26px 26px 0 0; }

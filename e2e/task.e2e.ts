@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const errors: string[] = []
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', (error) => errors.push(error.message)) })
@@ -31,6 +31,33 @@ test.describe('an open task', () => {
     await expect(page.getByRole('dialog', { name: 'Rounding is off by a cent on some invoices' })).toBeVisible()
     // The link is written on the other task only.
     await expect(card(page).getByRole('region', { name: 'Linked' }).getByRole('button')).toHaveText([/Related\s*HYP-214/])
+  })
+
+  test('keeps its ✕ and its comments in reach on a phone held sideways, also after a menu', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await open(page)
+    await card(page).getByRole('button', { name: 'Add a label or a date' }).click()
+    await page.keyboard.press('Escape')
+    await expect(card(page).locator('.options')).toHaveCount(0)
+    const inside = async (part: Locator) => {
+      await part.hover()
+      const [box, whole] = [(await part.boundingBox())!, (await card(page).boundingBox())!]
+      expect(box.y).toBeGreaterThanOrEqual(whole.y)
+      expect(box.y + box.height).toBeLessThanOrEqual(whole.y + whole.height)
+    }
+    await inside(card(page).getByRole('textbox', { name: /comment/i }))
+    await inside(card(page).locator('.entry .meta').last())
+    await inside(card(page).getByRole('button', { name: 'Close' }))
+  })
+
+  test('stays in place in a window where only its comments scroll, when a menu opens', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 640 })
+    await open(page)
+    await card(page).getByRole('button', { name: 'Add a label or a date' }).click()
+    await expect(card(page).locator('.options')).toBeVisible()
+    expect(await card(page).evaluate((element) => element.scrollTop)).toBe(0)
+    await card(page).evaluate((element) => { element.scrollTop = 40 })
+    expect(await card(page).evaluate((element) => element.scrollTop)).toBe(0)
   })
 
   test('says when an agent signed a comment as the person', async ({ page }) => {
