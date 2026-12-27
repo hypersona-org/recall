@@ -2,7 +2,8 @@
 // The bar that changes every selected task at once, and the note after it that takes the change back.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { PRIORITIES, cyclesAround, whoHas } from './find'
+import { choicesOf } from './choices'
+import { PRIORITIES } from './find'
 import { MOVES } from './moves'
 import { plan, told, untouched, type Change, type Step } from './several'
 import { column, type Board, type Task } from './store'
@@ -12,22 +13,16 @@ const emit = defineEmits<{ stop: [fromBar: boolean] }>()
 
 interface Option { name: string, change: Change, now?: boolean }
 interface Action { name: string, icon: string, options: Option[] }
-const byName = (a: { data: { name: string } }, b: { data: { name: string } }) => a.data.name.localeCompare(b.data.name, 'en', { numeric: true })
-const today = () => new Date().toLocaleDateString('sv-SE')
-const agents = computed(() => [...new Set(props.board.rows.tasks.value.map((t) => whoHas(t.data)).filter((who): who is string => !!who && who !== 'you'))].sort((a, b) => a.localeCompare(b)))
+const { labels, cycles, projects, agents } = choicesOf(props.board)
 const actions = computed<Action[]>(() => {
-  const { labels, cycles, projects } = props.board.rows
   const named = (what: 'label' | 'cycle' | 'project', rows: { key: string, data: { name: string } }[]): Option[] =>
     rows.map(({ key, data }) => ({ name: data.name, change: { what, to: key, name: data.name } }))
-  const day = today()
-  const near = cyclesAround(cycles.value, day).near
-  const current = near.findIndex((cycle) => cycle.data.starts <= day && day <= cycle.data.ends)
   return [
     { name: 'Status', icon: 'M3 8h7M8 5l3 3-3 3', options: MOVES.map(({ to, label }) => ({ name: label, change: { what: 'status' as const, to, name: label } })) },
     { name: 'Priority', icon: 'M3 12V9M8 12V6M13 12V3', options: PRIORITIES.map((to) => ({ name: to, change: { what: 'priority' as const, to } })) },
-    { name: 'Label', icon: 'M3 3h5l5 5-5 5-5-5z', options: named('label', [...labels.value].sort(byName)) },
-    { name: 'Cycle', icon: 'M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3', options: named('cycle', near).map((option, i) => ({ ...option, now: i === current })) },
-    { name: 'Project', icon: 'M3 4h4v8H3zM9 4h4v5H9z', options: named('project', [...projects.value].sort(byName)) },
+    { name: 'Label', icon: 'M3 3h5l5 5-5 5-5-5z', options: named('label', labels.value) },
+    { name: 'Cycle', icon: 'M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3', options: named('cycle', cycles.value).map((option, i) => ({ ...option, now: cycles.value[i]!.now })) },
+    { name: 'Project', icon: 'M3 4h4v8H3zM9 4h4v5H9z', options: named('project', projects.value) },
     { name: 'Give to', icon: 'M8 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3.5 13a4.5 4.5 0 0 1 9 0',
       options: [...agents.value.map((to) => ({ name: to, change: { what: 'give' as const, to } })), { name: 'Any agent', change: { what: 'give' as const } }] },
   ].filter((action) => action.options.length)
@@ -89,7 +84,7 @@ onUnmounted(() => { hold(); removeEventListener('keydown', key); removeEventList
   <Teleport to="body">
     <div v-if="selecting" ref="bar" class="several" role="group" aria-label="Change the selected tasks">
       <b role="status">{{ selected.length }}<span class="word"> selected</span></b><i class="sep"></i>
-      <div v-for="a in actions" :key="a.name" class="act" :class="{ project: a.name === 'Project' }">
+      <div v-for="(a, i) in actions" :key="a.name" class="act" :class="{ project: a.name === 'Project', 'to-left': i >= actions.length - 2 }">
         <button type="button" :disabled="!selected.length" :aria-expanded="menu === a.name" @click="toggle(a.name)">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="a.icon" /></svg>{{ a.name }}
         </button>
@@ -118,7 +113,9 @@ onUnmounted(() => { hold(); removeEventListener('keydown', key); removeEventList
 .act > [aria-expanded='true'] { background: rgb(255 255 255 / 0.14); }
 .act button:focus-visible, .stop:focus-visible { outline: 2px solid #faf9ff; outline-offset: -2px; }
 .pop { position: absolute; bottom: calc(100% + 16px); left: 0; min-width: 190px; max-width: 320px; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 6px; border-radius: 16px; background: var(--card); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 18px 48px rgb(41 31 97 / 0.2); }
-.pop button { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 10px 12px; border: 0; border-radius: 11px; background: none; text-align: left; white-space: normal; cursor: pointer; }
+.pop button { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 10px 12px; border: 0; border-radius: 11px; background: none; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+/* The last menus of the bar would run out of a tablet's window to the right. */
+.to-left .pop { left: auto; right: 0; }
 .pop button:hover { background: #f4f1fc; }
 .act .pop button:focus-visible { outline-color: var(--primary); }
 .pop small { color: var(--muted); }
@@ -133,7 +130,7 @@ onUnmounted(() => { hold(); removeEventListener('keydown', key); removeEventList
   .act { flex: 1; position: static; }
   .act > button { flex-direction: column; justify-content: center; gap: 4px; font-size: 11px; width: 100%; height: 56px; padding: 0; }
   .act svg { width: 20px; height: 20px; }
-  .pop { left: 0; right: 0; max-width: none; bottom: calc(100% + 8px); border-radius: 22px; }
+  .pop, .to-left .pop { left: 0; right: 0; max-width: none; bottom: calc(100% + 8px); border-radius: 22px; }
   .pop button { padding: 14px 16px; font-size: 15px; }
   .toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   .toast button { height: 40px; }

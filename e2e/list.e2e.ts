@@ -293,4 +293,20 @@ test('fits a name of a hundred letters without a space, in the filter and on the
     expect(await facets.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
     await page.keyboard.press('Escape')
   }
+  await page.evaluate(() => { location.hash = '#/tasks' })
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  await page.getByRole('checkbox', { name: `Select ${long}` }).click()
+  for (const width of [390, 761, 768, 900, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const name of ['Status', 'Priority', 'Label', 'Give to']) {
+      const button = bar(page).getByRole('button', { name, exact: true })
+      await button.click()
+      const menu = bar(page).getByRole('group', { name, exact: true })
+      const box = (await menu.boundingBox())!
+      expect(box.x, `${name} at ${width}`).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, `${name} at ${width}`).toBeLessThanOrEqual(width)
+      expect(await menu.evaluate((e) => e.scrollWidth - e.clientWidth), `${name} at ${width}`).toBeLessThanOrEqual(0)
+      await button.click()
+    }
+  }
 })

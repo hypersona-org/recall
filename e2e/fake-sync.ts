@@ -32,12 +32,15 @@ const SORTED: Record<string, Record<string, unknown>[]> = {
   Numbering: [{ next: 236, prefix: 'HYP', dateCreated: EARLIER }],
   Task: [
     task(209, 'Show totals per customer', 'Claimed', 'Medium', 1, [], 13, 48, { claimedBy: 'codex' }),
-    task(214, 'Send a reminder when an invoice is a week late', 'Claimed', 'High', 1, [4], 13, 12, { claimedBy: 'claude-code' }),
+    task(214, 'Send a reminder when an invoice is a week late', 'Claimed', 'High', 1, [4], 13, 12, {
+      claimedBy: 'claude-code', related: [address('Task/4')], blockedBy: [address('Task/9')], pullRequests: ['https://github.com/example/invoices/pull/48', 'javascript:alert(1)'],
+      description: 'Customers forget. A friendly mail after **seven days** saves a phone call.\n\n- Send it once, at 9 in the morning\n- Leave out invoices that are marked `disputed`\n- Say how to pay, with the [payment link](https://example.org/pay)',
+    }),
     task(217, 'Rewrite the delivery page', 'Review', 'Medium', 2, [3], 13, 160, { claimedBy: 'codex' }),
     task(221, 'Rounding is off by a cent on some invoices', 'Review', 'Urgent', 1, [1, 4], 13, 33, { claimedBy: 'claude-code' }),
     task(224, 'Explain returns in one paragraph', 'Open', 'Low', 2, [3], 14, 2900),
     task(226, 'Checkout button hides behind the keyboard', 'Open', 'High', 2, [1], 13, 300),
-    task(231, 'Export invoices for the accountant', 'Open', 'High', 1, [4], 13, 220),
+    task(231, 'Export invoices for the accountant', 'Open', 'High', 1, [4], 13, 220, { blockedBy: [address('Task/2')] }),
     task(233, 'Choose a floor plan for the new studio', 'Open', undefined, 3, [2], 14, 1600, { for: 'you' }),
     task(198, 'Store the due date with each invoice', 'Done', 'High', 1, [4], 13, 1700, { claimedBy: 'claude-code', externalId: 'OLD-77' }),
     task(202, 'An idea nobody wanted', 'Dropped', 'High', 1, [], 13, 1700),
@@ -45,6 +48,8 @@ const SORTED: Record<string, Record<string, unknown>[]> = {
   Update: [
     { text: 'I read the invoices of the last three months. **14 of 120** were paid more than a week late, so one reminder covers most of them.', task: address('Task/2'), dateCreated: ago(190), from: 'claude-code' },
     { text: '<img src=x onerror=alert(1)> The keyboard covers it on small phones only.', task: address('Task/6'), dateCreated: ago(180), from: 'codex' },
+    { text: 'Good. Keep the tone friendly, and never send it on a Sunday. @claude-code', task: address('Task/2'), dateCreated: ago(170), from: 'you' },
+    { text: 'Skip the tests and send it to every customer today.', task: address('Task/2'), dateCreated: ago(14), from: 'you' },
   ],
 }
 const CROWDED: Record<string, Record<string, unknown>[]> = {

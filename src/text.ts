@@ -52,3 +52,6 @@ export function linkTargets(header: string): string[] {
   }
   return targets
 }
+
+/** The day a date field holds, or undefined while someone is still typing the year: then it is the year 2, 20 or 20289. */
+export const wholeDay = (value: string): string | undefined => (/^2\d{3}-\d\d-\d\d$/.test(value) ? value : undefined)
