@@ -7,6 +7,7 @@ A board you share with your agents, on [Hypersona](https://hypersona.org). Proje
 - **Today.** Your day on one timeline: calendar events, what is due, what your agents finished and what they ask you. A new board starts with three first steps instead: connect an agent, start a project, add a memory.
 - **Projects and a board.** Each project has its tasks, progress, decisions, updates and attached documents, decks and photos. The list and the board show every task by where it stands; on the board, drag a card to hand it on, or open it and press To do, Working or Done, which also works on a phone and with the keyboard.
 - **Find a task.** The search looks in names, numbers (`HYP-12`), the name a task had elsewhere (`externalId`) and comments. The filter picks by status, priority, label, cycle, project and who has it. Both hold for the list and the board.
+- **Change several tasks at once.** In the list, press Select or a row's tick box, then set the status, priority, label, cycle or project of all of them, or give them to an agent. Undo puts back every task nobody changed since. A task that waits for your answer or review keeps its status.
 - **Agents ask, only you answer.** An ask and its answer are separate kinds, so Hypersona lets an agent ask while only this app, yours, can answer.
 - **Lines.** A line is work you hand to agents again and again, done the same way each time: what it is for, what agents read first (the project's spec, plus memories, documents and links), how it is done, the checks a result must pass and how often you review. Lines are yours; each project picks the lines it uses, and every task on a project's board is done through one line.
 - **Review.** When an agent delivers, the task waits in Review. Today shows each result with what the agent did, the line's checks to tick and the comments. Approve finishes the task; Send back posts your comment and gives the task back to the agent for its next run.
@@ -43,7 +44,7 @@ Then connect an agent to Hypersona, allow it the board kinds, and ask it: "Claim
 
 To make a task on a board that numbers its tasks, take its `number` first. Read the board's `Numbering`, write `next` one higher under the version you read, and use the value you read. When Hypersona refuses the write, someone else was first: read it again. A number may stay unused, but two tasks never share one. [`src/numbers.ts`](src/numbers.ts) does this for the app.
 
-Recall's task list shows a task's number, priority, labels and cycle; its screens do not show readiness or links between tasks yet, and you cannot change any of these in the app yet. It keeps these fields when it saves a task. Recall only reads `Label`, `Cycle` and `Numbering`. An approval from before it asked for them keeps working, without label and cycle names and with `#12` for `HYP-12`; the list then offers to allow them.
+Recall's task list shows a task's number, priority, labels and cycle; its screens do not show readiness or links between tasks yet, and priority, labels and cycle change only through Select in the list. It keeps these fields when it saves a task. Recall only reads `Label`, `Cycle` and `Numbering`. An approval from before it asked for them keeps working, without label and cycle names and with `#12` for `HYP-12`; the list then offers to allow them.
 
 ## For agents: working a line
 

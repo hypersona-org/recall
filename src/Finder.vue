@@ -10,6 +10,7 @@ import { COLUMNS, colour, tone, type Board } from './store'
 const props = defineProps<{ board: Board, view: 'tasks' | 'board', count: number }>()
 const words = defineModel<string>('words', { required: true })
 const filters = defineModel<Filters>('filters', { required: true })
+const selecting = defineModel<boolean>('selecting', { required: true })
 
 interface Option { value: string, name: string, dot?: string, priority?: TaskPriority, face?: string }
 const byName = (a: Option, b: Option) => a.name.localeCompare(b.name, 'en', { numeric: true })
@@ -48,6 +49,9 @@ const applied = computed(() => FACETS.flatMap((facet) => {
   const known = facets.value.find((f) => f.facet === facet)
   return filters.value[facet].map((value) => ({ facet, value, of: NAMES[facet], name: known?.all.find((o) => o.value === value)?.name ?? (facet !== 'who' ? 'Not there any more' : value === 'you' ? 'You' : value) }))
 }))
+
+const selectButton = ref<HTMLButtonElement>()
+defineExpose({ focusSelect: () => selectButton.value?.focus({ preventScroll: true }) })
 
 const open = ref(false)
 const button = ref<HTMLButtonElement>()
@@ -104,7 +108,7 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
                 <button v-for="o in shown(f)" :key="o.value" type="button" :aria-pressed="filters[f.facet].includes(o.value)" @click="toggle(f.facet, o.value)">
                   <i v-if="o.dot" class="dot" :style="{ background: o.dot }"></i>
                   <Priority v-if="o.priority" :priority="o.priority" aria-hidden="true" />
-                  <span v-if="o.face" class="face" :style="{ background: o.face === 'you' ? '#b9aee6' : colour(o.face) }"></span>{{ o.name }}
+                  <span v-if="o.face" class="face" :style="{ background: o.face === 'you' ? '#b9aee6' : colour(o.face) }"></span><span>{{ o.name }}</span>
                 </button>
                 <button v-if="f.all.length > f.first.length && !more.includes(f.facet)" type="button" class="more" :aria-label="`Show every ${f.name.toLowerCase()}`" @click="more = [...more, f.facet]">More</button>
               </div>
@@ -114,6 +118,7 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
         </div>
       </Teleport>
     </div>
+    <button v-if="view === 'tasks'" ref="selectButton" type="button" class="ghost select" @click="selecting = !selecting">{{ selecting ? 'Cancel' : 'Select' }}</button>
   </div>
   <div v-if="applied.length" class="applied">
     <button v-for="a in applied" :key="a.facet + a.value" type="button" :aria-label="`Remove ${a.of} ${a.name}`" @click="toggle(a.facet, a.value)"><span>{{ a.of }}</span>{{ a.name }}<i aria-hidden="true">✕</i></button>
@@ -128,17 +133,18 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--fg); appearance: none; }
 .search input::-webkit-search-cancel-button { display: none; }
 .x { border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 8px; margin-right: -8px; }
-.filter { height: 40px; border-radius: 14px; padding: 0 14px; }
+.filter, .select { height: 40px; border-radius: 14px; padding: 0 14px; }
 .filter b { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 11px; display: grid; place-items: center; }
 .anchor { position: relative; }
 .panel { position: absolute; z-index: 25; top: calc(100% + 8px); left: 0; width: 600px; box-sizing: border-box; padding: 20px 24px 22px; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 48px rgb(41 31 97 / 0.16); display: grid; gap: 14px; outline: 0; }
 .panel header { display: flex; justify-content: space-between; align-items: center; }
 .facets { display: grid; gap: 14px; max-height: 56vh; overflow-y: auto; overscroll-behavior: contain; }
-.facets section { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: start; }
+.facets section { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: start; }
 .panel h3 { font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 7px 0 0; }
-.options { display: flex; flex-wrap: wrap; gap: 6px; }
-.options button { display: inline-flex; gap: 7px; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 13px; text-align: left; cursor: pointer; }
+.options { display: flex; flex-wrap: wrap; gap: 6px; overflow-wrap: anywhere; }
+.options button { max-width: 100%; display: inline-flex; gap: 7px; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 13px; text-align: left; cursor: pointer; }
 .options [aria-pressed='true'] { background: #eeebf9; border-color: #b9aee6; color: var(--primary); font-weight: 500; }
+.options .dot, .options .face { flex: none; }
 .options .more { border-color: transparent; color: var(--muted); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .face { width: 17px; height: 17px; }
@@ -168,7 +174,7 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
   .facets { max-height: none; gap: 16px; }
   .grab { display: block; width: 38px; height: 4px; border-radius: 2px; background: #d9d5e4; justify-self: center; }
   .panel h2 { font: 400 28px/1 var(--serif); }
-  .facets section { grid-template-columns: 1fr; gap: 8px; }
+  .facets section { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .panel h3 { margin: 0; }
   .options button { min-height: 38px; padding: 0 14px; font-size: 14px; }
   .face { width: 20px; height: 20px; }
