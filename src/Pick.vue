@@ -52,7 +52,7 @@ onUnmounted(() => removeEventListener('click', outside))
 .small .chip { width: 30px; padding: 0; justify-content: center; }
 .options { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: 240px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 6px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 18px 48px rgb(41 31 97 / 0.2); }
 .options.to-left { left: auto; right: 0; }
-.options button { display: flex; gap: 9px; align-items: center; width: 100%; padding: 9px 12px; border: 0; border-radius: 11px; background: none; font-size: 13.5px; text-align: left; cursor: pointer; }
+.options button { display: flex; gap: 9px; align-items: center; width: 100%; padding: 9px 12px; border: 0; border-radius: 11px; background: none; font-size: 13.5px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .options button:hover { background: #f4f1fc; }
 .options small { color: var(--muted); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
