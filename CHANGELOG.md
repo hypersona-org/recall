@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/hypersona-org/recall/compare/v1.1.3...v1.2.0) (2026-12-27)
+
+
+### Features
+
+* show the small Hypersona mark on the signed-out page ([#72](https://github.com/hypersona-org/recall/issues/72)) ([0f943d1](https://github.com/hypersona-org/recall/commit/0f943d14aea7b1367f76b57b9d62959686a9e5b9))
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.17.0, so the Connect button shows the small mark ([#74](https://github.com/hypersona-org/recall/issues/74)) ([407513a](https://github.com/hypersona-org/recall/commit/407513a200ac6fccdf2a7a818ef5d3f6c79f3de3))
+
 ## [1.1.3](https://github.com/hypersona-org/recall/compare/v1.1.2...v1.1.3) (2026-12-26)
 
 
