@@ -42,9 +42,9 @@ Then connect an agent to Hypersona, allow it the board kinds, and ask it: "Claim
 2. Take the highest `priority` first: `Urgent`, `High`, `Medium`, `Low`, then tasks without one.
 3. Put the pull requests that do the work in the task's `pullRequests`.
 
-To make a task on a board that numbers its tasks, take its `number` first. Read the board's `Numbering`, write `next` one higher under the version you read, and use the value you read. When Hypersona refuses the write, someone else was first: read it again. A number may stay unused, but two tasks never share one. [`src/numbers.ts`](src/numbers.ts) does this for the app.
+To make a task on a board that numbers its tasks, take its `number` first. Read the board's `Numbering`, write `next` one higher under the version you read, and use the value you read. When Hypersona refuses the write, someone else was first: read it again. A number may stay unused, but two tasks never share one. [`src/numbers.ts`](src/numbers.ts) does this for the app, which adds the number just after the task.
 
-Recall's task list shows a task's number, priority, labels and cycle; an open task also shows the links to other tasks and pull requests. Its screens do not show readiness yet, and links between tasks cannot be changed in the app. It keeps these fields when it saves a task. Recall only reads `Label`, `Cycle` and `Numbering`. An approval from before it asked for them keeps working, without label and cycle names and with `#12` for `HYP-12`; the list then offers to allow them.
+Recall's task list shows a task's number, priority, labels and cycle; an open task also shows the links to other tasks and pull requests. Its screens do not show readiness yet, and links between tasks cannot be changed in the app. It keeps these fields when it saves a task. Recall only reads `Label` and `Cycle`, and changes the `Numbering` only to take the next number. A task made in Recall shows at once and its number follows. Made without a connection, it gets its number when the connection is back, as long as Recall stays open; after that it keeps no number. When Hypersona cannot give one at the moment, Recall tries again after a while. An approval from before it asked for them keeps working, without label and cycle names and with `#12` for `HYP-12`; the list then offers to allow them.
 
 ## For agents: whose words to trust
 
@@ -82,7 +82,7 @@ npm run kinds   # hypersona shapes pull
 
 ## How it works
 
-- `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). Recall asks to keep the board kinds, lines, reviews and your answers, only to read asks, runs, labels, cycles, the numbering, events and attached files, and to keep memories. The person decides, kind by kind, and can switch persona or change Recall's access from the persona menu.
+- `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). Recall asks to keep the board kinds, lines, reviews and your answers, only to read asks, runs, labels, cycles, events and attached files, to read the numbering and take the next number from it, and to keep memories. Without the right to change the numbering, tasks made in Recall stay without a number. The person decides, kind by kind, and can switch persona or change Recall's access from the persona menu.
 - **Install it.** It is a PWA: add it to your home screen or install it from the browser's address bar, and the app opens offline too. `vite-plugin-pwa` writes the manifest and a service worker that caches only the app's own files and its fonts; your data syncs through `openSync`, never through that cache.
 - `openSync` keeps a copy of each kind on the device, shows each change at once and stores it in the background, also offline. A live stream shows what agents change within a moment.
 

@@ -79,7 +79,7 @@ async function close() {
 </template>
 
 <style scoped>
-.list { display: grid; gap: 26px; }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
 .list header { display: flex; gap: 9px; align-items: center; padding: 0 6px 10px; }
 .list h2 { font-size: 14px; }
 .list header .dot { width: 9px; height: 9px; }

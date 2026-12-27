@@ -123,7 +123,7 @@ const asked = ref(false)
 /** A question about the day goes on the board as a task any agent may pick up. */
 function ask() {
   if (!asking.value.trim()) return
-  props.board.tasks.insert({ name: asking.value.trim(), status: 'Open', from: 'you', dateCreated: new Date().toISOString() })
+  props.board.addTask({ name: asking.value.trim(), status: 'Open', from: 'you', dateCreated: new Date().toISOString() })
   asking.value = ''
   asked.value = true
 }

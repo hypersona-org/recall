@@ -9,16 +9,21 @@ defineProps<{ label: string, now?: string, small?: boolean, options: Option<T>[]
 const emit = defineEmits<{ pick: [T] }>()
 const open = ref(false)
 const right = ref(false)
+const up = ref(false)
 const root = ref<HTMLElement>()
 const button = ref<HTMLButtonElement>()
-const MENU = 240
+const MENU = { width: 240, height: 326 }
 async function toggle() {
   open.value = !open.value
   if (!open.value) return
   // The chip can stand at the right side of the card, which cuts off what goes over its edge.
-  const edge = root.value!.closest('[role="dialog"]')?.getBoundingClientRect().right ?? innerWidth
-  right.value = button.value!.getBoundingClientRect().left + MENU > edge
+  const edge = root.value!.closest('dialog, [role="dialog"]')?.getBoundingClientRect().right ?? innerWidth
+  const { left, top, bottom } = button.value!.getBoundingClientRect()
+  right.value = left + MENU.width > edge
+  up.value = bottom + MENU.height > innerHeight && top > MENU.height
   await nextTick()
+  // In a dialog that scrolls, the menu can open below what shows.
+  root.value?.querySelector('.options')?.scrollIntoView({ block: 'nearest' })
   root.value?.querySelector<HTMLElement>('.options button, .options input')?.focus({ preventScroll: true })
 }
 function close() {
@@ -27,7 +32,7 @@ function close() {
 }
 const pick = (value: T) => { close(); emit('pick', value) }
 const outside = (event: MouseEvent) => { if (!root.value?.contains(event.target as Node)) open.value = false }
-const escape = (event: KeyboardEvent) => { if (open.value) { event.stopPropagation(); close() } }
+const escape = (event: KeyboardEvent) => { if (open.value) { event.stopPropagation(); event.preventDefault(); close() } }
 onMounted(() => addEventListener('click', outside))
 onUnmounted(() => removeEventListener('click', outside))
 </script>
@@ -37,7 +42,7 @@ onUnmounted(() => removeEventListener('click', outside))
     <button ref="button" type="button" class="chip" :class="{ empty: !now }" :aria-label="now ? `${label}: ${now}` : label" :aria-expanded="open" @click="toggle"><slot /></button>
     <!-- Takes a tap beside the menu on a phone, where the card is dimmed, so that it only closes the menu. -->
     <span v-if="open" class="behind" aria-hidden="true" @click="close"></span>
-    <span v-if="open" class="options" :class="{ 'to-left': right }" role="group" :aria-label="label">
+    <span v-if="open" class="options" :class="{ 'to-left': right, up }" role="group" :aria-label="label">
       <button v-for="(o, i) in options" :key="i" type="button" :aria-pressed="o.on" @click="pick(o.value)">
         <i v-if="o.dot" class="dot" :style="{ background: o.dot }"></i><span class="grow">{{ o.name }}</span><small v-if="o.side">{{ o.side }}</small><span v-if="o.on" aria-hidden="true">✓</span>
       </button>
@@ -55,6 +60,7 @@ onUnmounted(() => removeEventListener('click', outside))
 .behind { display: none; }
 .options { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: 240px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 6px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 18px 48px rgb(41 31 97 / 0.2); }
 .options.to-left { left: auto; right: 0; }
+.options.up { top: auto; bottom: calc(100% + 6px); }
 .options button { display: flex; gap: 9px; align-items: center; width: 100%; padding: 9px 12px; border: 0; border-radius: 11px; background: none; font-size: 13.5px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .options button:hover { background: #f4f1fc; }
 .options small { color: var(--muted); }
@@ -63,7 +69,7 @@ onUnmounted(() => removeEventListener('click', outside))
   .chip { height: 36px; padding: 0 13px; font-size: 13.5px; }
   .small .chip { width: 36px; }
   .behind { display: block; position: fixed; z-index: 44; inset: 0; background: rgb(23 19 41 / 0.28); }
-  .options, .options.to-left { position: fixed; z-index: 45; top: auto; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 14px); width: auto; max-height: 60dvh; border-radius: 22px; }
+  .options, .options.to-left, .options.up { position: fixed; z-index: 45; top: auto; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 14px); width: auto; max-height: 60dvh; border-radius: 22px; }
   .options button { padding: 14px 16px; font-size: 15px; }
 }
 </style>
