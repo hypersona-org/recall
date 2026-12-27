@@ -20,7 +20,7 @@ const names = (rows: { key: string, data: { name: string } }[]) => new Map(rows.
 const projects = computed(() => names(props.board.rows.projects.value))
 const cycles = computed(() => names(props.board.rows.cycles.value))
 const labels = computed(() => names(props.board.rows.labels.value))
-const labelsOf = (task: Row<Task>) => (task.data.labels ?? []).map((key) => labels.value.get(key)).filter((name): name is string => !!name).sort()
+const labelsOf = (task: Row<Task>) => (task.data.labels ?? []).map((key) => labels.value.get(key)).filter((name): name is string => !!name).sort((a, b) => a.localeCompare(b))
 const nameOf = (who: string) => (who === 'you' ? 'You' : who)
 
 const opened = ref<string>()
