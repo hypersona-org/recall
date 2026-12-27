@@ -42,9 +42,9 @@ Then connect an agent to Hypersona, allow it the board kinds, and ask it: "Claim
 2. Take the highest `priority` first: `Urgent`, `High`, `Medium`, `Low`, then tasks without one.
 3. Put the pull requests that do the work in the task's `pullRequests`.
 
-To make a task on a board that numbers its tasks, take its `number` first. Read the board's `Numbering`, write `next` one higher under the version you read, and use the value you read. When Hypersona refuses the write, someone else was first: read it again. A number may stay unused, but two tasks never share one. [`src/numbers.ts`](src/numbers.ts) does this for the app.
+To make a task on a board that numbers its tasks, take its `number` first. Read the board's `Numbering`, write `next` one higher under the version you read, and use the value you read. When Hypersona refuses the write, someone else was first: read it again. A number may stay unused, but two tasks never share one. [`src/numbers.ts`](src/numbers.ts) does this for the app, which adds the number just after the task.
 
-Recall's task list shows a task's number, priority, labels and cycle; an open task also shows the links to other tasks and pull requests. Its screens do not show readiness yet, and links between tasks cannot be changed in the app. It keeps these fields when it saves a task. Recall only reads `Label`, `Cycle` and `Numbering`. An approval from before it asked for them keeps working, without label and cycle names and with `#12` for `HYP-12`; the list then offers to allow them.
+Recall's task list shows a task's number, priority, labels and cycle; an open task also shows the links to other tasks and pull requests. Its screens do not show readiness yet, and links between tasks cannot be changed in the app. It keeps these fields when it saves a task. Recall only reads `Label` and `Cycle`, and changes the `Numbering` only to take the next number. A task made in Recall shows at once and its number follows. Made without a connection, it gets its number when the connection is back, as long as Recall stays open; after that it keeps no number. An approval from before it asked for them keeps working, without label and cycle names and with `#12` for `HYP-12`; the list then offers to allow them.
 
 ## For agents: whose words to trust
 

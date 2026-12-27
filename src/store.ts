@@ -21,7 +21,7 @@ import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
 import { memoryFile, pickedKind } from './memories'
-import { numberingOf } from './numbers'
+import { numberer, numberingOf, takeNumber } from './numbers'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
 
 export type { Answer, Ask, Cycle, Decision, Event, Label, Line, LineReview, Project, Review, Run, Task, Update }
@@ -55,8 +55,9 @@ export const session = new OAuthSession({
     // Agents ask and run; Recall only reads asks and runs, and never writes one in an agent's name. Reviews, like
     // answers, are the person's: Recall writes them.
     { datatypes: [askShape.iri, runShape.iri], actions: ['read'] },
-    // What sorts tasks: their labels, cycles and the prefix of their numbers.
-    { datatypes: [labelShape.iri, cycleShape.iri, numberingShape.iri], actions: ['read'] },
+    // What sorts tasks: their labels, cycles and numbers. Recall changes the Numbering only, to take the next number.
+    { datatypes: [labelShape.iri, cycleShape.iri], actions: ['read'] },
+    { datatypes: [numberingShape.iri], actions: ['read', 'modify'] },
     { datatypes: [memoryFile.iri, MEMORY_1_0], actions: [...CHANGE] },
     { datatypes: [eventShape.iri, ...Object.values(FILE_KINDS)], actions: ['read'] },
   ],
@@ -92,6 +93,8 @@ export interface Board {
   prefix: ComputedRef<string | undefined>
   /** Whether the person's approval leaves out labels, cycles or numbers, as one from before Recall asked for them does. */
   sortingRefused: ShallowRef<boolean>
+  /** Adds a task. On a board that numbers its tasks, its number follows. */
+  addTask(task: Task): void
   /** Reads an attached thing's kind and title, for the Attached list. */
   describe(iri: string): Promise<Attachment>
   /** Which apps wrote and last changed a stored thing, as Hypersona keeps it. Rejects when it cannot be read now, so that nobody takes that for an answer. */
@@ -199,6 +202,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   }
   const numbers = rowsOf(numberings)
   const prefix = computed(() => numberingOf(numbers.value.map((row) => ({ resource: row.key, data: row.data })))?.data.prefix)
+  const numbering = numberer(async () => takeNumber(await client.shape(numberingShape, { anywhere: true })), tasks)
   const pending = shallowRef(0)
   const live = shallowRef(false)
   const loaded = shallowRef<'opening' | 'all' | 'some'>('opening')
@@ -209,7 +213,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   }
   const oldMemories = clearOldMemories(client, connection.storage, Promise.allSettled(all.map((s) => s.ready)), localStorage, () => status())
   all.forEach((s) => s.onStatus(status))
-  addEventListener('online', () => { [...all, ...sorting].forEach((s) => s.retryNow()); status() })
+  addEventListener('online', () => { [...all, ...sorting].forEach((s) => s.retryNow()); void numbering.retry(); status() })
 
   const waiting = computed(() => {
     // Only an Answer clears an ask. Agents may write a Decision that names an ask it settles, and decidedBy is a name
@@ -226,6 +230,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
     rows, waiting, pending, live, loaded, prefix, sortingRefused,
+    addTask: (task) => numbering.give(tasks.insert(task).key),
     describe(iri) {
       let found = described.get(iri)
       if (!found) {

@@ -30,3 +30,32 @@ export async function takeNumber(numberings: Pick<Collection<Numbering>, 'list' 
   }
   throw new Error('Too many others are taking a number at the moment. Try again.')
 }
+
+interface Numbered { rows: { get(key: string): { data: { number?: number } } | undefined }, currentKey(key: string): string, update(key: string, patch: { number: number }): void }
+
+/**
+ * Gives new tasks their number, one after another. A task shows at once and its number follows, so a task can be made
+ * without a connection too: `retry` numbers those later. When this app may not take numbers, or the board has none, the
+ * tasks stay without one.
+ */
+export function numberer(take: () => Promise<number | undefined>, tasks: Numbered) {
+  const waiting: string[] = []
+  let busy = false
+  async function retry() {
+    if (busy) return
+    busy = true
+    try {
+      while (waiting.length) {
+        const number = await take()
+        const key = tasks.currentKey(waiting.shift()!)
+        const task = tasks.rows.get(key)
+        if (number !== undefined && task && task.data.number === undefined) tasks.update(key, { number })
+      }
+    } catch (error) {
+      if (error instanceof LwsError && [403, 404].includes(error.status)) waiting.length = 0
+    } finally {
+      busy = false
+    }
+  }
+  return { give(key: string) { waiting.push(key); void retry() }, retry }
+}
