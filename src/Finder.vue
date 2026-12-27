@@ -149,6 +149,10 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 .applied button:not(.clear) { display: inline-flex; gap: 6px; align-items: center; height: 30px; padding: 0 10px 0 12px; border: 0; border-radius: 999px; background: #eeebf9; color: var(--primary); font-size: 13px; font-weight: 500; cursor: pointer; }
 .applied span { font-weight: 400; opacity: 0.75; }
 .applied i { font-style: normal; font-size: 10px; opacity: 0.6; margin-left: 2px; }
+/* Filter stands too far to the right here for a panel that opens to the right of it. */
+@media (max-width: 1320px) and (min-width: 761px) {
+  .panel { left: auto; right: 0; }
+}
 @media (max-width: 760px) {
   .finder { flex-wrap: wrap; gap: 8px; }
   .search { order: -1; flex: 1 1 calc(100% - 60px); height: 44px; box-sizing: border-box; max-width: none; }

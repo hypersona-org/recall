@@ -165,6 +165,17 @@ test.describe('the task list', () => {
         expect((await page.locator('.what').boundingBox())!.width).toBeGreaterThan(280)
         await fits(page)
       })
+
+      for (const view of ['tasks', 'board']) {
+        test(`keeps the open filter in the window at ${width} pixels, on #/${view}`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 900 })
+          await page.goto(`/?board=sorted#/${view}`)
+          await page.getByRole('button', { name: /^Filter/ }).click()
+          const panel = (await filter(page).boundingBox())!
+          expect(panel.x).toBeGreaterThanOrEqual(0)
+          expect(panel.x + panel.width).toBeLessThanOrEqual(width)
+        })
+      }
     }
   })
 })
