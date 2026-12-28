@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Kept } from './find'
 import type { Project } from './kinds/project'
 import type { Task } from './kinds/task'
-import { agentsAtWork, openProjects, placeOf, savedState } from './places'
+import { openProjects, placeOf, savedState } from './places'
 
 const dateCreated = '2026-01-05T09:00:00Z'
 const task = (key: string, data: Partial<Task> = {}): Kept<Task> => ({ key, data: { name: key, status: 'Open', from: 'you', dateCreated, ...data } })
@@ -29,11 +29,5 @@ describe('the projects in the navigation', () => {
 })
 
 describe('what stands beside a name', () => {
-  it('counts each agent at work once, and not the person', () => {
-    expect(agentsAtWork([
-      task('1', { status: 'Claimed', claimedBy: 'claude' }), task('2', { status: 'Claimed', claimedBy: 'claude' }), task('3', { status: 'Claimed', claimedBy: 'codex' }),
-      task('4', { status: 'Claimed', claimedBy: 'you' }), task('5', { status: 'Done', claimedBy: 'cursor' }), task('6', { status: 'Claimed' }),
-    ])).toBe(2)
-  })
   it('says what is not saved yet', () => expect([0, 1, 3].map(savedState)).toEqual(['Everything saved', '1 change not saved yet', '3 changes not saved yet']))
 })

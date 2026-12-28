@@ -8,7 +8,7 @@ import type { ReviewVerdict } from './kinds/review'
 export const UNDO_MS = 8000
 
 export interface Held {
-  /** The ask that is answered, or the task whose result is reviewed. */
+  /** The ask that is answered, the task whose result is reviewed, or the memory that is forgotten. */
   key: string
   /** The agent that gets it. */
   to: string
@@ -21,15 +21,19 @@ export interface Held {
   run?: string
   /** When the person gave it. It is stored with this time, so a page that finishes it knows which part is stored already. */
   at?: string
-  /** Its words could not be sent any more: the result was reviewed elsewhere, or the agent sent a newer one. `seen` says
-   * that the person knows. */
+  /** It could not be done any more: the result was reviewed elsewhere, the agent sent a newer one, or the memory says
+   * something else now. `seen` says that the person knows. */
   unsent?: 'new' | 'seen'
+  /** Only for a memory that is forgotten, with what it said then. Nobody gets it: it is deleted when the time is over, and
+   * `text` is its title. */
+  forget?: { body: string, kind?: string }
 }
 
 export interface Answering {
   /** The answers that can still be taken back, the last one given last. */
   held: ShallowRef<Held[]>
-  /** Reviews whose words were not sent, kept until the person sends the words in another way or leaves them. */
+  /** What was not done: reviews whose words were not sent, kept until the person sends the words in another way or leaves
+   * them, and memories that are not forgotten because they changed. */
   unsent: ShallowRef<Held[]>
   give(answer: Held): void
   /** Takes back the last answer. */

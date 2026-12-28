@@ -67,15 +67,16 @@ export function resultItems(results: Kept<Task>[], tasks: Kept<Task>[], runs: Ke
 export const everyItem = (questions: Item[], results: Item[]) => holdingFirst([...questions, ...results])
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
-const count = (n: number) => NUMBERS[n] ?? String(n)
+/** A small number as the first word of a sentence. */
+export const inNumber = (n: number) => NUMBERS[n] ?? String(n)
 /** What waits, in a sentence or two under the date. */
 export function waitingInWords(items: Item[]): string {
   if (!items.length) return 'Nothing waits for you.'
   const holding = items.filter((one) => one.holds.length).length
-  const all = `${count(items.length)} ${items.length === 1 ? 'thing waits' : 'things wait'} for you.`
+  const all = `${inNumber(items.length)} ${items.length === 1 ? 'thing waits' : 'things wait'} for you.`
   if (!holding) return all
   if (items.length === 1) return `${all} It holds up other work.`
-  return `${all} ${holding === items.length ? 'They all hold' : `${count(holding)} of them ${holding === 1 ? 'holds' : 'hold'}`} up other work.`
+  return `${all} ${holding === items.length ? 'They all hold' : `${inNumber(holding)} of them ${holding === 1 ? 'holds' : 'hold'}`} up other work.`
 }
 /** How many tasks wait, as it stands under a name. */
 export const holdsInWords = (holds: unknown[]) => (holds.length ? `${holds.length} task${holds.length === 1 ? ' waits' : 's wait'}` : '')

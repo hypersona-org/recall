@@ -26,9 +26,5 @@ export function openProjects(projects: Kept<Project>[], tasks: Kept<Task>[]): Op
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
 }
 
-/** How many agents have a task in hand now. */
-export const agentsAtWork = (tasks: Kept<Task>[]) =>
-  new Set(tasks.filter(({ data }) => data.status === 'Claimed' && data.claimedBy && data.claimedBy !== 'you').map(({ data }) => data.claimedBy)).size
-
 /** Whether everything is kept in the person's Hypersona, in words. */
 export const savedState = (pending: number) => (pending ? `${pending} change${pending === 1 ? '' : 's'} not saved yet` : 'Everything saved')

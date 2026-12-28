@@ -4,7 +4,8 @@
 // labels and cycles, `?board=refused` the same one under an approval that leaves out labels, cycles and numbers,
 // `?board=crowded` one task with many labels and a long comment, `?board=asking` the sorted one with questions,
 // `?board=results` that one with a line, results to review and a day with events, and `?board=kept` the same one on a
-// device that keeps the answers and reviews for the next page, a moment after they are written.
+// device that keeps the answers and reviews for the next page, a moment after they are written. `?board=crew` has agents
+// that work, wait and are quiet, lines with results, and memories.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
 
 const BOARD = new URLSearchParams(location.search).get('board')
@@ -102,7 +103,43 @@ const RESULTS: Record<string, Record<string, unknown>[]> = {
   Event: [{ summary: 'Call with the accountant', start: at(10), end: at(10, 45) }, { summary: 'Lunch with Noor', start: at(12, 30), end: at(13, 30), location: 'Café Central' }],
   Update: [...ASKING.Update!, { text: 'Rounding twice was the cause. Please say how many invoices change.', task: address('Task/4'), dateCreated: ago(250), from: 'you', to: 'claude-code' }],
 }
-const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, results: RESULTS, kept: RESULTS }
+/** An address of the person's own storage, for what they keep there. */
+const MEMORY = (n: number) => address(`Memory/${n}`)
+/** The crew: agents that work, wait and are quiet, lines with results, and memories of every kind. */
+const CREW: Record<string, Record<string, unknown>[]> = {
+  ...RESULTS,
+  Project: RESULTS.Project!.map((one, i) => (i < 2 ? { ...one, lines: [address('Line/1')] } : one)),
+  Task: RESULTS.Task!.map((one, i) => (i === 0 ? { ...one, line: address('Line/2') } : i === 8 ? { ...one, line: address('Line/1') } : one)),
+  Line: [
+    {
+      name: 'Fix a reported bug', review: 'EveryResult', revision: 3, from: 'you', dateCreated: EARLIER, dateModified: ago(7000), agents: ['claude-code', 'codex'],
+      purpose: 'From a report to a fix that stays fixed, with a test that proves it.', context: [MEMORY(2), 'https://example.org/writing-rules', 'javascript:alert(1)'],
+      instructions: '1. Reproduce it on a clean computer.\n2. Write a test that fails because of it.\n3. Fix it with the **smallest** change.\n4. Say what was wrong, in two sentences.',
+      checks: ['A test fails without the fix', 'All tests pass', 'Somebody else tried it'],
+    },
+    { name: 'Write a page', review: 'FirstResults', from: 'you', dateCreated: EARLIER, agents: ['codex'] },
+    { name: 'Tidy the board at night', review: 'NoReview', from: 'you', dateCreated: EARLIER },
+  ],
+  Run: [
+    ...RESULTS.Run!,
+    { task: address('Task/9'), line: address('Line/1'), agent: 'claude-code', outcome: 'Delivered', started: ago(1800), ended: ago(1750), summary: 'Stored.' },
+    { task: address('Task/2'), agent: 'claude-code', outcome: 'Running', started: ago(60) },
+    { task: address('Task/3'), agent: 'codex', outcome: 'Failed', started: ago(500), ended: ago(490) },
+  ],
+  Review: [
+    { run: address('Run/1'), task: address('Task/4'), verdict: 'SentBack', dateCreated: ago(250) },
+    { run: address('Run/3'), task: address('Task/9'), verdict: 'Approved', dateCreated: ago(1700) },
+  ],
+  Memory: [
+    { body: 'Shorter, and no exclamation marks in mails.', kind: 'Preference', about: 'you', writer: 'codex', learned: ago(4000) },
+    { body: 'Start a mail with what the customer has to do.\n\nThe reason comes after it.', kind: 'Preference', about: 'you', writer: 'claude-code', learned: ago(150) },
+    { body: 'Noor pays the invoices of the studio.', kind: 'Person', about: 'Noor', writer: 'claude-code', learned: ago(9000) },
+    { body: 'The shop opens on a Monday.', kind: 'Project', about: 'Shop website', writer: 'you', learned: ago(12000) },
+    { body: 'The accountant wants invoices before the fifth.', kind: 'Fact', about: 'you', writer: 'night-shift', learned: ago(20000) },
+    { body: 'An older memory without a kind.' },
+  ],
+}
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, results: RESULTS, kept: RESULTS, crew: CREW }
 /** What Hypersona answers for a kind the approval leaves out. */
 const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 
@@ -111,8 +148,10 @@ function memory<T>(name: string): Synced<T> {
   const listeners = new Set<() => void>()
   const changed = () => listeners.forEach((listener) => listener())
   const listen = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener) }
+  let made = 0
+  const moved = new Map<string, string>()
   const add = (data: T) => {
-    const key = address(`${name}/${rows.size + 1}`)
+    const key = address(`${name}/${++made}`)
     const row = { key, resource: key, data } as Row<T>
     rows.set(key, row)
     queueMicrotask(changed)
@@ -144,7 +183,17 @@ function memory<T>(name: string): Synced<T> {
       rows.set(key, { ...row, data: data as T })
       queueMicrotask(changed)
     },
-    currentKey: (key: string) => key,
+    remove(key: string) { rows.delete(key); queueMicrotask(changed) },
+    currentKey: (key: string) => moved.get(key) ?? key,
+    /** For tests: the row was new until now, and gets the address it is stored under as its key. */
+    stored(key: string) {
+      const now = `${key}-stored`
+      moved.set(key, now)
+      const all = [...rows.values()]
+      rows.clear()
+      all.forEach((row) => { const next = row.key === key ? { ...row, key: now, resource: now } : row; rows.set(next.key, next) })
+      queueMicrotask(changed)
+    },
     status: () => 'synced',
     pending: () => 0,
     onStatus: listen,
@@ -154,7 +203,8 @@ function memory<T>(name: string): Synced<T> {
   } as unknown as Synced<T>
 }
 
-const kindOf = (shape: { iri: string }) => shape.iri.split('#')[1]!
+/** The memories of notes 1.0.0 are a read of their own, which only holds what an older Recall left. */
+const kindOf = (shape: { iri: string }) => (shape.iri.endsWith('notes@1.0.0#Memory') ? 'OldMemory' : shape.iri.split('#')[1]!)
 /** For tests that read what a screen wrote. */
 const board: Record<string, Synced<unknown>> = {}
 ;(window as unknown as { board: typeof board }).board = board

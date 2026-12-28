@@ -3,6 +3,8 @@
 import type { Conflict, FileData, FileKind } from '@hypersona-org/sdk/sync'
 import { memoryDetailsShape, type MemoryDetails } from './kinds/memoryDetails'
 
+/** The part of a memory that a person reads and changes. */
+type MemoryText = { body: string, kind?: string }
 export type MemoryKind = NonNullable<MemoryDetails['kind']>
 
 /** It also reads the memories agents saved in notes 1.0.0, which have no details. */
@@ -19,6 +21,20 @@ const NAMES = Object.entries(memoryDetailsShape.properties.kind!.values!) as [Me
  */
 export const kindShown = (held?: string): MemoryKind | undefined =>
   NAMES.find(([name, address]) => held === name || held === address)?.[0]
+
+/** Whether a memory still says what it said when the person forgot it. One that changed since holds words they never saw. */
+export const saysTheSame = (then: MemoryText, now: MemoryText) => then.body.trim() === now.body.trim() && kindShown(then.kind) === kindShown(now.kind)
+
+/** What a kind is called on the screens, in the order they stand on the page. */
+export const KINDS: { kind: MemoryKind, name: string }[] = [
+  { kind: 'Preference', name: 'How you like things done' }, { kind: 'Person', name: 'People' }, { kind: 'Project', name: 'Projects' }, { kind: 'Fact', name: 'Facts' },
+]
+/** Memories under the name of their kind, the newest first. One without a kind stands last. */
+export function byKind<T extends { data: MemoryDetails }>(memories: T[]): { name: string, items: T[] }[] {
+  const sorted = [...memories].sort((a, b) => (b.data.learned ?? '').localeCompare(a.data.learned ?? ''))
+  return [...KINDS, { kind: undefined, name: 'Everything else' }]
+    .map(({ kind, name }) => ({ name, items: sorted.filter(({ data }) => kindShown(data.kind) === kind) })).filter(({ items }) => items.length)
+}
 
 /**
  * Keeps the kind picked here when the stored one did not change. A row from that older device copy has the address as

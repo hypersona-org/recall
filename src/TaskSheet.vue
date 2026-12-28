@@ -176,7 +176,8 @@ watch(comment, grow, { flush: 'post' })
 
 const linkLabel = (url: string) => { const pr = /\/pull\/(\d+)/.exec(url)?.[1]; return pr ? `#${pr}` : url.replace(/^https?:\/\//, '').slice(0, 40) }
 const isGitHub = (url: string) => /^https:\/\/(www\.)?github\.com\//.test(url)
-const key = (e: KeyboardEvent) => { if (e.key === 'Escape') emit('close') }
+// A window over the card, such as the search, closes first.
+const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) emit('close') }
 // The card opens at the end of the page, so the focus moves into it: Tab reaches its status next.
 const closeButton = ref<HTMLButtonElement>()
 onMounted(() => { grow(); addEventListener('keydown', key); closeButton.value?.focus({ preventScroll: true }) })

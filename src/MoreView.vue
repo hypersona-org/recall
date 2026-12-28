@@ -3,13 +3,14 @@
 import { computed } from 'vue'
 import Icon from './Icon.vue'
 import PageBar from './PageBar.vue'
-import { agentsAtWork, openProjects, savedState } from './places'
-import { tone, type Board } from './store'
+import { agentsOf } from './agents'
+import { openProjects, savedState } from './places'
+import { snapshot, tone, type Board } from './store'
 
 const props = defineProps<{ board: Board }>()
 defineEmits<{ persona: [], access: [], disconnect: [] }>()
 const projects = computed(() => openProjects(props.board.rows.projects.value, props.board.rows.tasks.value))
-const working = computed(() => agentsAtWork(props.board.rows.tasks.value))
+const working = computed(() => agentsOf(snapshot(props.board), props.board.waiting.value, props.board.toReview.value).filter((a) => a.group === 'Working now').length)
 </script>
 
 <template>

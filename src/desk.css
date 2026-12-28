@@ -1,0 +1,64 @@
+/* A page of panes side by side, each with its own bar and its own scroll: a list, what is open in it, and what goes with
+   that. For you, Agents, Lines and Memory use it. On a phone the list and what is open are two pages. */
+.on-phone { display: none; }
+.desk { display: grid; grid-template-columns: 392px minmax(0, 1fr) 376px; height: 100dvh; overflow: hidden; background: var(--card); line-height: 24px; }
+.desk > section, .desk > aside { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.desk > * > header { flex: none; display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+.desk > .main > header { padding: 0 48px; }
+.desk > * > .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.desk > aside { border-left: 1px solid var(--line); }
+:where(.desk) .small { font-size: 13.5px; line-height: 20px; color: var(--muted); }
+
+.desk .list { background: var(--wash); border-right: 1px solid var(--line); }
+.desk .list h3 { margin: 0; padding: 18px 24px 8px; font-size: 13.5px; line-height: 20px; font-weight: 600; color: var(--muted); }
+.desk .item { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); text-decoration: none; }
+.desk .list h3 + .item { border-top: 1px solid var(--line); }
+.desk .item > * { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.desk .item > .face { grid-column: 1; grid-row: 1 / 4; width: 28px; height: 28px; }
+.desk .item .from { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; white-space: nowrap; }
+.desk .item .what { font-weight: 500; }
+.desk a.item:hover { background: #fbfafd; }
+.desk .item[aria-current] { background: var(--card); }
+.desk .item[aria-current]::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--primary); }
+
+.desk .in { padding: 36px 48px 48px; max-width: 960px; }
+.desk .about { padding: 24px; }
+.desk .nothing { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; text-align: center; padding: 24px; overflow-wrap: anywhere; }
+.desk .nothing > * { flex: none; max-width: 100%; }
+.desk .nothing h1 { margin: 0; }
+.desk .nothing p { margin: 8px auto 24px; max-width: 44ch; color: var(--muted); }
+.desk .nothing .ghost { height: 40px; border-radius: 10px; padding: 0 16px; font-weight: 600; text-decoration: none; }
+
+/* A label over something in the pane beside, and a box of rows that open something. */
+.label-over { margin: 0 0 8px; font: 600 13.5px/20px var(--sans); letter-spacing: 0; color: var(--muted); }
+* + .label-over { margin-top: 28px; }
+.line-rows { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.line-row { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
+.line-rows > * + * { border-top: 1px solid var(--line); }
+a.line-row, button.line-row { cursor: pointer; }
+a.line-row:hover, button.line-row:hover { background: var(--tint); }
+.line-row .name { flex: 1; min-width: 0; font-weight: 500; }
+.line-row > svg { flex: none; }
+
+@media (max-width: 1500px) {
+  .desk { grid-template-columns: 320px minmax(0, 1fr); }
+  .desk > aside { display: none; }
+  .desk > * > header, .desk .item, .desk .list h3 { padding-left: 20px; padding-right: 20px; }
+  .desk > .main > header { padding: 0 32px; }
+  .desk .in { padding: 28px 32px 40px; }
+}
+@media (max-width: 1000px) { .desk { grid-template-columns: 260px minmax(0, 1fr); } .desk > .main > header, .desk .in { padding-left: 24px; padding-right: 24px; } }
+@media (max-width: 760px) {
+  .on-phone { display: block; }
+  .desk { display: block; height: auto; overflow: visible; }
+  .desk > * > .scroll { overflow: visible; }
+  .desk .list { background: none; border: 0; }
+  .desk .list > header { display: none; }
+  .desk.named .list { display: none; }
+  .desk .item { padding: 15px 16px; }
+  .desk .item[aria-current] { background: none; }
+  .desk .item[aria-current]::before { display: none; }
+  .desk .list h3 { padding: 16px 16px 8px; }
+  .desk .in { padding: 24px 16px; }
+  .desk .nothing { padding: 48px 16px; }
+}

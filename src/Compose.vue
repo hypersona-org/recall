@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import Icon from './Icon.vue'
 import Pick, { type Option } from './Pick.vue'
 import { choicesOf } from './choices'
 import { PRIORITIES } from './find'
 import type { TaskPriority } from './kinds/task'
-import { tone, type Board } from './store'
+import { projectsUsing, tone, type Board } from './store'
 import { wholeDay } from './text'
 
-export type Making = 'task' | 'project' | 'memory' | { decision: string } | { task: string } | { named: string }
+export type Making = 'task' | 'project' | 'memory' | { decision: string } | { task: string } | { named: string } | { for: string } | { line: string }
 
 const props = defineProps<{ board: Board, what: Making }>()
 const emit = defineEmits<{ close: [] }>()
@@ -17,15 +18,22 @@ onMounted(() => dialog.value?.showModal())
 const kind = computed(() => (typeof props.what === 'string' ? props.what : 'decision' in props.what ? 'decision' : 'task'))
 /** The project a new task or decision goes in, when it is made from a project page. */
 const inProject = computed(() => (typeof props.what === 'object' ? ('decision' in props.what ? props.what.decision : 'task' in props.what ? props.what.task : '') : ''))
+/** The line a new task follows, when it is given to one. */
+const line = computed(() => {
+  const what = props.what
+  return typeof what === 'object' && 'line' in what ? props.board.rows.lines.value.find((l) => l.key === props.board.lines.currentKey(what.line)) : undefined
+})
+/** A line with one project or one agent leaves nothing to choose there. */
+const only = <T>(all: T[] | undefined) => (all?.length === 1 ? all[0] : undefined)
 const TITLES = { task: 'New task', project: 'New project', memory: 'New memory', decision: 'Record a decision' }
 
 const name = ref(typeof props.what === 'object' && 'named' in props.what ? props.what.named : '')
 const text = ref('')
-const project = ref(inProject.value)
+const project = ref(inProject.value || (line.value && only(projectsUsing(props.board, line.value.key))?.key) || '')
 
 // A new task's details, each a chip like the ones of an open task.
 const { projects, labels, cycles, agents } = choicesOf(props.board)
-const who = ref<string>()
+const who = ref(typeof props.what === 'object' && 'for' in props.what ? props.what.for : only(line.value?.data.agents))
 const priority = ref<TaskPriority | undefined>('Medium')
 const cycle = ref(cycles.value.find((c) => c.now)?.key)
 const picked = ref<string[]>([])
@@ -62,6 +70,7 @@ function save() {
       name: name.value.trim(), status: 'Open', from: 'you', dateCreated: now(),
       ...(text.value.trim() ? { description: text.value.trim() } : {}),
       ...(project.value ? { project: project.value } : {}),
+      ...(line.value ? { line: line.value.key } : {}),
       ...(who.value ? { for: who.value } : {}),
       ...(priority.value ? { priority: priority.value } : {}),
       ...(cycle.value ? { cycle: cycle.value } : {}),
@@ -91,6 +100,7 @@ function save() {
   <dialog ref="dialog" class="compose" :class="{ long: picked.length > 3 }" aria-labelledby="compose-title" @close="emit('close')">
     <form @submit.prevent="save">
       <h2 id="compose-title">{{ TITLES[kind] }}</h2>
+      <p v-if="line" class="follows"><Icon name="lines" />It follows the line {{ line.data.name }}</p>
       <template v-if="kind === 'memory'">
         <label>What agents should know<textarea v-model="text" class="field" rows="3" required placeholder="Prefers appointments after 16:00 on weekdays"></textarea></label>
         <div class="side">
@@ -134,6 +144,7 @@ function save() {
 .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .side label { align-content: end; }
 .field { color: var(--fg); }
+.follows { display: flex; gap: 8px; align-items: center; margin: -6px 0 0; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips :deep(.chip) { height: 34px; padding: 0 13px; font-size: 13.5px; color: var(--fg); }
 /* The rows in the menu of the due date, over what a label in a dialog looks like. */

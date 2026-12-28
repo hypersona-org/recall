@@ -95,6 +95,8 @@ small { font-size: 13.5px; line-height: 20px; color: #a49dbf; }
 .me .menu { top: auto; right: auto; left: 0; bottom: calc(100% + 8px); }
 .top :deep(.menu) { top: calc(100% - 12px); right: auto; left: 0; }
 :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+/* In a low window a menu scrolls. */
+.side :deep(.menu) { max-height: calc(100dvh - 96px); overflow-y: auto; }
 .menu :is(a, button):focus-visible { outline-color: var(--primary); }
 @media (max-width: 1000px) {
   .side { padding: 0 8px 8px; }

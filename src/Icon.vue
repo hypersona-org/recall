@@ -19,6 +19,11 @@ const PATHS = {
   search: 'M11 4.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM16 16l4 4',
   plus: 'M12 5v14M5 12h14',
   filter: 'M4 7h16M7 12h10M10 17h4',
+  pen: 'M4 20h4L19 9l-4-4L4 16z',
+  steps: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  eye: 'M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z',
+  reply: 'M9 7l-5 5 5 5M4 12h11a5 5 0 015 5v1',
+  close: 'M6 6l12 12M18 6L6 18',
 } as const
 export type IconName = keyof typeof PATHS
 withDefaults(defineProps<{ name: IconName, size?: number }>(), { size: 18 })

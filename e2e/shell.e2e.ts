@@ -27,7 +27,7 @@ test.describe('on a computer', () => {
   test('the side navigation goes everywhere and marks where you are', async ({ page }) => {
     await page.goto('/?board=asking#/today')
     await expect(side(page).getByRole('link', { name: 'For you' })).toContainText('6')
-    for (const [link, title] of [['For you', LATE], ['Tasks', 'Tasks'], ['Agents', 'Agents'], ['Lines', 'Lines'], ['Memory', 'Memory'], ['Timeline', 'Timeline'], ['Invoices app', 'Invoices app']] as const) {
+    for (const [link, title] of [['For you', LATE], ['Tasks', 'Tasks'], ['Agents', 'codex'], ['Lines', 'Your first line'], ['Memory', 'Memory'], ['Timeline', 'Timeline'], ['Invoices app', 'Invoices app']] as const) {
       await side(page).getByRole('link', { name: link }).click()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
       await expect(side(page).getByRole('link', { name: link })).toHaveAttribute('aria-current', 'page')
@@ -154,10 +154,10 @@ test.describe('on a computer', () => {
       const pages = await page.evaluate((name) => {
         const { Project, Line } = (window as unknown as { board: Record<string, { insert(data: object): { key: string } }> }).board
         const made = { name, from: 'you', dateCreated: '2026-01-05T09:00:00Z' }
-        return [['project', Project!.insert({ ...made, stage: 'Building' }).key], ['line', Line!.insert({ ...made, purpose: 'Every spring', steps: '1. Look', agents: [], revision: 1 }).key]]
+        return [['project', Project!.insert({ ...made, stage: 'Building' }).key], ['line', Line!.insert({ ...made, purpose: 'Every spring', instructions: '1. Look', review: 'EveryResult', agents: [], revision: 1 }).key]]
       }, LONG)
       for (const [kind, key] of pages) {
-        await page.evaluate((to) => { location.hash = to }, `#/${kind}/${encodeURIComponent(key!)}`)
+        await page.evaluate((to) => { location.hash = to }, `#/${kind}/${encodeURIComponent(key!)}${kind === 'line' ? '?change' : ''}`)
         const bar = page.locator('.page-bar')
         await expect(bar.getByRole('heading', { level: 1 })).toHaveText(LONG)
         const buttons = await bar.getByRole('button').all()
@@ -169,8 +169,25 @@ test.describe('on a computer', () => {
         // The name keeps a part that says what it is.
         expect((await bar.getByRole('heading', { level: 1 }).boundingBox())!.width, kind).toBeGreaterThan(120)
       }
+      // The page of the line itself, under the same name.
+      await page.evaluate((to) => { location.hash = to }, `#/line/${encodeURIComponent(pages[1]![1]!)}`)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(LONG)
+      await expect(page.getByRole('button', { name: 'Give it a task' })).toBeInViewport({ ratio: 1 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     })
   }
+
+  test('the menus stay inside a low window', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 400 })
+    await page.goto('/?board=asking#/today')
+    for (const name of [/^New$/, /your persona$/]) {
+      await page.getByRole('button', { name }).filter({ visible: true }).click()
+      const { y, height } = (await page.getByRole('menu').boundingBox())!
+      expect(y).toBeGreaterThanOrEqual(0)
+      expect(y + height).toBeLessThanOrEqual(400)
+      await page.keyboard.press('Escape')
+    }
+  })
 
   for (const width of [770, 1000, 1024, 1440, 1920]) {
     test(`every page fits in a window of ${width} pixels`, async ({ page }) => {

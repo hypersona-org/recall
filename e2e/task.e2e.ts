@@ -188,4 +188,16 @@ test.describe('an open task', () => {
     await page.keyboard.press('Escape')
     await expect(card(page)).toHaveCount(0)
   })
+
+  test('stays open when Escape closes a window over it', async ({ page }) => {
+    await open(page)
+    await card(page).getByRole('button', { name: 'Close' }).focus()
+    await page.keyboard.press('/')
+    await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
+    await expect(card(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(card(page)).toHaveCount(0)
+  })
 })
