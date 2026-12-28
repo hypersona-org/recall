@@ -8,13 +8,15 @@ import type { Synced } from '@hypersona-org/sdk/sync'
 const { session } = real
 /** The app that wrote each update, as Hypersona would tell it. The person's own came through this app. */
 const WRITTEN: Record<string, string> = { 'https://pod.example/Update/4': 'https://claude.ai/oauth/client.json' }
+const BOARD = new URLSearchParams(location.search).get('board')
+if (BOARD === 'asking') WRITTEN['https://pod.example/Update/2'] = 'https://claude.ai/oauth/client.json'
 
 /** Set by a test: Hypersona cannot be reached for who wrote something. */
 declare global { interface Window { unreachable?: boolean } }
 
 export * from '../src/store'
 
-if (new URLSearchParams(location.search).has('board')) {
+if (BOARD !== null) {
   session.connection = () => ({ storage: 'https://pod.example/p/sam/storage', name: 'Sam' }) as ReturnType<typeof session.connection>
 }
 

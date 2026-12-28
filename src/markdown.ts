@@ -120,3 +120,22 @@ function items(lines: string[]): string[] {
   }
   return out
 }
+
+export interface Named { href: string, name?: string }
+
+const childrenOf = (block: Block): Inline[] => {
+  switch (block.is) {
+    case 'pre': return [block.text]
+    case 'quote': return block.of.flatMap(childrenOf)
+    case 'ul': case 'ol': return block.items.flat()
+    default: return block.of
+  }
+}
+/** The links in a text, each with the name the writer gave it. An address on its own has none. */
+export function linksIn(text: string): Named[] {
+  return markdown(text).flatMap(childrenOf).flatMap((it) => (typeof it !== 'string' && it.is === 'a'
+    ? [{ href: it.href, ...(/^https?:/i.test(it.text) ? {} : { name: it.text }) }] : []))
+}
+/** The words of a text on one line, without its marks. */
+export const plainText = (text: string) => markdown(text)
+  .map((block) => childrenOf(block).map((it) => (typeof it === 'string' ? it : it.text)).join('')).join(' ').replace(/\s+/g, ' ').trim()

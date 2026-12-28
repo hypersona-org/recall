@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AskCard from './AskCard.vue'
 import type { Making } from './Compose.vue'
 import FirstSteps from './FirstSteps.vue'
 import ReviewCard from './ReviewCard.vue'
@@ -44,11 +45,6 @@ const reviews = computed(() => props.board.rows.tasks.value
   .sort((a, b) => (a.data.dateModified ?? a.data.dateCreated).localeCompare(b.data.dateModified ?? b.data.dateCreated)))
 const expanded = ref<string>()
 const openKey = computed(() => (reviews.value.some((t) => t.key === expanded.value) ? expanded.value : reviews.value[0]?.key))
-/** Asks are about now, not about the hour they were asked, so they wait above the day. */
-const asks = computed(() => props.board.waiting.value.map((a) => ({
-  ask: a, where: projectName(props.board.rows.tasks.value.find((t) => t.key === a.data.task)?.data.project),
-})))
-
 // The planner is a time grid: an item sits at its minute, an event is as tall as it lasts, and items that would
 // overlap share the width in lanes.
 const HOUR = 80
@@ -128,12 +124,6 @@ function ask() {
   asked.value = true
 }
 const toggle = (key: string, done: boolean) => props.board.tasks.update(key, { status: done ? 'Open' : 'Done', dateModified: new Date().toISOString() })
-const optionsOf = (key: string) => {
-  const options = props.board.waiting.value.find((a) => a.key === key)?.data.options
-  return options?.length ? options : ['Yes', 'No']
-}
-/** Only the person answers an ask: the answer is its own kind. */
-const answer = (ask: string, text: string) => props.board.answers.insert({ ask, text, dateCreated: new Date().toISOString() })
 const KIND_TONE = { Event: 'sky', Task: 'green' }
 </script>
 
@@ -174,13 +164,9 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
       </div>
     </section>
     <aside v-if="!bare">
-      <section v-if="asks.length" class="card glass asks">
-        <header class="section asks-head"><h2>Waiting on you</h2><span class="muted">Agents may ask. Only you answer.</span></header>
-        <div v-for="{ ask: a, where } in asks" :key="a.key" class="ask-row">
-          <span class="who"><span class="face" :style="{ background: colour(a.data.from) }"></span><small class="muted"><span class="mono">{{ a.data.from }}</span>{{ where ? ` · ${where}` : '' }} · {{ clock(a.data.dateCreated) }}</small></span>
-          <b>{{ a.data.question }}</b>
-          <span class="choices"><button v-for="(o, n) in optionsOf(a.key)" :key="o" class="pillbtn" :class="n === 0 ? 'primary' : 'ghost'" type="button" @click="answer(a.key, o)">{{ o }}</button></span>
-        </div>
+      <section v-if="board.waiting.value.length" class="card glass asks">
+        <header class="section asks-head"><h2>Waiting on you</h2><a class="muted" href="#/you">Answer them one by one</a></header>
+        <div v-for="a in board.waiting.value" :key="a.key" class="ask-row"><AskCard :board="board" :ask="a" /></div>
       </section>
       <section class="card glass">
         <header class="section" style="display: flex; justify-content: space-between"><h2>Due today</h2><span class="muted">{{ due.length }}</span></header>
@@ -240,12 +226,8 @@ aside .section { padding-bottom: 6px; }
 aside p.row { margin: 0; }
 .asks .asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 14px; flex-wrap: wrap; }
 aside input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
-.asks-head span { font-size: 12.5px; }
-.ask-row { border-top: 1px solid var(--line); padding: 16px 24px 18px; display: grid; gap: 8px; }
-.ask-row .who { display: flex; gap: 8px; align-items: center; }
-.ask-row b { font-weight: 500; line-height: 1.45; }
-.ask-row small { font-size: 12.5px; }
-.ask-row .choices { margin-top: 2px; }
+.asks-head a { font-size: 13.5px; }
+.ask-row { border-top: 1px solid var(--line); padding: 16px 24px 18px; }
 .reviews { display: grid; gap: 16px; margin-bottom: 40px; }
 .review-head, .day-head { display: flex; align-items: baseline; gap: 12px; }
 .review-head span { font-size: 12.5px; }

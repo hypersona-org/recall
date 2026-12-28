@@ -3,10 +3,11 @@
 // to, then its activity in order (runs, comments and reviews). At the bottom a comment, or the review while a result
 // waits for one.
 import type { Row } from '@hypersona-org/sdk/sync'
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, watchEffect } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import Markdown from './Markdown.vue'
 import Pick, { type Option } from './Pick.vue'
 import Priority from './Priority.vue'
+import Question from './Question.vue'
 import { choicesOf } from './choices'
 import { drafts } from './drafts'
 import { PRIORITIES, taskNumber, whoHas } from './find'
@@ -15,7 +16,7 @@ import { MOVES, canMoveTo, moved, type MoveTo } from './moves'
 import { plan } from './several'
 import { CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, review, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
 import { wholeDay } from './text'
-import { notByYou, type Written } from './writers'
+import { useWritten } from './written'
 
 const props = defineProps<{ board: Board, task: Row<Task> }>()
 const emit = defineEmits<{ close: [], open: [string] }>()
@@ -24,6 +25,7 @@ const line = computed(() => lineOf(props.board, props.task.data.line))
 const runs = computed(() => runsOf(props.board, props.task.key))
 const run = computed(() => runs.value.at(-1))
 const link = computed(() => safeLink(run.value?.data.link))
+const asks = computed(() => props.board.waiting.value.filter((a) => a.data.task === props.task.key))
 const where = computed(() => column(props.task, props.board.waiting.value))
 /** The same moves as dragging a card, for touch and the keyboard. An ask or a result waits for its own answer instead. */
 const move = (to: MoveTo) => { if (to !== where.value) props.board.tasks.update(props.task.key, moved(to)) }
@@ -115,44 +117,10 @@ const when = (iso: string) => { const past = ago(iso); return past.endsWith('ago
 // An agent can sign a comment as the person. Hypersona knows through which app each was written, so the card asks it for
 // what is signed as the person, and says so when that was another app.
 const signed = computed(() => [
-  ...(props.task.data.from === 'you' && props.task.resource ? [{ key: 'made', resource: props.task.resource, text: '' }] : []),
+  ...(props.task.data.from === 'you' && props.task.resource ? [{ key: 'made', resource: props.task.resource, text: '', madeOnly: true }] : []),
   ...commentsOn(props.board, props.task.key).flatMap((c) => (c.data.from === 'you' && c.resource ? [{ key: c.key, resource: c.resource, text: c.data.text }] : [])),
 ])
-const written = shallowRef(new Map<string, Written>())
-const asked = new Set<string>()
-/** How long to wait after a check that failed, longer each time. */
-const FIRST_WAIT = 5_000
-const LONGEST_WAIT = 60_000
-let wait = FIRST_WAIT
-let retry: ReturnType<typeof setTimeout> | undefined
-let closed = false
-function later() {
-  if (closed || retry !== undefined) return
-  retry = setTimeout(() => { retry = undefined; check() }, wait)
-  wait = Math.min(wait * 2, LONGEST_WAIT)
-}
-const check = () => signed.value.forEach(async ({ key, resource, text }) => {
-  // Again when the text changed: that can be another app too.
-  const version = JSON.stringify([key, text])
-  if (asked.has(version)) return
-  asked.add(version)
-  let authors
-  try {
-    authors = await props.board.writers(resource)
-  } catch {
-    // Without a connection, say. Until it is known the name stands without a mark, so it is asked again.
-    asked.delete(version)
-    later()
-    return
-  }
-  // Agents change a task as they work on it, so for the task only who made it counts.
-  const by = notByYou(key === 'made' ? { created: authors.created } : authors, CLIENT_ID)
-  if (by) written.value = new Map(written.value).set(key, by)
-})
-watch(signed, check, { immediate: true })
-const online = () => { wait = FIRST_WAIT; check() }
-onMounted(() => addEventListener('online', online))
-onUnmounted(() => { closed = true; clearTimeout(retry); removeEventListener('online', online) })
+const written = useWritten(props.board.writers, CLIENT_ID, signed)
 /** Who an entry is from, as far as Hypersona can tell. */
 const writer = (e: Entry) => written.value.get(e.key)?.by ?? e.who
 const isYou = (e: Entry) => writer(e) === 'you'
@@ -234,6 +202,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
       </dl>
     </header>
     <div class="scroll">
+    <section v-for="a in asks" :key="a.key" class="asks" aria-label="Question"><Question :board="board" :ask="a" @give="board.answering.give($event)" @task="emit('open', $event)" /></section>
     <section v-if="task.data.description" class="about" aria-label="Description"><Markdown :text="task.data.description" /></section>
     <section v-if="linked.length || pulls.length" class="links" aria-label="Linked">
       <button v-for="l in linked" :key="l.how + l.task.key" type="button" @click="emit('open', l.task.key)"><small>{{ l.how }}</small><i class="dot" :style="{ background: l.dot }"></i><span class="num muted">{{ taskNumber(l.task.data.number, board.prefix.value) }}</span><span class="title">{{ l.task.data.name }}</span></button>
@@ -330,6 +299,9 @@ h2 { font: 400 30px/1.15 var(--serif); margin: 0; overflow-wrap: anywhere; }
 .date { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 12px; font-size: 13.5px; }
 .date input { border: 1px solid var(--line); border-radius: 9px; background: none; padding: 4px 8px; }
 .about { padding: 4px 28px 20px; font-size: 14.5px; line-height: 1.6; }
+.asks { margin: 0 28px 24px; padding: 20px 20px 24px; border: 1px solid var(--line); border-radius: 16px; background: #fbfafd; }
+.asks :deep(h1) { font-size: 18px; line-height: 26px; letter-spacing: -0.012em; }
+.asks :deep(.box) { margin-top: 20px; }
 .links { margin: 0 28px 14px; border: 1px solid #efedf3; border-radius: 16px; overflow: hidden; }
 .links > * { display: grid; grid-template-columns: 84px 8px auto minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; box-sizing: border-box; padding: 10px 14px; border: 0; background: none; color: inherit; font-size: 13px; text-align: left; text-decoration: none; cursor: pointer; }
 .links > :hover { background: #fbfafd; }
@@ -383,6 +355,7 @@ h2 { font: 400 30px/1.15 var(--serif); margin: 0; overflow-wrap: anywhere; }
   .still { height: 36px; font-size: 13.5px; }
   .about { padding: 4px 18px 18px; }
   .links { margin: 0 18px 12px; }
+  .asks { margin: 0 18px 18px; padding: 16px; }
   .links > * { grid-template-columns: 74px 8px auto minmax(0, 1fr); padding: 12px; }
   .dock { padding-bottom: calc(env(safe-area-inset-bottom) + 24px); }
   .ticks { flex-direction: column; align-items: flex-start; gap: 10px; }

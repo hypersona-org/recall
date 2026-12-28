@@ -1,7 +1,8 @@
 // Recall's data: the board kinds (projects, tasks, updates, asks, answers, decisions), memories and calendar events,
 // all in the person's own Hypersona. Agents write the same kinds over MCP, so the board is shared with them.
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
-export { memoryText, safeLink } from './text'
+export { memoryText, moment, safeLink } from './text'
+import { answering, type Answering } from './answering'
 import { linkTargets, safeLink } from './text'
 import { OAuthError, OAuthSession, bearerFetch, compatibleWith, createClient, type Authors } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
@@ -85,6 +86,8 @@ export interface Board {
   }
   /** Asks the person has not answered yet. */
   waiting: ComputedRef<Row<Ask>[]>
+  /** How the person answers an ask. An answer is written after a few seconds, so they can take it back. */
+  answering: Answering
   pending: ShallowRef<number>
   live: ShallowRef<boolean>
   /** Whether the rows can be shown yet: `all` once every kind was read, `some` when a kind could not be read. */
@@ -215,12 +218,21 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   all.forEach((s) => s.onStatus(status))
   addEventListener('online', () => { [...all, ...sorting].forEach((s) => s.retryNow()); void numbering.retry(); status() })
 
+  const isAnswered = (ask: string) => rows.answers.value.some((a) => a.data.ask === ask)
+  const answered = answering((ask, text) => {
+    // Another device can have answered in those seconds.
+    if (!isAnswered(ask)) answers.insert({ ask, text, dateCreated: new Date().toISOString() })
+  })
+  // A page that is left may not come back, so what is held is written then.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) answered.settle() })
+  addEventListener('pagehide', () => answered.settle())
+
   const waiting = computed(() => {
     // Only an Answer clears an ask. Agents may write a Decision that names an ask it settles, and decidedBy is a name
     // the client writes, so a Decision alone must not take an ask off the person's list.
-    const answered = new Set(rows.answers.value.map((a) => a.data.ask))
+    const done = new Set([...rows.answers.value.map((a) => a.data.ask), ...answered.held.value.map((a) => a.ask)])
     return rows.asks.value
-      .filter((a) => !answered.has(a.key))
+      .filter((a) => !done.has(a.key))
       .sort((a, b) => b.data.dateCreated.localeCompare(a.data.dateCreated))
   })
 
@@ -229,7 +241,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     name: connection.name ?? 'Personal',
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
-    rows, waiting, pending, live, loaded, prefix, sortingRefused,
+    rows, waiting, answering: answered, pending, live, loaded, prefix, sortingRefused,
     addTask: (task) => numbering.give(tasks.insert(task).key),
     describe(iri) {
       let found = described.get(iri)

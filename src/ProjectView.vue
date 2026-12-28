@@ -164,7 +164,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
 
         <section v-if="asks.length" class="card">
           <header class="section"><h2>Waiting on you</h2></header>
-          <div class="rows"><div v-for="a in asks" :key="a.key" class="row"><AskCard class="grow" :board="board" :ask="a" compact /></div></div>
+          <div class="rows"><div v-for="a in asks" :key="a.key" class="row"><AskCard class="grow" :board="board" :ask="a" /></div></div>
         </section>
 
         <section class="card">
