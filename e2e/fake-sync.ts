@@ -149,6 +149,7 @@ function memory<T>(name: string): Synced<T> {
   const changed = () => listeners.forEach((listener) => listener())
   const listen = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener) }
   let made = 0
+  const moved = new Map<string, string>()
   const add = (data: T) => {
     const key = address(`${name}/${++made}`)
     const row = { key, resource: key, data } as Row<T>
@@ -183,7 +184,16 @@ function memory<T>(name: string): Synced<T> {
       queueMicrotask(changed)
     },
     remove(key: string) { rows.delete(key); queueMicrotask(changed) },
-    currentKey: (key: string) => key,
+    currentKey: (key: string) => moved.get(key) ?? key,
+    /** For tests: the row was new until now, and gets the address it is stored under as its key. */
+    stored(key: string) {
+      const now = `${key}-stored`
+      moved.set(key, now)
+      const all = [...rows.values()]
+      rows.clear()
+      all.forEach((row) => { const next = row.key === key ? { ...row, key: now, resource: now } : row; rows.set(next.key, next) })
+      queueMicrotask(changed)
+    },
     status: () => 'synced',
     pending: () => 0,
     onStatus: listen,

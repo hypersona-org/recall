@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What the agents know about the person, by kind. The one that is open stands beside the list, and has a page of its own
 // on a phone.
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import type { Making } from './Compose.vue'
 import Icon from './Icon.vue'
 import OneMemory from './OneMemory.vue'
@@ -12,6 +12,16 @@ const props = defineProps<{ board: Board, memoryKey?: string }>()
 defineEmits<{ make: [Making] }>()
 const groups = computed(() => byKind(props.board.rows.memories.value))
 const open = computed(() => (props.memoryKey ? props.board.rows.memories.value.find((m) => m.key === props.board.memories.currentKey(props.memoryKey!)) : undefined))
+/** What the pane goes by. A new memory gets another key once it is stored, and what is typed in it must not start over then. */
+const pane = shallowRef<string>()
+watch(() => open.value?.key, (key) => { if (!pane.value || props.board.memories.currentKey(pane.value) !== key) pane.value = key }, { immediate: true, flush: 'sync' })
+/** The memory that is still there although the person forgot it. Opening it is how they see that. */
+const kept = shallowRef<string>()
+watch(() => props.memoryKey && props.board.answering.unsent.value.find((one) => one.forget && props.board.memories.currentKey(one.key) === props.board.memories.currentKey(props.memoryKey!)), (one) => {
+  if (!one) return
+  kept.value = props.memoryKey
+  props.board.answering.forget(one)
+}, { immediate: true })
 const link = (key: string) => `#/memory/${encodeURIComponent(key)}`
 const page = ref<HTMLElement>()
 function close() {
@@ -50,7 +60,7 @@ watch(() => open.value?.key, async (key) => {
       <!-- On a phone the list and its heading are not there. -->
       <h1 class="sr-only on-phone">This memory</h1>
       <header><h2 class="grow">This memory</h2><button class="close" type="button" aria-label="Close" @click="close"><Icon name="close" /></button></header>
-      <div class="scroll"><OneMemory :key="open.key" class="about" :board="board" :memory="open" @close="close" /></div>
+      <div class="scroll"><OneMemory :key="pane" class="about" :board="board" :memory="open" :kept="!!kept && kept === memoryKey" @close="close" /></div>
     </aside>
   </div>
 </template>
@@ -90,7 +100,8 @@ watch(() => open.value?.key, async (key) => {
   .named .all { display: none; }
   .all .scroll { padding: 0 0 24px; }
   .intro, .all h2 { padding-left: 16px; padding-right: 16px; }
-  .memory { padding: 14px 16px; gap: 4px 6px; grid-template-columns: auto minmax(0, 1fr); }
+  .memory { padding: 14px 16px; gap: 4px 6px; grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr); }
+  .words { grid-column: 1 / 4; }
   .memory[aria-current] { background: none; }
   .when::before { content: '· '; }
   .desk .about { padding: 20px 16px; }

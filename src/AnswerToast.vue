@@ -11,8 +11,13 @@ import type { Board } from './store'
 const props = defineProps<{ board: Board, open?: boolean }>()
 const emit = defineEmits<{ undone: [Held] }>()
 const last = computed(() => props.board.answering.held.value.at(-1))
-/** Words the agent did not get, until the person has seen that. */
-const unsent = computed(() => props.board.answering.unsent.value.find((one) => one.unsent === 'new'))
+/** Words the agent did not get, or a memory that is still there, until the person has seen that. */
+const unsent = computed(() => {
+  const one = props.board.answering.unsent.value.find(({ unsent }) => unsent === 'new')
+  if (!one) return undefined
+  const at = encodeURIComponent(one.key)
+  return one.forget ? { says: `Not forgotten, because it changed: “${one.text}”`, href: `#/memory/${at}` } : { says: `Not sent to ${one.to}: “${one.typed.trim()}”`, href: `#/review/${at}` }
+})
 const says = computed(() => {
   if (!last.value) return ''
   const { to, text, verdict, forget } = last.value
@@ -38,8 +43,8 @@ onUnmounted(() => removeEventListener('keydown', press))
       <button type="button" @click="undo">Undo<kbd aria-hidden="true">Z</kbd></button>
     </div>
     <div v-else-if="unsent" class="toast">
-      <span class="cut">Not sent to {{ unsent.to }}: “{{ unsent.typed.trim() }}”</span>
-      <a :href="`#/review/${encodeURIComponent(unsent.key)}`">See</a>
+      <span class="cut">{{ unsent.says }}</span>
+      <a :href="unsent.href">See</a>
     </div>
   </div>
 </template>

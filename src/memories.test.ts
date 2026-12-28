@@ -3,7 +3,7 @@ import { openFileSync, type FileData, type SyncOptions } from '@hypersona-org/sd
 import type { StorageAdapter } from '@tanstack/offline-transactions'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { MemoryDetails } from './kinds/memoryDetails'
-import { byKind, kindShown, memoryFile, pickedKind, type MemoryKind } from './memories'
+import { byKind, kindShown, memoryFile, pickedKind, saysTheSame, type MemoryKind } from './memories'
 
 const KIND = 'https://hypersona.org/ns/notes#memoryKind'
 const FACT = 'https://hypersona.org/ns/notes#Fact'
@@ -72,6 +72,14 @@ describe('memories', () => {
     outbox = new Device()
     version = 1
     metadata = `<${FILE}> <http://purl.org/dc/terms/conformsTo> <${memoryFile.iri}> ; <${KIND}> <${FACT}> .`
+  })
+
+  it('tells whether a memory changed since the person forgot it', () => {
+    const then = { body: 'Noor pays.', kind: 'Fact' }
+    expect(saysTheSame(then, { body: 'Noor pays.\n', kind: FACT })).toBe(true)
+    expect(saysTheSame(then, { body: 'Noor pays, but not in May.', kind: 'Fact' })).toBe(false)
+    expect(saysTheSame(then, { body: 'Noor pays.', kind: 'Person' })).toBe(false)
+    expect(saysTheSame(then, { body: 'Noor pays.' })).toBe(false)
   })
 
   it('reads a kind by its name, and writes the address it stands for', async () => {

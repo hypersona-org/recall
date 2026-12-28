@@ -3,21 +3,35 @@
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, ref } from 'vue'
 import RowList from './RowList.vue'
-import { drafts } from './drafts'
+import { draftOf, drafts } from './drafts'
 import { KINDS, kindShown, type MemoryKind } from './memories'
 import { colour, isToday, memoryText, moment, type Board } from './store'
 
-const props = defineProps<{ board: Board, memory: Row<{ body: string, kind?: string, about?: string, writer?: string, learned?: string }> }>()
+const props = defineProps<{ board: Board, memory: Row<{ body: string, kind?: string, about?: string, writer?: string, learned?: string }>, kept?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 /** What the person is typing. It stays when they look at another memory first. */
-const draft = `memory ${props.memory.key}`
+const draft = draftOf('memory', props.memory.key, props.board.memories.currentKey)
+/** What the memory said when they began, to tell when it changes under their hands. */
+const before = `${draft} before`
 const typed = ref(drafts.get(draft))
-const text = computed({ get: () => typed.value ?? props.memory.data.body, set: (value) => { typed.value = value; saved.value = false; drafts.set(draft, value) } })
+const text = computed({
+  get: () => typed.value ?? props.memory.data.body,
+  set: (value) => {
+    if (typed.value === undefined) drafts.set(before, props.memory.data.body)
+    typed.value = value
+    saved.value = false
+    drafts.set(draft, value)
+  },
+})
+const meanwhile = computed(() => {
+  const now = props.memory.data.body.trim()
+  return typed.value !== undefined && drafts.get(before)?.trim() !== now && typed.value.trim() !== now
+})
 const kind = computed(() => kindShown(props.memory.data.kind))
 const picked = ref<MemoryKind>()
 const saved = ref(false)
 const changed = computed(() => !!text.value.trim() && (text.value.trim() !== props.memory.data.body.trim() || (!!picked.value && picked.value !== kind.value)))
-function reset() { typed.value = undefined; picked.value = undefined; drafts.delete(draft) }
+function reset() { typed.value = undefined; picked.value = undefined; drafts.delete(draft); drafts.delete(before) }
 function save() {
   if (!changed.value) return
   const to = picked.value ?? kind.value
@@ -28,7 +42,8 @@ function save() {
 const lines = computed(() => props.board.rows.lines.value.filter((l) => l.data.context?.includes(props.memory.key))
   .map((l) => ({ key: l.key, name: l.data.name, icon: 'lines' as const, href: `#/line/${encodeURIComponent(l.key)}` })))
 function forget() {
-  props.board.answering.give({ key: props.memory.key, to: '', text: memoryText(props.memory.data.body).title, typed: '', forget: true })
+  const { body, kind } = props.memory.data
+  props.board.answering.give({ key: props.memory.key, to: '', text: memoryText(body).title, typed: '', forget: { body, kind } })
   emit('close')
 }
 const about = computed(() => (!props.memory.data.about || props.memory.data.about === 'you' ? 'You' : props.memory.data.about))
@@ -36,8 +51,10 @@ const about = computed(() => (!props.memory.data.about || props.memory.data.abou
 
 <template>
   <form @submit.prevent="save">
+    <p v-if="kept" class="note" role="status">You forgot this, but it changed before it was deleted. Forget it again if you still want to.</p>
     <div class="edit">
       <textarea v-model="text" rows="4" aria-label="What agents should know" @keydown.meta.enter.prevent="save" @keydown.ctrl.enter.prevent="save"></textarea>
+      <p v-if="meanwhile" class="note inside" role="status">It changed while you were typing. It now says: “{{ memory.data.body.trim() }}” Save puts your words in its place.</p>
       <div class="tools">
         <button class="primary" type="submit" :aria-disabled="!changed || undefined">Save</button>
         <button v-if="changed || typed !== undefined" class="cancel" type="button" @click="reset">Cancel</button>
@@ -77,4 +94,6 @@ select { appearance: none; min-width: 0; max-width: calc(100% + 16px); margin: -
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='%235d5872' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M1.5 3.5L5 7l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 7px center; }
 select:hover { background-color: var(--tint); }
 p { margin: 28px 0 14px; }
+.note { margin: 0 0 16px; font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--amber); overflow-wrap: anywhere; white-space: pre-line; }
+.inside { margin: 0; padding: 0 16px 14px; }
 </style>

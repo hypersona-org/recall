@@ -61,7 +61,7 @@ const context = computed(() => (line.value?.data.context ?? []).map((href) => ({
             <li>
               <i class="tile"><Icon name="check" /></i>
               <h2>A result must pass these checks</h2>
-              <ul v-if="line.data.checks?.length" class="line-rows"><li v-for="c in line.data.checks" :key="c" class="line-row"><span class="mark t-slate"><Icon name="check" :size="14" /></span>{{ c }}</li></ul>
+              <ul v-if="line.data.checks?.length" class="line-rows"><li v-for="c in line.data.checks" :key="c" class="line-row"><span class="mark t-slate"><Icon name="check" :size="14" /></span><span class="check">{{ c }}</span></li></ul>
               <p v-else class="muted">No checks yet.</p>
             </li>
             <li>
@@ -108,6 +108,7 @@ const context = computed(() => (line.value?.data.context ?? []).map((href) => ({
 .spec svg { flex: none; color: var(--violet); }
 .spec b { font-weight: 500; }
 .path .line-row { min-height: 46px; }
+.check { min-width: 0; padding: 10px 0; overflow-wrap: anywhere; }
 .mark { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; }
 .steps :deep(ol) { list-style: none; padding: 0; margin: 0; counter-reset: step; }
 .steps :deep(ol li) { counter-increment: step; position: relative; padding-left: 24px; margin: 0 0 6px; }

@@ -10,7 +10,7 @@ import { BASE, memoryText, openWith, type Attachment, type Board } from './store
 
 const props = defineProps<{ board: Board, links: Named[] }>()
 defineEmits<{ task: [string] }>()
-type Shown = { key: string, name: string, where: string, kind: LinkKind | 'task' | 'memory' | 'save', href?: string, attachment?: Attachment }
+type Shown = { key: string, name: string, where: string, kind: LinkKind | 'task' | 'memory' | 'save', href?: string, attachment?: Attachment, gone?: true }
 
 const own = (href: string) => href.startsWith(`${BASE}/p/`)
 const described = shallowRef(new Map<string, Attachment>())
@@ -25,6 +25,7 @@ const rows = computed(() => props.links.flatMap(({ href, name }): Shown[] => {
   if (memory) return [{ key: href, name: name ?? memoryText(memory.data.body).title, where: 'Memory', kind: 'memory', href: `#/memory/${encodeURIComponent(href)}` }]
   if (own(href)) {
     const attachment = described.value.get(href)
+    if (attachment?.gone) return [{ key: href, name: name ?? attachment.title, where: 'Hypersona', kind: 'page', gone: true }]
     const app = attachment && openWith(attachment)[0]
     if (!attachment) return [{ key: href, name: name ?? '…', where: 'Hypersona', kind: 'page' }]
     return [{ key: href, name: name ?? attachment.title, where: app?.name ?? 'Save a copy', kind: app ? 'page' : 'save', href: app?.href, attachment }]
@@ -39,7 +40,7 @@ const save = (a: Attachment) => props.board.download(a).catch(() => undefined)
 <template>
   <div v-if="rows.length || $slots.default" class="link-rows">
     <slot />
-    <component :is="row.href ? 'a' : 'button'" v-for="row in rows" :key="row.key" :type="row.href ? undefined : 'button'" :href="row.href" :target="away(row) ? '_blank' : undefined"
+    <component :is="row.href ? 'a' : row.gone ? 'div' : 'button'" v-for="row in rows" :key="row.key" :type="row.href || row.gone ? undefined : 'button'" :href="row.href" :target="away(row) ? '_blank' : undefined"
       :rel="away(row) ? 'noopener noreferrer' : undefined" :title="away(row) ? row.href : undefined" @click="row.kind === 'task' ? $emit('task', row.key) : row.kind === 'save' && row.attachment ? save(row.attachment) : undefined">
       <span class="kind" :class="row.kind">
         <svg v-if="row.kind === 'figma'" width="15" height="21" viewBox="0 0 16 24" aria-hidden="true"><path fill="#f24e1e" d="M4 0h4v8H4a4 4 0 010-8z" /><path fill="#ff7262" d="M8 0h4a4 4 0 010 8H8z" /><path fill="#a259ff" d="M4 8h4v8H4a4 4 0 010-8z" /><circle cx="12" cy="12" r="4" fill="#1abcfe" /><path fill="#0acf83" d="M4 16h4v4a4 4 0 11-4-4z" /></svg>
@@ -48,7 +49,7 @@ const save = (a: Attachment) => props.board.download(a).catch(() => undefined)
         <Icon v-else :name="row.kind" :size="20" />
       </span>
       <span class="name">{{ row.name }}</span><span class="where" :class="{ host: row.kind === 'page' }"><bdi>{{ row.where }}</bdi></span>
-      <Icon class="go" :name="away(row) ? 'out' : row.kind === 'save' ? 'save' : 'next'" :size="16" />
+      <Icon v-if="!row.gone" class="go" :name="away(row) ? 'out' : row.kind === 'save' ? 'save' : 'next'" :size="16" />
     </component>
   </div>
 </template>
@@ -60,6 +61,7 @@ const save = (a: Attachment) => props.board.download(a).catch(() => undefined)
 .link-rows > :is(a, button):hover { background: var(--tint); }
 .kind { width: 20px; display: grid; place-items: center; flex: none; color: var(--violet); }
 .kind.chat { color: #c2562e; } .kind.github { color: #1f1b2e; } .kind.task, .kind.save { color: var(--muted); }
+.link-rows > div { cursor: default; color: var(--muted); }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .where { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13.5px; }
 /* Cut at its start: the end of a host says whose site it is. */

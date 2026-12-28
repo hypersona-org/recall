@@ -8,6 +8,9 @@ test.afterEach(() => { expect(errors).toEqual([]) })
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
 const address = (name: string) => encodeURIComponent(`https://pod.example/${name}`)
 const MAIL = 'Start a mail with what the customer has to do.'
+type Kept = { rows: { toArray: { key: string, data: unknown }[] }, update(key: string, data: unknown): void, stored(key: string): void }
+/** Somebody else changes a row, such as an agent. */
+const change = (page: Page, kind: string, name: string, data: unknown) => page.evaluate(([kind, key, data]) => (window as unknown as { board: Record<string, Kept> }).board[kind as string]!.update(key as string, data), [kind, decodeURIComponent(address(name)), data])
 /** What the board holds of a kind. */
 const held = <T>(page: Page, kind: string) => page.evaluate((name) => (window as unknown as { board: Record<string, { rows: { toArray: { data: unknown }[] } }> }).board[name]!.rows.toArray.map((row) => row.data), kind) as Promise<T[]>
 
@@ -129,6 +132,77 @@ test.describe('on a computer', () => {
     await expect(page.getByRole('link', { name: /^Noor pays/ })).toBeVisible()
     await expect(page.getByRole('link', { name: new RegExp(`^${MAIL}`) })).toHaveCount(0)
     await expect.poll(async () => (await held(page, 'Memory')).length).toBe(5)
+  })
+
+  test('a memory that changed after it was forgotten stays, and says so', async ({ page }) => {
+    const start = new Date('2026-02-03T11:00:00')
+    await page.clock.install({ time: start })
+    await page.goto(`/?board=crew#/memory/${address('Memory/2')}`)
+    await expect(page.getByRole('button', { name: 'Forget this' })).toBeVisible()
+    await page.clock.pauseAt(new Date(start.getTime() + 60_000))
+    await page.getByRole('button', { name: 'Forget this' }).click()
+    await change(page, 'Memory', 'Memory/2', { body: 'Start a mail with the name of the customer.' })
+    await page.clock.runFor(9000)
+    expect(await held(page, 'Memory')).toHaveLength(6)
+    const says = page.getByRole('status').filter({ hasText: `Not forgotten, because it changed: “${MAIL}”` })
+    await expect(says).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Start a mail with the name/ })).toBeVisible()
+    await says.getByRole('link', { name: 'See' }).click()
+    await expect(page.getByRole('textbox')).toHaveValue('Start a mail with the name of the customer.')
+    await expect(page.getByText('You forgot this, but it changed before it was deleted.')).toBeVisible()
+    await expect(says).toHaveCount(0)
+    await page.getByRole('button', { name: 'Forget this' }).click()
+    await page.clock.runFor(9000)
+    expect(await held(page, 'Memory')).toHaveLength(5)
+  })
+
+  test('what is typed in a new memory stays when Hypersona stores it, with the keyboard in it', async ({ page }) => {
+    await page.goto(`/?board=crew#/memory/${address('Memory/3')}`)
+    const box = page.getByRole('complementary', { name: 'This memory' }).getByRole('textbox')
+    await box.fill('Noor pays, but')
+    const stored = (key: string) => page.evaluate((key) => (window as unknown as { board: Record<string, Kept> }).board.Memory!.stored(key), key)
+    await stored('https://pod.example/Memory/3')
+    await expect(page.locator('[data-memory$="Memory/3-stored"]')).toHaveCount(1)
+    await expect(box).toBeFocused()
+    await page.keyboard.type(' not in May.')
+    await expect(box).toHaveValue('Noor pays, but not in May.')
+    // Also when it is stored while another one is open.
+    await page.getByRole('link', { name: /^The shop opens/ }).click()
+    await box.fill('The shop opens on a Friday.')
+    await page.getByRole('link', { name: /^Noor pays/ }).click()
+    await expect(box).toHaveValue('Noor pays, but not in May.')
+    await stored('https://pod.example/Memory/4')
+    await page.getByRole('link', { name: /^The shop opens/ }).click()
+    await expect(box).toHaveValue('The shop opens on a Friday.')
+    await page.getByRole('button', { name: 'Save' }).click()
+    expect((await held<{ body: string }>(page, 'Memory')).map((one) => one.body)).toContain('The shop opens on a Friday.')
+  })
+
+  test('a memory that changes while the person types says so', async ({ page }) => {
+    await page.goto(`/?board=crew#/memory/${address('Memory/3')}`)
+    const one = page.getByRole('complementary', { name: 'This memory' })
+    await one.getByRole('textbox').fill('Noor pays, but not in May.')
+    await expect(one.getByText('It changed while you were typing.')).toHaveCount(0)
+    await change(page, 'Memory', 'Memory/3', { body: 'Noor pays every invoice.' })
+    await expect(one.getByText('It changed while you were typing. It now says: “Noor pays every invoice.”')).toBeVisible()
+    await expect(one.getByRole('textbox')).toHaveValue('Noor pays, but not in May.')
+    await one.getByRole('button', { name: 'Cancel' }).click()
+    await expect(one.getByRole('textbox')).toHaveValue('Noor pays every invoice.')
+    await expect(one.getByText('It changed while you were typing.')).toHaveCount(0)
+  })
+
+  test('a line says when something it uses is not there any more, and keeps its page as wide as the window', async ({ page }) => {
+    await page.route('https://app.hypersona.org/p/**', (route) => route.fulfill({ status: 404 }))
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.goto(`/?board=crew#/line/${address('Line/1')}`)
+    await change(page, 'Line', 'Line/1', { context: ['https://app.hypersona.org/p/one/r/two'], checks: ['a'.repeat(200)] })
+    await expect(page.getByText('No longer there')).toBeVisible()
+    const cut = () => page.evaluate(() => [...document.querySelectorAll('main *')].filter((one) => one.getBoundingClientRect().right > innerWidth + 1).length)
+    expect(await cut()).toBe(0)
+    await page.goto(`/?board=crew#/line/${address('Line/1')}?change`)
+    await expect(title(page)).toBeVisible()
+    await change(page, 'Line', 'Line/1', { checks: ['a'.repeat(200)] })
+    expect(await cut()).toBe(0)
   })
 
   for (const width of [1920, 1440, 1100, 820]) {

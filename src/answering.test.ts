@@ -35,6 +35,19 @@ describe('answering', () => {
     expect(box.undo()).toBeUndefined()
   })
 
+  it('leaves what can not be done any more for the person to see, until they have seen it', () => {
+    const kept: string[] = []
+    const box = answering(() => undefined, { keep: () => {}, drop: (key) => { kept.push(key) } })
+    box.give({ key: 'm', to: '', text: 'Noor pays', typed: '', forget: { body: 'Noor pays' } })
+    vi.advanceTimersByTime(UNDO_MS)
+    expect(box.held.value).toEqual([])
+    expect(box.unsent.value).toMatchObject([{ key: 'm', unsent: 'new', forget: { body: 'Noor pays' } }])
+    expect(kept).toEqual([])
+    box.forget(box.unsent.value[0]!)
+    expect(box.unsent.value).toEqual([])
+    expect(kept).toEqual(['m'])
+  })
+
   it('takes back the last of several, and each keeps its own time', () => {
     const { written, box } = start()
     box.give(answer('a'))

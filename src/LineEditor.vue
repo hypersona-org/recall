@@ -161,7 +161,7 @@ function save() {
 .purpose { display: block; width: 100%; border: 0; outline: 0; background: none; font-size: 16px; color: var(--muted); padding: 2px 0; resize: none; field-sizing: content; overflow: hidden; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
 .main, aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; overflow-wrap: anywhere; }
-.part { padding: 22px 24px; display: grid; gap: 14px; }
+.part { padding: 22px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .part h2 span { letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 13.5px; }
 .ref { display: flex; gap: 12px; align-items: center; }
 .ref b { display: block; font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

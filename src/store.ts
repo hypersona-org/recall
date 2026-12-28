@@ -21,7 +21,7 @@ import { reviewShape, type Review } from './kinds/review'
 import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
-import { memoryFile, pickedKind } from './memories'
+import { memoryFile, pickedKind, saysTheSame } from './memories'
 import { runsOn } from './foryou'
 import { lastPart } from './links'
 import { notesIn } from './notes'
@@ -119,6 +119,8 @@ export interface Attachment {
   title: string
   kind?: keyof typeof FILE_KINDS
   mediaType?: string
+  /** It was deleted, or Recall may not read it. */
+  gone?: true
 }
 
 /** How long an answer's note stays after its write was sent or put in line. */
@@ -254,8 +256,13 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   }
   const write = (one: Held) => {
     notes.keep(one, true)
-    // Another device can have answered in those seconds, or the agent can have sent a newer result.
-    if (one.forget) { if (rows.memories.value.some((m) => m.key === memories.currentKey(one.key))) memories.remove(memories.currentKey(one.key)) } else if (one.verdict) { if (!writeReview(one)) return undefined } else if (!isAnswered(one.key)) answers.insert({ ask: one.key, text: one.text, dateCreated: one.at ?? new Date().toISOString() })
+    // Another device can have answered in those seconds, the agent can have sent a newer result, and an agent can have
+    // changed the memory.
+    if (one.forget) {
+      const memory = rows.memories.value.find((m) => m.key === memories.currentKey(one.key))
+      if (memory && !saysTheSame(one.forget, memory.data)) return undefined
+      if (memory) memories.remove(memory.key)
+    } else if (one.verdict) { if (!writeReview(one)) return undefined } else if (!isAnswered(one.key)) answers.insert({ ask: one.key, text: one.text, dateCreated: one.at ?? new Date().toISOString() })
     // Stored, or refused and shown as such. The device has it a moment later, and the note is not needed any more.
     return Promise.all(written.map((s) => s.flush())).then(() => later(NOTE_MS))
   }
@@ -344,6 +351,7 @@ async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment>
   if (!iri.startsWith(BASE)) return { iri, title: fallback }
   try {
     const response = await fetcher(iri, { method: 'HEAD', cache: 'no-store', credentials: 'omit' })
+    if (response.status === 404 || response.status === 410) return { iri, title: 'No longer there', gone: true }
     const link = response.headers.get('Link') ?? ''
     // The server names a kind in either spelling, todo/1.0.0#Todo or todo@1.0.0#Todo (THU-782): compare as shapes.
     const linked = linkTargets(link)
