@@ -41,11 +41,11 @@ onUnmounted(() => { removeEventListener('keydown', press); size.disconnect() })
 textarea { display: block; box-sizing: border-box; width: 100%; min-height: 60px; max-height: 240px; padding: 16px 18px; border: 0; outline: 0; background: none; font: inherit; color: var(--fg); resize: none; field-sizing: content; }
 textarea::placeholder { color: var(--muted); opacity: 1; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
-.buttons :slotted(button) { min-height: 40px; padding: 7px 16px; border-radius: 10px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; }
+.buttons :deep(button) { min-height: 40px; padding: 7px 16px; border-radius: 10px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; }
 .buttons :deep(kbd) { margin-left: 8px; font: inherit; font-weight: 500; font-size: 13.5px; opacity: 0.75; }
 @media (max-width: 760px) {
   textarea { min-height: 52px; font-size: 16px; padding: 14px 16px 12px; }
   .buttons :deep(kbd) { display: none; }
-  .buttons :slotted(button) { flex: 1 1 auto; min-height: 44px; text-align: center; }
+  .buttons :deep(button) { flex: 1 1 auto; min-height: 44px; text-align: center; }
 }
 </style>
