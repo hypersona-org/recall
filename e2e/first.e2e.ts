@@ -58,6 +58,8 @@ for (const [where, use] of [['on a computer', { viewport: { width: 1440, height:
     test('fits the smallest phone', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 700 })
       await begin(page)
+      // Until Recall's own letters are there, the device has its own, which can be much wider.
+      await page.addStyleTag({ content: ':root { --sans: monospace !important; }' })
       for (const who of ['Claude', 'ChatGPT', 'Cursor', 'Another']) {
         await page.getByRole('button', { name: who, exact: true }).click()
         expect(await fits(page), who).toBe(0)

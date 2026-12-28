@@ -161,6 +161,9 @@ p { margin: 0; }
 .setting { margin-top: 12px; padding: 14px 16px; border-radius: 10px; background: var(--wash); overflow-wrap: anywhere; user-select: text; }
 code { font: 13.5px/20px var(--mono); }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* A name that is too long for a small phone goes on a second line. */
+.buttons > * { max-width: 100%; height: auto; min-height: 40px; padding-block: 8px; line-height: 20px; white-space: normal; }
+.buttons svg { flex: none; }
 .buttons + p { margin-top: 8px; }
 .primary { text-decoration: none; }
 .waits { align-items: center; }
@@ -190,6 +193,5 @@ code { font: 13.5px/20px var(--mono); }
   .do > * { padding: 18px 16px; }
   .asks { padding: 18px; }
 }
-/* The longest button needs the room on the smallest phones. */
 @media (max-width: 360px) { .do > * { gap: 0 10px; padding-inline: 12px; } }
 </style>
