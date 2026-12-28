@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.0](https://github.com/hypersona-org/recall/compare/v1.2.0...v1.3.0) (2026-12-28)
+
+
+### Features
+
+* a new task with its details, and its number ([#79](https://github.com/hypersona-org/recall/issues/79)) ([2f17948](https://github.com/hypersona-org/recall/commit/2f1794807ff9d8ff35f7deeda33ef77203d49ca4))
+* a task list with search and filters, for the board too ([#75](https://github.com/hypersona-org/recall/issues/75)) ([81efc72](https://github.com/hypersona-org/recall/commit/81efc72e65e1dfa980fa584611695534d439183f))
+* an open task with its details, links, Markdown and comments ([#78](https://github.com/hypersona-org/recall/issues/78)) ([47a9fb4](https://github.com/hypersona-org/recall/commit/47a9fb44416f8eebe98ecabbf7e6e98e8f2d1570))
+* change several tasks at once, with undo ([#77](https://github.com/hypersona-org/recall/issues/77)) ([0270c3f](https://github.com/hypersona-org/recall/commit/0270c3f0afd10824040c18ad6ab2d246ce9cf7ce))
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.17.1, so changes show at once in every open tab ([#80](https://github.com/hypersona-org/recall/issues/80)) ([d0f7d4b](https://github.com/hypersona-org/recall/commit/d0f7d4bc40ef18f1a3952bc61bc6f5ebe82c6e32))
+
 ## [1.2.0](https://github.com/hypersona-org/recall/compare/v1.1.3...v1.2.0) (2026-12-27)
 
 
