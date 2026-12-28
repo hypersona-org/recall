@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.5.0](https://github.com/hypersona-org/recall/compare/v1.4.0...v1.5.0) (2026-12-28)
+
+
+### Features
+
+* a first visit that hands over a task, and a new icon ([#91](https://github.com/hypersona-org/recall/issues/91)) ([d83f9a7](https://github.com/hypersona-org/recall/commit/d83f9a7a06d5a1bd556f8fb0e879aec1e3675879))
+* a page for every agent and line, and memories you can take back ([#89](https://github.com/hypersona-org/recall/issues/89)) ([db7bcba](https://github.com/hypersona-org/recall/commit/db7bcbaf0ddd957608a3a653958ed1dc68c6e803))
+* go around in a side navigation, and find everything with one search ([#86](https://github.com/hypersona-org/recall/issues/86)) ([77b787a](https://github.com/hypersona-org/recall/commit/77b787adf3f307eef47204ae740e2bce5062938b))
+* review results under For you, and see the day in three columns ([#87](https://github.com/hypersona-org/recall/issues/87)) ([c36ac35](https://github.com/hypersona-org/recall/commit/c36ac3527ebb5f33afe21a3f6cec634cc23e04e5))
+* show a question with its links, task and history, and undo an answer ([#84](https://github.com/hypersona-org/recall/issues/84)) ([b160826](https://github.com/hypersona-org/recall/commit/b160826011e477dc3e3d9c8118b62ae5a6a77f5b))
+* **ui:** a board, a list and a task panel that read at a glance ([#88](https://github.com/hypersona-org/recall/issues/88)) ([77b962d](https://github.com/hypersona-org/recall/commit/77b962d9198a3bf919063a0ca8f22cc7e84a11dd))
+* **ui:** a day of the board on one clock, with a list you can read ([#90](https://github.com/hypersona-org/recall/issues/90)) ([4463bce](https://github.com/hypersona-org/recall/commit/4463bcefe679916b553bb741e4202921ea5d532a))
+
+
+### Bug Fixes
+
+* **ui:** tick only your own tasks on Today, and say so when a memory stays ([#92](https://github.com/hypersona-org/recall/issues/92)) ([f8fce82](https://github.com/hypersona-org/recall/commit/f8fce8215dac00818291dcac19b16face0d21597))
+
 ## [1.4.0](https://github.com/hypersona-org/recall/compare/v1.3.0...v1.4.0) (2026-12-28)
 
 
