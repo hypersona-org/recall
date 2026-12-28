@@ -34,7 +34,7 @@ addEventListener('hashchange', () => { route.value = location.hash || '#/today';
 onMounted(async () => { board.value = await open(() => { lost.value = true; note.value = 'Recall lost its connection. Connect again to carry on.' }, (text) => { note.value = text }); opening.value = false })
 
 const page = computed(() => (route.value.split('/')[1] ?? 'today').split('?')[0])
-/** What the address names after the page: a project, a question, a line, an agent or a memory. */
+/** What the address names after the page: a project, a question, a line, an agent, a memory or a day. */
 const named = computed(() => decodeURIComponent(route.value.split('?')[0]!.split('/').slice(2).join('/')) || undefined)
 const keyOn = (wanted: string) => computed(() => (page.value === wanted ? named.value : undefined))
 const projectKey = keyOn('project')
@@ -43,6 +43,7 @@ const itemKey = computed(() => (['you', 'review'].includes(page.value) ? named.v
 const lineKey = keyOn('line')
 const memoryKey = keyOn('memory')
 const agentName = keyOn('agents')
+const day = keyOn('timeline')
 /** A line opens to read. Changing it has an address of its own, so the way back leads to the line. */
 const changing = computed(() => !!lineKey.value && route.value.endsWith('?change'))
 const newLine = computed(() => route.value.startsWith('#/lines/new'))
@@ -55,7 +56,7 @@ const heading = computed((): { title: string, back?: { to: string, label: string
   if (lineKey.value || newLine.value) return { title: lineKey.value ? 'Line' : 'New line', back: { to: '#/lines', label: 'Back to lines' } }
   if (agentName.value) return { title: 'Agent', back: { to: '#/agents', label: 'Back to agents' } }
   if (memoryKey.value) return { title: 'Memory', back: { to: '#/memory', label: 'Back to all memories' } }
-  return { title: NAMES[place.value ?? 'today']! }
+  return { title: NAMES[place.value ?? 'today']!, ...(['agents', 'lines', 'timeline'].includes(place.value ?? '') ? { back: { to: '#/more', label: 'Back to More' } } : {}) }
 })
 
 const making = ref<Making>()
@@ -111,7 +112,7 @@ addEventListener('keydown', (event) => {
       <LinesView v-else-if="page === 'lines' || page === 'line'" :board="board" :line-key="lineKey" @make="make" @task="opened = $event" />
       <AgentsView v-else-if="page === 'agents'" :board="board" :agent="agentName" @make="make" @task="opened = $event" />
       <MemoryView v-else-if="page === 'memory'" :board="board" :memory-key="memoryKey" @make="make" />
-      <TimelineView v-else-if="page === 'timeline'" :board="board" />
+      <TimelineView v-else-if="page === 'timeline'" :board="board" :day="day" @task="opened = $event" />
       <MoreView v-else-if="page === 'more'" :board="board" @persona="go({ persona: 'ask' })" @access="go({ review: true })" @disconnect="disconnect" />
     </main>
     <PhoneTabs v-if="!itemKey" :place="place" :waiting="board.waiting.value.length + board.toReview.value.length" />

@@ -196,7 +196,7 @@ test.describe('on a computer', () => {
     await page.setViewportSize({ width: 390, height: 800 })
     await page.goto(`/?board=crew#/line/${address('Line/1')}`)
     await change(page, 'Line', 'Line/1', { context: ['https://app.hypersona.org/p/one/r/two'], checks: ['a'.repeat(200)] })
-    await expect(page.getByText('No longer there')).toBeVisible()
+    await expect(page.getByText('Not found, or not open to Recall')).toBeVisible()
     const cut = () => page.evaluate(() => [...document.querySelectorAll('main *')].filter((one) => one.getBoundingClientRect().right > innerWidth + 1).length)
     expect(await cut()).toBe(0)
     await page.goto(`/?board=crew#/line/${address('Line/1')}?change`)

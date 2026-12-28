@@ -351,7 +351,7 @@ async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment>
   if (!iri.startsWith(BASE)) return { iri, title: fallback }
   try {
     const response = await fetcher(iri, { method: 'HEAD', cache: 'no-store', credentials: 'omit' })
-    if (response.status === 404 || response.status === 410) return { iri, title: 'No longer there', gone: true }
+    if (response.status === 404 || response.status === 410) return { iri, title: 'Not found, or not open to Recall', gone: true }
     const link = response.headers.get('Link') ?? ''
     // The server names a kind in either spelling, todo/1.0.0#Todo or todo@1.0.0#Todo (THU-782): compare as shapes.
     const linked = linkTargets(link)
