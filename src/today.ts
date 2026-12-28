@@ -8,7 +8,7 @@ import type { Update } from './kinds/update'
 
 const onDay = (at: Date, now: Date) => at.toDateString() === now.toDateString()
 /** A due date without a time is kept as midnight in UTC, whatever the time zone of the person. */
-const isDay = (due: string) => /T00:00(:00(\.0+)?)?Z$/.test(due)
+const isDay = (due: string) => /T00:00(:00(\.0+)?)?(Z|[+-]00:00)$/.test(due)
 const dayOf = (at: Date) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
 export const dueToday = (due: string | undefined, now: Date) => !!due && (isDay(due) ? due.slice(0, 10) === dayOf(now) : onDay(new Date(due), now))
 
@@ -29,6 +29,13 @@ export const allDay = (events: Kept<Event>[], now: Date): Kept<Event>[] => event
 
 /** Whether the person can tick a task off here: it is nobody's or theirs, and does not wait for their answer or review. */
 export const canTick = ({ status, claimedBy }: Task, asks: boolean) => !asks && status !== 'Review' && (!claimedBy || claimedBy === 'you')
+/** Why a task that is due has no box to tick. */
+export function untickable({ status, claimedBy }: Task, asks: boolean): string {
+  if (status === 'Done') return claimedBy ? `Done by ${claimedBy}` : 'Done'
+  if (asks) return 'Waits for your answer'
+  if (status === 'Review') return 'Waits for your review'
+  return status === 'Claimed' ? `${claimedBy} works on it` : `For ${claimedBy}`
+}
 
 export interface Planned { key: string, kind: 'event' | 'task', title: string, line?: string, at: string, end?: string }
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })

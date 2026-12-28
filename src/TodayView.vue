@@ -7,7 +7,7 @@ import type { Making } from './Compose.vue'
 import FirstSteps from './FirstSteps.vue'
 import Icon from './Icon.vue'
 import { everyItem, holdsInWords, questionItems, resultItems, waitingInWords, type Item } from './foryou'
-import { HOUR, allDay, canTick, didSince, dueAllDay, plannedToday, planner, yesterdayEvening } from './today'
+import { HOUR, allDay, canTick, didSince, dueAllDay, plannedToday, planner, untickable, yesterdayEvening } from './today'
 import { ago, clock, colour, column, moment, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board }>()
@@ -29,18 +29,7 @@ const planned = computed(() => plannedToday(rows.events.value, rows.tasks.value,
 const day = computed(() => planner(planned.value, now.value))
 const due = computed(() => dueAllDay(rows.tasks.value, now.value))
 const whole = computed(() => allDay(rows.events.value, now.value))
-const mine = (task: Row<Task>) => canTick(task.data, props.board.waiting.value.some((ask) => ask.data.task === task.key))
-/** Why a task that is due has no box to tick. */
-function state(task: Row<Task>) {
-  const who = task.data.claimedBy
-  switch (column(task, props.board.waiting.value)) {
-    case 'Waiting on you': return 'Waits for your answer'
-    case 'Review': return 'Waits for your review'
-    case 'Done': return `Done by ${who}`
-    case 'Working': return `${who} works on it`
-    default: return `For ${who}`
-  }
-}
+const asks = (task: Row<Task>) => props.board.waiting.value.some((ask) => ask.data.task === task.key)
 /** An hour's name makes place for the time it is now. */
 const covered = (hour: number) => Math.abs((hour - day.value.hours[0]!) * HOUR + 10 - day.value.now) < 21
 const toggle = ({ key, data }: Row<Task>) => props.board.tasks.update(key, { status: data.status !== 'Done' ? 'Done' : data.claimedBy ? 'Claimed' : 'Open', dateModified: new Date().toISOString() })
@@ -81,13 +70,13 @@ const lede = computed(() => {
           <header><h2 id="day">Your day</h2></header>
           <p v-for="e in whole" :key="e.key" class="due whole"><span class="grow">{{ e.data.summary }}</span><small>{{ e.data.location ? `All day · ${e.data.location}` : 'All day' }}</small></p>
           <template v-for="t in due" :key="t.key">
-            <label v-if="mine(t)" class="due">
+            <label v-if="canTick(t.data, asks(t))" class="due">
               <input type="checkbox" :checked="t.data.status === 'Done'" @change="toggle(t)" />
               <span class="grow" :class="{ done: t.data.status === 'Done' }">{{ t.data.name }}</span><small>Due today</small>
             </label>
             <button v-else type="button" class="due" @click="$emit('task', t.key)">
               <span class="face" :style="{ background: colour(t.data.claimedBy ?? t.data.from) }"></span>
-              <span class="grow"><span :class="{ done: t.data.status === 'Done' }">{{ t.data.name }}</span> <small>{{ state(t) }}</small></span>
+              <span class="grow"><span :class="{ done: t.data.status === 'Done' }">{{ t.data.name }}</span> <small>{{ untickable(t.data, asks(t)) }}</small></span>
             </button>
           </template>
           <div v-if="planned.length" class="plan" :style="{ height: `${day.height}px` }">

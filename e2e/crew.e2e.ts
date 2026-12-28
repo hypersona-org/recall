@@ -179,6 +179,11 @@ test.describe('on a computer', () => {
       await expect(page.getByText(note)).toBeVisible()
       await expect(bar).toHaveCount(0)
       expect(await held(page, 'Memory')).toHaveLength(6)
+      // Seen once, it is not told again, here or on another page.
+      expect(await page.evaluate((key) => {
+        const { Memory } = (window as unknown as { board: Record<string, Record<'conflict' | 'failure', (key: string) => unknown>> }).board
+        return [Memory!.conflict(key), Memory!.failure(key)]
+      }, decodeURIComponent(address('Memory/2')))).toEqual([undefined, undefined])
     })
   }
 

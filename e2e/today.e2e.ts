@@ -75,8 +75,30 @@ test.describe('Today', () => {
     await expect(day.getByRole('checkbox')).toHaveCount(1)
     await expect(day.getByRole('button', { name: /Order the badges\s*codex works on it/ })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+    // A finished task that nobody had, with a question still open, has no name to give.
+    await page.evaluate(() => {
+      const { board } = window as unknown as { board: Record<string, { insert(data: object): { key: string } }> }
+      const dateCreated = new Date().toISOString()
+      const { key } = board.Task!.insert({ name: 'Book the stand', status: 'Done', from: 'you', dateCreated, due: `${new Date().toLocaleDateString('sv')}T00:00:00Z` })
+      board.Ask!.insert({ question: 'Which stand?', from: 'codex', task: key, dateCreated })
+    })
+    await expect(day.getByRole('button', { name: /^Book the stand/ })).toHaveText(/^\s*Book the stand\s*Done\s*$/)
     await day.getByRole('button', { name: /Write the invitation\s*Waits for your review/ }).tap()
     await expect(page.getByRole('dialog', { name: 'Write the invitation' })).toBeVisible()
     expect(await page.evaluate((key) => (window as unknown as { board: { Task: { rows: { get(key: string): { data: { status: string } } } } } }).board.Task.rows.get(key).data.status, review)).toBe('Review')
+  })
+
+  test('a tick can be taken back, and the task is with who had it', async ({ page }) => {
+    await page.goto('/?board=results#/today')
+    const key = await page.evaluate(() => {
+      const { board } = window as unknown as { board: Record<string, { insert(data: object): { key: string } }> }
+      return board.Task!.insert({ name: 'Call the printer', status: 'Claimed', claimedBy: 'you', from: 'you', dateCreated: new Date().toISOString(), due: `${new Date().toLocaleDateString('sv')}T00:00:00Z` }).key
+    })
+    const status = () => page.evaluate((key) => (window as unknown as { board: { Task: { rows: { get(key: string): { data: { status: string } } } } } }).board.Task.rows.get(key).data.status, key)
+    const box = page.getByRole('checkbox', { name: /Call the printer/ })
+    await box.check()
+    expect(await status()).toBe('Done')
+    await box.uncheck()
+    expect(await status()).toBe('Claimed')
   })
 })

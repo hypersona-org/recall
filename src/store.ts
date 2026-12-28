@@ -21,13 +21,14 @@ import { reviewShape, type Review } from './kinds/review'
 import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
+import { keptMemories } from './kept'
 import { memoryFile, pickedKind, saysTheSame } from './memories'
 import { runsOn } from './foryou'
 import { lastPart } from './links'
 import { notesIn } from './notes'
 import { numberer, numberingOf, takeNumber } from './numbers'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
-import { inUtc, memoryText } from './text'
+import { inUtc } from './text'
 
 export type { Answer, Ask, Cycle, Decision, Event, Label, Line, LineReview, Project, Review, Run, Task, Update }
 export type Memory = FileData<MemoryDetails>
@@ -267,12 +268,22 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     if (one.forget) {
       const memory = rows.memories.value.find((m) => m.key === memories.currentKey(one.key))
       if (memory && !saysTheSame(one.forget, memory.data)) return undefined
-      if (memory) memories.remove(memory.key)
+      if (memory) kept.remove(memory.key)
     } else if (one.verdict) { if (!writeReview(one)) return undefined } else if (!isAnswered(one.key)) answers.insert({ ask: one.key, text: one.text, dateCreated: one.at ?? new Date().toISOString() })
     // Stored, or refused and shown as such. The device has it a moment later, and the note is not needed any more.
     return Promise.all(written.map((s) => s.flush())).then(() => later(NOTE_MS))
   }
   const answered = answering(write, notes)
+  const kept = keptMemories(memories)
+  /** What the screens see. A memory that Hypersona kept needs no note, as the SDK remembers it. */
+  const answeringAll: Answering = {
+    ...answered,
+    unsent: computed(() => {
+      const still = new Set(kept.list.value.map((one) => one.key))
+      return [...answered.unsent.value.filter((one) => !one.forget || !still.has(memories.currentKey(one.key))), ...kept.list.value]
+    }),
+    forget(one) { answered.forget(one); if (one.forget) kept.see(one.key) },
+  }
   // What a page that is gone left behind. When it had begun to write, the SDK may still find that write on the device and
   // send it, so this waits until that is over: written twice, an answer would reach the agent twice.
   const adopted = shallowRef<Held[]>([])
@@ -288,18 +299,6 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     await stored
   }
   notes.adopt(adopt)
-  // Hypersona keeps a memory that changed just before the deletion reached it, and one it may not delete. The SDK holds
-  // on to that, also for a deletion that a page before this one made, until somebody has said it.
-  const stillThere = () => {
-    for (const { key, data } of memories.rows.toArray as Row<Memory>[]) {
-      const refused = memories.failure(key)?.kind === 'delete'
-      if (!refused && memories.conflict(key)?.kind !== 'delete') continue
-      answered.leave({ key, to: '', text: memoryText(data.body).title, typed: '', unsent: 'new', forget: { body: data.body, kind: data.kind, ...(refused ? { refused } : {}) } })
-      memories.dismiss(key)
-    }
-  }
-  memories.onStatus(stillThere)
-  void memories.ready.then(stillThere, () => undefined)
   // Another tab made a note: when that tab is closed, this one finishes it.
   addEventListener('storage', () => notes.adopt(adopt))
   // A page that is hidden may not come back, so what is held is written then. One that is being closed does not start a
@@ -331,7 +330,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     name: connection.name ?? 'Personal',
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
-    rows: { ...rows, memories: known }, waiting, toReview, answering: answered, pending, live, loaded, prefix, sortingRefused,
+    rows: { ...rows, memories: known }, waiting, toReview, answering: answeringAll, pending, live, loaded, prefix, sortingRefused,
     addTask(task) { const { key } = tasks.insert(task); numbering.give(key); return key },
     describe(iri) {
       let found = described.get(iri)

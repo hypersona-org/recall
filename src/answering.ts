@@ -1,6 +1,6 @@
 // The person's answers and reviews, held for a few seconds before they are written. Agents act on them as soon as they
 // read them, so nothing is stored while the person can still take it back.
-import { shallowRef, type ShallowRef } from 'vue'
+import { shallowRef, type Ref, type ShallowRef } from 'vue'
 import type { Notes } from './notes'
 import type { ReviewVerdict } from './kinds/review'
 
@@ -34,7 +34,7 @@ export interface Answering {
   held: ShallowRef<Held[]>
   /** What was not done: reviews whose words were not sent, kept until the person sends the words in another way or leaves
    * them, and memories that are not forgotten because they changed. */
-  unsent: ShallowRef<Held[]>
+  unsent: Readonly<Ref<Held[]>>
   give(answer: Held): void
   /** Takes back the last answer. */
   undo(): Held | undefined
@@ -78,8 +78,7 @@ export function answering(write: (one: Held) => Promise<unknown> | undefined, no
     release(one.key)
     if (!stored) return
     await stored
-    // Refused meanwhile, it has a note of its own.
-    if (without(one.key).length === unsent.value.length) notes.drop(one.key)
+    notes.drop(one.key)
   }
   return {
     held, unsent, finish, leave,
