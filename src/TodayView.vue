@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // The day at a glance: what waits for the person, first what holds up other work, the day by the hour, and what the
 // agents did since yesterday evening and are doing now.
+import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, onUnmounted, ref } from 'vue'
 import type { Making } from './Compose.vue'
 import FirstSteps from './FirstSteps.vue'
 import Icon from './Icon.vue'
 import { everyItem, holdsInWords, questionItems, resultItems, waitingInWords, type Item } from './foryou'
-import { HOUR, didSince, dueAllDay, plannedToday, planner, yesterdayEvening } from './today'
-import { ago, clock, colour, column, moment, type Board } from './store'
+import { HOUR, allDay, canTick, didSince, dueAllDay, plannedToday, planner, yesterdayEvening } from './today'
+import { ago, clock, colour, column, moment, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board }>()
 defineEmits<{ make: [Making], task: [string], start: [] }>()
@@ -27,9 +28,22 @@ const under = (item: Item) => [item.from, item.kind === 'result' ? 'a result to 
 const planned = computed(() => plannedToday(rows.events.value, rows.tasks.value, now.value))
 const day = computed(() => planner(planned.value, now.value))
 const due = computed(() => dueAllDay(rows.tasks.value, now.value))
+const whole = computed(() => allDay(rows.events.value, now.value))
+const mine = (task: Row<Task>) => canTick(task.data, props.board.waiting.value.some((ask) => ask.data.task === task.key))
+/** Why a task that is due has no box to tick. */
+function state(task: Row<Task>) {
+  const who = task.data.claimedBy
+  switch (column(task, props.board.waiting.value)) {
+    case 'Waiting on you': return 'Waits for your answer'
+    case 'Review': return 'Waits for your review'
+    case 'Done': return `Done by ${who}`
+    case 'Working': return `${who} works on it`
+    default: return `For ${who}`
+  }
+}
 /** An hour's name makes place for the time it is now. */
 const covered = (hour: number) => Math.abs((hour - day.value.hours[0]!) * HOUR + 10 - day.value.now) < 21
-const toggle = (key: string, done: boolean) => props.board.tasks.update(key, { status: done ? 'Open' : 'Done', dateModified: new Date().toISOString() })
+const toggle = ({ key, data }: Row<Task>) => props.board.tasks.update(key, { status: data.status !== 'Done' ? 'Done' : data.claimedBy ? 'Claimed' : 'Open', dateModified: new Date().toISOString() })
 
 const SHOWN = 6
 const did = computed(() => didSince(yesterdayEvening(now.value), { updates: rows.updates.value, tasks: rows.tasks.value, runs: rows.runs.value, memories: rows.memories.value }).slice(0, SHOWN))
@@ -65,10 +79,17 @@ const lede = computed(() => {
 
         <section class="card day" aria-labelledby="day">
           <header><h2 id="day">Your day</h2></header>
-          <label v-for="t in due" :key="t.key" class="due">
-            <input type="checkbox" :checked="t.data.status === 'Done'" @change="toggle(t.key, t.data.status === 'Done')" />
-            <span class="grow" :class="{ done: t.data.status === 'Done' }">{{ t.data.name }}</span><small>Due today</small>
-          </label>
+          <p v-for="e in whole" :key="e.key" class="due whole"><span class="grow">{{ e.data.summary }}</span><small>{{ e.data.location ? `All day · ${e.data.location}` : 'All day' }}</small></p>
+          <template v-for="t in due" :key="t.key">
+            <label v-if="mine(t)" class="due">
+              <input type="checkbox" :checked="t.data.status === 'Done'" @change="toggle(t)" />
+              <span class="grow" :class="{ done: t.data.status === 'Done' }">{{ t.data.name }}</span><small>Due today</small>
+            </label>
+            <button v-else type="button" class="due" @click="$emit('task', t.key)">
+              <span class="face" :style="{ background: colour(t.data.claimedBy ?? t.data.from) }"></span>
+              <span class="grow"><span :class="{ done: t.data.status === 'Done' }">{{ t.data.name }}</span> <small>{{ state(t) }}</small></span>
+            </button>
+          </template>
           <div v-if="planned.length" class="plan" :style="{ height: `${day.height}px` }">
             <div v-for="h in day.hours" :key="h" class="hour" :style="{ top: `${(h - day.hours[0]!) * HOUR}px` }"><span v-if="!covered(h)">{{ h }}:00</span></div>
             <div class="boxes">
@@ -78,7 +99,7 @@ const lede = computed(() => {
             </div>
             <div class="now" :style="{ top: `${day.now}px` }"><b>{{ clock(now.toISOString()) }}</b></div>
           </div>
-          <div v-else-if="!due.length" class="free">
+          <div v-else-if="!due.length && !whole.length" class="free">
             <p><b>A free day</b><br />Events and tasks with a time today show here.</p>
             <button class="ghost" type="button" @click="$emit('make', 'task')">Add a task</button>
           </div>
@@ -129,6 +150,13 @@ small { font-size: 13.5px; line-height: 20px; color: var(--muted); }
 .next { display: none; flex: none; margin-top: 3px; }
 
 .due { display: flex; gap: 12px; align-items: center; min-height: 44px; border-top: 1px solid var(--line); }
+button.due { width: 100%; padding: 8px 0; border-width: 1px 0 0; background: none; color: inherit; font: inherit; line-height: 24px; text-align: left; cursor: pointer; }
+button.due:hover .grow { color: var(--primary); }
+.whole { margin: 0; }
+.whole .grow { font-weight: 500; }
+.due .face { flex: none; width: 18px; height: 18px; }
+.due > small { max-width: 50%; text-align: right; overflow-wrap: anywhere; }
+button.due small { display: block; }
 .due + .plan { margin-top: 12px; }
 .due input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
 .due .grow { min-width: 0; overflow-wrap: anywhere; }

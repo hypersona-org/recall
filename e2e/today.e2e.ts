@@ -53,4 +53,30 @@ test.describe('Today', () => {
     await waits.getByRole('link', { name: /^Rounding is off/ }).tap()
     await expect(page.getByRole('region', { name: 'Result', exact: true }).getByRole('heading', { level: 1 })).toHaveText('Rounding is off by a cent on some invoices')
   })
+
+  test('puts a whole day above the hours, and gives a box to tick only for what is the person’s own', async ({ page }) => {
+    await page.clock.setFixedTime(new Date(new Date().setHours(11, 57, 0, 0)))
+    await page.goto('/?board=results#/today')
+    const day = page.getByRole('region', { name: 'Your day' })
+    await expect(day.locator('.box')).toHaveCount(3)
+    const height = (await day.locator('.plan').boundingBox())!.height
+    const review = await page.evaluate(() => {
+      const { board } = window as unknown as { board: Record<string, { insert(data: object): { key: string } }> }
+      const midnight = (days: number) => { const at = new Date(); at.setDate(at.getDate() + days); at.setHours(0, 0, 0, 0); return at }
+      const due = `${midnight(0).toLocaleDateString('sv')}T00:00:00Z`
+      const task = { from: 'you', claimedBy: 'codex', dateCreated: new Date().toISOString(), due }
+      board.Event!.insert({ summary: 'Trade fair', start: midnight(-1).toISOString(), end: midnight(1).toISOString(), location: 'Ghent' })
+      board.Task!.insert({ ...task, name: 'Order the badges', status: 'Claimed' })
+      return board.Task!.insert({ ...task, name: 'Write the invitation', status: 'Review' }).key
+    })
+    await expect(day.locator('.whole')).toHaveText(/Trade fair\s*All day · Ghent/)
+    await expect(day.locator('.box')).toHaveCount(3)
+    expect((await day.locator('.plan').boundingBox())!.height).toBe(height)
+    await expect(day.getByRole('checkbox')).toHaveCount(1)
+    await expect(day.getByRole('button', { name: /Order the badges\s*codex works on it/ })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+    await day.getByRole('button', { name: /Write the invitation\s*Waits for your review/ }).tap()
+    await expect(page.getByRole('dialog', { name: 'Write the invitation' })).toBeVisible()
+    expect(await page.evaluate((key) => (window as unknown as { board: { Task: { rows: { get(key: string): { data: { status: string } } } } } }).board.Task.rows.get(key).data.status, review)).toBe('Review')
+  })
 })
