@@ -14,12 +14,13 @@ import { linksIn, type Named } from './markdown'
 import { colour, lineOf, runsOf, sayTime, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board, task: Row<Task>, keys?: boolean, inside?: boolean }>()
-defineEmits<{ give: [Held], task: [string] }>()
+const emit = defineEmits<{ give: [Held], task: [string] }>()
 const runs = computed(() => runsOf(props.board, props.task.key))
 const run = computed(() => runs.value.at(-1))
 const made = computed(() => madeBy(props.task, run.value))
 const line = computed(() => lineOf(props.board, props.task.data.line))
 const checks = computed(() => checksOf(line.value, run.value))
+const unsent = computed(() => props.board.answering.unsent.value.find((one) => props.board.tasks.currentKey(one.key) === props.task.key))
 const nth = computed(() => tryInWords(runs.value.length))
 /** The result itself first, then the pull requests and what is attached to the task, each under the name the agent gives it. */
 const links = computed((): Named[] => {
@@ -28,6 +29,10 @@ const links = computed((): Named[] => {
   const all = [run.value?.data.link, data.result, ...(props.inside ? [] : [...(data.pullRequests ?? []), ...(data.attachments ?? [])])].filter((href): href is string => !!href)
   return [...new Set(all)].map((href) => ({ href, name: names.get(href) }))
 })
+function give(review: Held) {
+  if (unsent.value) props.board.answering.forget(unsent.value)
+  emit('give', review)
+}
 </script>
 
 <template>
@@ -43,7 +48,7 @@ const links = computed((): Named[] => {
         <li v-for="c in checks" :key="c.text" :class="{ missing: !c.passed }"><span class="sign" aria-hidden="true"><Icon v-if="c.passed" name="check" :size="14" /><template v-else>?</template></span><span class="grow">{{ c.text }}</span><span v-if="!c.passed" class="small">Not done</span></li>
       </ul>
     </section>
-    <ReviewBox class="box" :task="task.key" :name="task.data.name" :agent="made.from" :run="run?.key" :checks="checks" :keys="keys" @give="$emit('give', $event)" />
+    <ReviewBox class="box" :task="task.key" :name="task.data.name" :agent="made.from" :run="run?.key" :checks="checks" :unsent="unsent" :keys="keys" @give="give" @seen="board.answering.see($event)" />
     <slot></slot>
     <Past v-if="!inside" :board="board" :task="task.key" :now="run?.key" />
   </article>

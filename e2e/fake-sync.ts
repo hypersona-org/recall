@@ -119,7 +119,7 @@ function memory<T>(name: string): Synced<T> {
     return row
   }
   if (!refused(name)) BOARDS[BOARD ?? '']?.[name]?.forEach((data) => add(data as T))
-  const keeps = BOARD === 'kept' && ['Answer', 'Review'].includes(name)
+  const keeps = BOARD === 'kept' && ['Answer', 'Review', 'Update'].includes(name)
   const kept = keeps ? JSON.parse(localStorage.getItem(`kept ${name}`) ?? '[]') as T[] : []
   kept.forEach(add)
   return {

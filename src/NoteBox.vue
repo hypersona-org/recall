@@ -30,6 +30,7 @@ onUnmounted(() => { removeEventListener('keydown', press); size.disconnect() })
 
 <template>
   <form ref="box" class="note-box" @submit.prevent="emit('send')">
+    <slot name="above"></slot>
     <textarea ref="field" v-model="note" rows="1" :placeholder="placeholder" :aria-label="label" @keydown.meta.enter.prevent="emit('send')" @keydown.ctrl.enter.prevent="emit('send')"></textarea>
     <div class="buttons"><slot></slot></div>
   </form>

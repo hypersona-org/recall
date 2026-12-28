@@ -2,7 +2,7 @@
 // all in the person's own Hypersona. Agents write the same kinds over MCP, so the board is shared with them.
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
 export { memoryText, moment, safeLink, sayTime } from './text'
-import { answering, type Answering, type Held } from './answering'
+import { answering, reviewLeft, type Answering, type Held } from './answering'
 import { linkTargets, safeLink } from './text'
 import { OAuthError, OAuthSession, bearerFetch, compatibleWith, createClient, type Authors } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
@@ -17,7 +17,7 @@ import { lineShape, type Line, type LineReview } from './kinds/line'
 import type { MemoryDetails } from './kinds/memoryDetails'
 import { numberingShape } from './kinds/numbering'
 import { projectShape, type Project } from './kinds/project'
-import { reviewShape, type Review, type ReviewVerdict } from './kinds/review'
+import { reviewShape, type Review } from './kinds/review'
 import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
@@ -239,31 +239,40 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const notes = notesIn(localStorage, connection.storage)
   /** What an answer or a review is written to. */
   const written = [answers, reviews, updates, tasks]
-  const write = async (one: Held) => {
+  /** Writes what is not there yet of a review, and says whether its words are safe. */
+  const writeReview = (one: Held) => {
+    const key = tasks.currentKey(one.key)
+    const run = one.run && runs.currentKey(one.run)
+    const task = rows.tasks.value.find((t) => t.key === key)
+    const mine = (row: { data: { task?: string, dateCreated: string } }) => row.data.task === key && Date.parse(row.data.dateCreated) === Date.parse(one.at ?? '')
+    const said = rows.updates.value.find(mine)
+    const left = reviewLeft(one, {
+      waits: task?.data.status === 'Review' && lastRun(board, key)?.key === run, said: !!said, reviewed: rows.reviews.value.some(mine),
+    })
+    if (left && task) review(board, task, one, left, said?.key)
+    return !!left || !one.typed.trim()
+  }
+  const write = (one: Held) => {
     notes.keep(one, true)
     // Another device can have answered in those seconds, or the agent can have sent a newer result.
-    if (!one.verdict) { if (!isAnswered(one.key)) answers.insert({ ask: one.key, text: one.text, dateCreated: new Date().toISOString() }) } else {
-      const task = rows.tasks.value.find((t) => t.key === tasks.currentKey(one.key))
-      if (task?.data.status === 'Review' && lastRun(board, task.key)?.key === (one.run && runs.currentKey(one.run))) review(board, task, one.verdict, one.typed)
-    }
+    if (one.verdict) { if (!writeReview(one)) return undefined } else if (!isAnswered(one.key)) answers.insert({ ask: one.key, text: one.text, dateCreated: one.at ?? new Date().toISOString() })
     // Stored, or refused and shown as such. The device has it a moment later, and the note is not needed any more.
-    await Promise.all(written.map((s) => s.flush()))
-    await later(NOTE_MS)
+    return Promise.all(written.map((s) => s.flush())).then(() => later(NOTE_MS))
   }
   const answered = answering(write, notes)
   // What a page that is gone left behind. When it had begun to write, the SDK may still find that write on the device and
   // send it, so this waits until that is over: written twice, an answer would reach the agent twice.
   const adopted = shallowRef<Held[]>([])
   const adopt = async (one: Held, sent: boolean) => {
+    if (one.unsent) { answered.leave(one); return }
     adopted.value = [...adopted.value, one]
     const read = one.verdict ? [...written, runs] : [answers]
     await Promise.allSettled(read.map((s) => s.ready))
     if (sent) await later(TAKEN_OVER_MS)
     await Promise.race([Promise.allSettled(read.map((s) => s.refresh())), later(WAIT_MS)])
-    const stored = write(one)
+    const stored = answered.finish(one)
     adopted.value = adopted.value.filter((other) => other !== one)
     await stored
-    notes.drop(one.key)
   }
   notes.adopt(adopt)
   // Another tab made a note: when that tab is closed, this one finishes it.
@@ -398,17 +407,18 @@ export function passes(run: Row<Run>, line?: Row<Line>) {
  * the agent, so it waits in the agent's queue, and gives the task back to that agent for its next run. A result that
  * came without a run has no `Review`, which names one.
  */
-function review(board: Board, task: Row<Task>, verdict: ReviewVerdict, comment: string) {
-  const now = new Date().toISOString()
-  const run = lastRun(board, task.key)
+function review(board: Board, task: Row<Task>, one: Held, left: NonNullable<ReturnType<typeof reviewLeft>>, said?: string) {
+  const at = one.at ?? new Date().toISOString()
+  const run = board.rows.runs.value.find((r) => one.run !== undefined && r.key === board.runs.currentKey(one.run))
   const agent = run?.data.agent ?? task.data.claimedBy
-  const text = comment.trim()
-  const note = text ? board.updates.insert({
-    text, from: 'you', ...(agent ? { to: agent } : {}), task: task.key, dateCreated: now, ...(task.data.project ? { project: task.data.project } : {}),
-  }) : undefined
-  if (run) board.reviews.insert({ run: run.key, task: task.key, verdict, dateCreated: now, ...(note ? { comment: note.key } : {}) })
+  const comment = left.words ? board.updates.insert({
+    text: one.typed.trim(), from: 'you', ...(agent ? { to: agent } : {}), task: task.key, dateCreated: at, ...(task.data.project ? { project: task.data.project } : {}),
+  }).key : said
+  if (run && left.review) board.reviews.insert({ run: run.key, task: task.key, verdict: one.verdict!, dateCreated: at, ...(comment ? { comment } : {}) })
+  if (!left.task) return
+  const now = new Date().toISOString()
   const result = safeLink(run?.data.link)
-  board.tasks.update(task.key, verdict === 'Approved'
+  board.tasks.update(task.key, one.verdict === 'Approved'
     ? { status: 'Done', dateModified: now, ...(result ? { result } : {}) }
     : { status: agent ? 'Claimed' : 'Open', ...(agent ? { claimedBy: agent } : {}), dateModified: now })
 }

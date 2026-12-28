@@ -7,12 +7,13 @@ import Question from './Question.vue'
 import Result from './Result.vue'
 import TaskFacts from './TaskFacts.vue'
 import type { Held } from './answering'
+import { drafts, joined } from './drafts'
 import { holdsInWords, questionItems, resultItems, type Item } from './foryou'
 import { splitQuestion } from './questions'
 import { colour, column, isToday, moment, type Board } from './store'
 
 const props = defineProps<{ board: Board, tab: 'you' | 'review', itemKey?: string }>()
-defineEmits<{ task: [string] }>()
+const emit = defineEmits<{ task: [string] }>()
 const rows = props.board.rows
 const questions = computed(() => questionItems(props.board.waiting.value, rows.tasks.value))
 const results = computed(() => resultItems(props.board.toReview.value, rows.tasks.value, rows.runs.value, rows.lines.value))
@@ -40,6 +41,16 @@ const gone = computed(() => {
   const asked = rows.asks.value.find((a) => a.key === open.value)
   return { heading: answer === undefined ? 'This question does not wait any more' : 'This question has its answer', title: asked && splitQuestion(asked.data.question).title, answer }
 })
+/** What the person wrote with a review that could not be sent any more. */
+const unsent = computed(() => (gone.value && props.tab === 'review' ? props.board.answering.unsent.value.find((one) => props.board.tasks.currentKey(one.key) === open.value) : undefined))
+watch(unsent, (one) => { if (one) props.board.answering.see(one) }, { immediate: true })
+/** Opens the task with those words as a comment, for the person to send. */
+function comment({ key, typed }: Held) {
+  const about = props.board.tasks.currentKey(key)
+  drafts.set(about, joined(typed, drafts.get(about)))
+  props.board.answering.forget(unsent.value!)
+  emit('task', about)
+}
 const groups = computed(() => {
   const first = items.value.filter((i) => i.holds.length)
   const rest = items.value.filter((i) => !i.holds.length)
@@ -129,6 +140,10 @@ const other = computed(() => TABS.value.find((t) => t.id !== props.tab && t.coun
       <div class="nothing" role="status">
         <h1>{{ gone.heading }}</h1>
         <p v-if="gone.title">{{ gone.title }}<template v-if="gone.answer !== undefined"><br />You: {{ gone.answer }}</template></p>
+        <template v-if="unsent">
+          <p class="unsent">Your words were not sent to {{ unsent.to }}: “{{ unsent.typed.trim() }}”</p>
+          <button v-if="gone.title" type="button" class="primary" @click="comment(unsent)">Write them as a comment</button>
+        </template>
         <a class="ghost" :href="link(items[0]?.key)" @click.prevent="show(items[0]?.key)">{{ items.length ? `Go to the next ${word}` : 'Back to For you' }}</a>
       </div>
     </section>
@@ -185,6 +200,8 @@ a.item:hover { background: #fbfafd; }
 .nothing { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; overflow-wrap: anywhere; }
 .nothing h1 { margin: 0; }
 .nothing p { margin: 8px auto 24px; max-width: 44ch; color: var(--muted); }
+.nothing .primary { margin-bottom: 12px; }
+.nothing .unsent { max-width: 56ch; white-space: pre-line; color: var(--fg); }
 .nothing .ghost { height: 40px; border-radius: 10px; padding: 0 16px; font-weight: 600; text-decoration: none; }
 
 .context { border-left: 1px solid var(--line); }

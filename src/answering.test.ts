@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { UNDO_MS, answerText, answering, type Held } from './answering'
+import { UNDO_MS, answerText, answering, reviewLeft, type Held } from './answering'
 
 const answer = (key: string, text = 'Yes') => ({ key, to: 'claude', text, typed: '' })
 
@@ -29,7 +29,7 @@ describe('answering', () => {
   it('never writes an answer that was taken back, and gives back what was typed', () => {
     const { written, box } = start()
     box.give({ key: 'a', to: 'claude', text: 'Yes: but later', typed: 'but later' })
-    expect(box.undo()).toEqual({ key: 'a', to: 'claude', text: 'Yes: but later', typed: 'but later' })
+    expect(box.undo()).toEqual({ key: 'a', to: 'claude', text: 'Yes: but later', typed: 'but later', at: new Date().toISOString() })
     vi.advanceTimersByTime(UNDO_MS * 2)
     expect(written).toEqual([])
     expect(box.undo()).toBeUndefined()
@@ -76,6 +76,57 @@ describe('answering', () => {
     stored()
     await vi.runAllTimersAsync()
     expect([...noted]).toEqual([])
+  })
+})
+
+describe('a review that can not be sent any more', () => {
+  const review = { ...answer('t', 'Say how many'), typed: 'Say how many', verdict: 'SentBack' as const, run: 'r' }
+  const start = () => {
+    const noted = new Map<string, Held>()
+    const box = answering(() => undefined, { keep: (one) => { noted.set(one.key, one) }, drop: (key) => { noted.delete(key) } }, 0)
+    return { noted, box }
+  }
+
+  it('is kept until the person has seen it and is done with it', async () => {
+    const { noted, box } = start()
+    box.give(review)
+    box.settle()
+    expect(box.held.value).toEqual([])
+    expect(box.unsent.value).toEqual([{ ...review, at: expect.any(String), unsent: 'new' }])
+    box.see(box.unsent.value[0]!)
+    expect(box.unsent.value.map((one) => one.unsent)).toEqual(['seen'])
+    expect(noted.get('t')).toEqual(box.unsent.value[0])
+    box.see(box.unsent.value[0]!)
+    expect(box.unsent.value).toHaveLength(1)
+    box.forget(box.unsent.value[0]!)
+    expect(box.unsent.value).toEqual([])
+    expect(noted.size).toBe(0)
+  })
+
+  it('is taken over from a page that is gone', () => {
+    const { noted, box } = start()
+    box.leave({ ...review, unsent: 'new' })
+    expect(box.unsent.value.map((one) => one.key)).toEqual(['t'])
+    expect([...noted.keys()]).toEqual(['t'])
+  })
+})
+
+describe('reviewLeft', () => {
+  const review: Held = { key: 't', to: 'claude', text: 'More', typed: 'More', verdict: 'SentBack', run: 'r' }
+
+  it('leaves everything to write while the result waits, and nothing when it does not', () => {
+    expect(reviewLeft(review, { waits: true, said: false, reviewed: false })).toEqual({ words: true, review: true, task: true })
+    expect(reviewLeft(review, { waits: false, said: false, reviewed: false })).toBeUndefined()
+  })
+
+  it('leaves only what is not stored yet', () => {
+    expect(reviewLeft(review, { waits: true, said: true, reviewed: false })).toEqual({ words: false, review: true, task: true })
+    expect(reviewLeft(review, { waits: true, said: true, reviewed: true })).toEqual({ words: false, review: false, task: true })
+    expect(reviewLeft(review, { waits: false, said: true, reviewed: false })).toEqual({ words: false, review: true, task: false })
+  })
+
+  it('has no words or review to write without words or a run', () => {
+    expect(reviewLeft({ ...review, typed: ' ', run: undefined }, { waits: true, said: false, reviewed: false })).toEqual({ words: false, review: false, task: true })
   })
 })
 

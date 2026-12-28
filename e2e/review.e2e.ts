@@ -112,6 +112,72 @@ test.describe('Results to review', () => {
     expect(await written(page)).toEqual({ ...BEFORE, status: 'Claimed' })
   })
 
+  const WORDS = 'Say how many invoices changed.'
+  /** Changes the board as another device or an agent does. */
+  const change = (page: Page, what: 'newer' | 'elsewhere') => page.evaluate(([task, what]) => {
+    const { board } = window as unknown as { board: Record<string, { update(key: string, patch: object): void, insert(data: object): void }> }
+    if (what === 'elsewhere') board.Task!.update(task!, { status: 'Done' })
+    else board.Run!.insert({ task, agent: 'claude-code', outcome: 'Delivered', started: new Date().toISOString(), ended: new Date().toISOString(), summary: 'Third try.' })
+  }, [address('Task/4'), what])
+  const sendBack = async (page: Page) => {
+    await words(page).fill(WORDS)
+    await press(page, 'Send back')
+    await expect(title(page)).toHaveText('Rewrite the delivery page')
+  }
+
+  test('puts the words back in the box when a newer result came in before they were sent', async ({ page }) => {
+    await page.goto(ROUNDING)
+    await sendBack(page)
+    await change(page, 'newer')
+    await hide(page)
+    expect(await written(page)).toEqual(BEFORE)
+    await expect(page.getByText(`Not sent to claude-code: “${WORDS}”`)).toBeVisible()
+    await page.getByRole('link', { name: 'See' }).tap()
+    await expect(result(page)).toContainText('Third try.')
+    await expect(words(page)).toHaveValue(WORDS)
+    await expect(result(page).getByText('Your words were not sent')).toBeVisible()
+    await expect(page.getByText('Not sent to claude-code')).toHaveCount(0)
+    // They are kept on the device until the person is done with them.
+    await page.reload()
+    await expect(words(page)).toHaveValue(WORDS)
+    await words(page).fill('Name the invoices.')
+    await press(page, 'Send back')
+    await hide(page)
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('recall.held')))).toEqual([])
+  })
+
+  test('shows the words when the result was reviewed elsewhere, and makes them a comment', async ({ page }) => {
+    await page.goto(ROUNDING)
+    await sendBack(page)
+    await change(page, 'elsewhere')
+    await hide(page)
+    expect(await written(page)).toEqual({ ...BEFORE, status: 'Done' })
+    await page.getByRole('link', { name: 'See' }).tap()
+    await expect(page.getByRole('heading', { name: 'This result does not wait any more' })).toBeVisible()
+    await expect(result(page).getByText(`Your words were not sent to claude-code: “${WORDS}”`)).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+    await page.getByRole('button', { name: 'Write them as a comment' }).tap()
+    await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Comment' })).toHaveValue(WORDS)
+    await page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true }).tap()
+    await expect.poll(async () => (await written(page)).said).toEqual([...BEFORE.said, WORDS])
+  })
+
+  for (const stored of ['Update', 'Update and Review']) {
+    test(`finishes a review of which only the ${stored} was stored, and stores nothing twice`, async ({ page }) => {
+      // Leaves the page as it is when the browser is closed between two of the writes of a review.
+      await page.goto(ROUNDING.replace('results', 'kept'))
+      await expect(title(page)).toBeVisible()
+      await page.evaluate(([task, run, text, stored]) => {
+        const at = new Date(Date.now() - 60_000).toISOString()
+        localStorage.setItem('kept Update', JSON.stringify([{ text, from: 'you', to: 'claude-code', task, dateCreated: at }]))
+        if (stored !== 'Update') localStorage.setItem('kept Review', JSON.stringify([{ run, task, verdict: 'SentBack', dateCreated: at, comment: 'https://pod.example/Update/4' }]))
+        localStorage.setItem(`recall.held https://pod.example/p/sam/storage ${task}`, JSON.stringify({ key: task, to: 'claude-code', text, typed: text, verdict: 'SentBack', run, at, page: 'gone', sent: false }))
+      }, [address('Task/4'), address('Run/2'), WORDS, stored])
+      await page.reload()
+      await expect.poll(() => written(page)).toMatchObject({ reviews: [['SentBack', address('Run/2'), address('Update/4')]], status: 'Claimed', said: [...BEFORE.said, WORDS] })
+    })
+  }
+
   test('is also done in the open task', async ({ page }) => {
     await page.goto('/?board=results#/tasks')
     await page.locator('.line .name', { hasText: 'Rounding is off' }).tap()
