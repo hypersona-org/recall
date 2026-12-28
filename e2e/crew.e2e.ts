@@ -168,6 +168,7 @@ test.describe('on a computer', () => {
     await expect(box).toHaveValue('Noor pays, but not in May.')
     // Also when it is stored while another one is open.
     await page.getByRole('link', { name: /^The shop opens/ }).click()
+    await expect(box).toHaveValue('The shop opens on a Monday.')
     await box.fill('The shop opens on a Friday.')
     await page.getByRole('link', { name: /^Noor pays/ }).click()
     await expect(box).toHaveValue('Noor pays, but not in May.')
