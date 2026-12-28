@@ -373,8 +373,10 @@ export type Column = 'Open' | 'Working' | 'Waiting on you' | 'Review' | 'Done'
 export const COLUMNS: { column: Column, label: string, dot: string }[] = [
   { column: 'Open', label: 'To do', dot: '#868e96' }, { column: 'Working', label: 'Working', dot: 'var(--sky)' },
   { column: 'Waiting on you', label: 'Waiting on you', dot: 'var(--amber)' },
-  { column: 'Review', label: 'Review', dot: 'var(--violet)' }, { column: 'Done', label: 'Done', dot: 'var(--green)' },
+  { column: 'Review', label: 'To review', dot: 'var(--violet)' }, { column: 'Done', label: 'Done', dot: 'var(--green)' },
 ]
+/** What needs the person first, then what moves, and what is finished last: the order of the list. */
+export const BY_NEED: Column[] = ['Waiting on you', 'Review', 'Working', 'Open', 'Done']
 export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
   if (task.data.status === 'Done' || task.data.status === 'Dropped') return 'Done'
   if (waiting.some((a) => a.data.task === task.key)) return 'Waiting on you'

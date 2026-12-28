@@ -5,7 +5,13 @@ test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', (error) 
 test.afterEach(() => { expect(errors).toEqual([]) })
 
 const names = (page: Page) => page.locator('.line .name')
-const search = (page: Page) => page.getByRole('searchbox', { name: 'Search tasks and comments' })
+/** Takes what the search finds to the list. */
+async function find(page: Page, words: string) {
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const search = page.getByRole('dialog', { name: 'Search', exact: true })
+  await search.getByRole('combobox').fill(words)
+  await search.getByRole('option', { name: /^See \d+ tasks? in the list$/ }).click()
+}
 const filter = (page: Page) => page.getByRole('dialog', { name: 'Filter' })
 /** No page may be wider than the screen it is on. */
 /** A phone makes innerWidth as wide as the page, so compare with the window the test asked for. */
@@ -14,16 +20,16 @@ const fits = async (page: Page) => expect(await page.evaluate(() => document.doc
 test.describe('the task list', () => {
   test('groups tasks by status, the most urgent first, and leaves dropped ones out', async ({ page }) => {
     await page.goto('/?board=sorted#/tasks')
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Working', 'Review', 'To do', 'Done'])
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['To review', 'Working', 'To do', 'Done'])
     await expect(names(page)).toHaveText([
-      'Send a reminder when an invoice is a week late', 'Show totals per customer',
       'Rounding is off by a cent on some invoices', 'Rewrite the delivery page',
+      'Send a reminder when an invoice is a week late', 'Show totals per customer',
       'Export invoices for the accountant', 'Checkout button hides behind the keyboard', 'Explain returns in one paragraph', 'Choose a floor plan for the new studio',
       'Store the due date with each invoice',
     ])
     const first = page.locator('.line').first()
-    await expect(first.locator('.under')).toHaveText(/HYP-214\s*Payments\s*Invoices app/)
-    await expect(first.getByRole('img', { name: 'High priority' })).toBeVisible()
+    await expect(first.locator('.under')).toHaveText(/HYP-221\s*Invoices app\s*Bug\s*Payments/)
+    await expect(first.getByRole('img', { name: 'Urgent priority' })).toBeVisible()
     await fits(page)
   })
 
@@ -37,24 +43,33 @@ test.describe('the task list', () => {
 
   test('finds names, numbers, old names and comments', async ({ page }) => {
     await page.goto('/?board=sorted#/tasks')
-    await search(page).fill('paid more')
+    await find(page, 'paid more')
     await expect(names(page)).toHaveText(['Send a reminder when an invoice is a week late'])
     await expect(page.locator('.said')).toHaveText(/^claude-code …?.*14 of 120 were paid more than a week late/)
     await expect(page.locator('.said mark')).toHaveText('paid more')
-    await search(page).fill('hyp-226')
+    await expect(page.getByRole('button', { name: 'Remove Search paid more' })).toBeVisible()
+    await find(page, 'hyp-226')
     await expect(names(page)).toHaveText(['Checkout button hides behind the keyboard'])
-    await search(page).fill('old-77')
+    await find(page, 'old-77')
     await expect(names(page)).toHaveText(['Store the due date with each invoice'])
-    await search(page).fill('nothing like it')
-    await expect(page.getByText('No task matches. Clear the search to see more.')).toBeVisible()
-    await page.getByRole('button', { name: 'Clear the search' }).tap()
+    // The board shows the same ones, and a filter holds beside the search.
+    await page.getByRole('link', { name: 'Board' }).tap()
+    await expect(page.locator('.tcard:visible .name')).toHaveCount(1)
+    await page.getByRole('link', { name: 'List' }).tap()
+    await page.getByRole('button', { name: 'Filter' }).tap()
+    await filter(page).getByRole('button', { name: 'Low', exact: true }).tap()
+    await filter(page).getByRole('button', { name: 'Show 0 tasks' }).tap()
+    await expect(page.getByText('No task matches. Clear a filter to see more.')).toBeVisible()
+    await page.getByRole('button', { name: 'Remove Search old-77' }).tap()
+    await expect(names(page)).toHaveText(['Explain returns in one paragraph'])
+    await page.getByRole('button', { name: 'Clear', exact: true }).tap()
     await expect(names(page)).toHaveCount(9)
   })
 
   test('shows the found words in a comment in full', async ({ page }) => {
     await page.goto('/?board=crowded#/tasks')
     for (const words of ['pull/75', 'changed them. Done', '**changed', 'I looked at all the places']) {
-      await search(page).fill(words)
+      await find(page, words)
       const mark = page.locator('.said mark')
       await expect(mark).toHaveText(words.replaceAll('*', ''))
       // Nothing below the last line it shows.
@@ -76,7 +91,7 @@ test.describe('the task list', () => {
 
   test('shows a comment as text, never as a page', async ({ page }) => {
     await page.goto('/?board=sorted#/tasks')
-    await search(page).fill('the keyboard')
+    await find(page, 'the keyboard')
     await expect(page.locator('.said')).toContainText('<img src=x onerror=alert(1)>')
     await expect(page.locator('.said img')).toHaveCount(0)
   })
@@ -115,7 +130,7 @@ test.describe('the task list', () => {
     await page.goto('/?board=refused#/tasks')
     await expect(names(page)).toHaveCount(9)
     await expect(page.getByRole('button', { name: 'Allow it on Hypersona' })).toBeVisible()
-    await expect(page.locator('.line').first().locator('.under')).toHaveText(/^\s*#214\s*Invoices app\s*$/)
+    await expect(page.locator('.line').first().locator('.under')).toHaveText(/^\s*#221\s*Invoices app\s*$/)
     await page.goto('/?board=busy#/tasks')
     await page.reload()
     await expect(page.getByRole('button', { name: 'Allow it on Hypersona' })).toHaveCount(0)
@@ -129,13 +144,13 @@ test.describe('the task list', () => {
   test.describe('on a desktop', () => {
     test.use({ viewport: { width: 1440, height: 960 }, isMobile: false, hasTouch: false })
 
-    test('shows labels, project and cycle in columns, and the filter beside its button', async ({ page }) => {
+    test('shows the label, the project and who has it in columns, and the filter beside its button', async ({ page }) => {
       await page.goto('/?board=sorted#/tasks')
       const row = page.locator('.line', { hasText: 'Rounding is off' })
       await expect(row.locator('.num')).toHaveText('HYP-221')
-      await expect(row.locator('.labels')).toHaveText(/Bug\s*Payments/)
+      await expect(row.locator('.labels')).toHaveText(/Bug\s*\+1/)
       await expect(row.locator('.project')).toHaveText('Invoices app')
-      await expect(row.locator('.cycle')).toHaveText('Cycle 13')
+      await expect(row.locator('.who')).toHaveText('claude-code')
 
       const button = page.getByRole('button', { name: /^Filter/ })
       await button.press('Enter')
@@ -241,7 +256,7 @@ test.describe('several tasks at once', () => {
     await page.goto('/?board=sorted#/tasks')
     await page.getByRole('button', { name: 'Select', exact: true }).tap()
     for (const name of [EXPORT, RETURNS]) await page.getByRole('checkbox', { name: `Select ${name}` }).tap()
-    await search(page).fill('returns')
+    await find(page, 'returns')
     await expect(bar(page).locator('b')).toHaveText(/^1/)
     await page.getByRole('link', { name: 'Board' }).tap()
     await expect(bar(page)).toHaveCount(0)
@@ -301,6 +316,7 @@ test('fits a name of a hundred letters without a space, in the filter and on the
     await page.setViewportSize({ width, height: 900 })
     for (const view of ['board', 'tasks']) {
       await page.evaluate((hash) => { location.hash = hash }, `#/${view}`)
+      if (width === 390 && view === 'board') await page.getByRole('button', { name: /^To do/ }).click()
       await expect(page.getByText(long).filter({ visible: true }).first()).toBeVisible()
       await fits(page)
     }

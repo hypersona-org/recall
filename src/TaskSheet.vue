@@ -1,19 +1,22 @@
 <script setup lang="ts">
-// A card opened beside its project's board: the task's status and details, its description and the tasks it is linked
-// to, then its activity in order (runs, comments and reviews). A question or a result that waits for the person stands first.
-// At the bottom a comment.
+// A task opened beside the page. When a question or a result of it waits for the person, that opens first, as under For you,
+// with the task one press away. The task has its status and details, its description, the tasks it is linked to and its
+// activity in order (runs, comments and reviews), and at the bottom a comment.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
+import Icon from './Icon.vue'
 import Markdown from './Markdown.vue'
 import Pick, { type Option } from './Pick.vue'
 import Priority from './Priority.vue'
 import Question from './Question.vue'
 import Result from './Result.vue'
+import type { Held } from './answering'
 import { choicesOf } from './choices'
 import { drafts } from './drafts'
 import { PRIORITIES, taskNumber, whoHas } from './find'
 import type { TaskPriority } from './kinds/task'
 import { MOVES, canMoveTo, moved, type MoveTo } from './moves'
+import { splitQuestion } from './questions'
 import { plan } from './several'
 import { CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
 import { wholeDay } from './text'
@@ -28,6 +31,30 @@ const run = computed(() => runs.value.at(-1))
 const link = computed(() => safeLink(run.value?.data.link))
 const asks = computed(() => props.board.waiting.value.filter((a) => a.data.task === props.task.key))
 const reviewable = computed(() => props.board.toReview.value.some((t) => t.key === props.task.key))
+/** What the person looks at: a question by its key, the result, or the task. It changes only when they say so, or when it
+ * does not wait any more: then it is the task, never another question in its place. */
+const at = ref(asks.value[0]?.key ?? (reviewable.value ? 'result' : 'task'))
+const ask = computed(() => asks.value.find((a) => a.key === at.value))
+const view = computed(() => (ask.value ? 'question' : at.value === 'result' && reviewable.value ? 'result' : 'task'))
+const waits = computed(() => [
+  ...asks.value.map((a) => ({ key: a.key, sign: '?', name: splitQuestion(a.data.question).title })),
+  ...(reviewable.value ? [{ key: 'result', sign: '✓', name: 'The result is ready to review' }] : []),
+])
+const top = ref<HTMLElement>()
+async function look(to: string) {
+  at.value = to
+  await nextTick()
+  closeButton.value?.focus({ preventScroll: true })
+  top.value?.querySelector('.scroll')?.scrollTo(0, 0)
+  top.value?.scrollTo(0, 0)
+}
+function hand(answer: Held) {
+  props.board.answering.give(answer)
+  void look('task')
+}
+/** Opens it on its own page, after this one is closed. */
+const openWhole = () => { const to = view.value === 'result' ? `#/review/${encodeURIComponent(props.task.key)}` : `#/you/${encodeURIComponent(at.value)}`; emit('close'); location.hash = to }
+const number = computed(() => taskNumber(props.task.data.number, props.board.prefix.value))
 const where = computed(() => column(props.task, props.board.waiting.value))
 /** The same moves as dragging a card, for touch and the keyboard. An ask or a result waits for its own answer instead. */
 const move = (to: MoveTo) => { if (to !== where.value) props.board.tasks.update(props.task.key, moved(to)) }
@@ -158,16 +185,25 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
 </script>
 
 <template>
-  <aside class="sheet" role="dialog" aria-modal="false" :aria-label="task.data.name">
+  <!-- It takes the focus when it is pressed, so the keys of an open question work from anywhere in it. -->
+  <aside ref="top" class="sheet" role="dialog" aria-modal="false" :aria-label="task.data.name" tabindex="-1">
+    <div class="crumbs">
+      <span class="grow cut">{{ [number, view === 'question' ? 'Question' : view === 'result' ? 'Result' : project?.data.name ?? 'No project'].filter(Boolean).join(' · ') }}</span>
+      <button v-if="view !== 'task'" class="whole" type="button" @click="openWhole">Open in For you</button>
+      <button ref="closeButton" class="close" type="button" aria-label="Close" @click="emit('close')"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg></button>
+    </div>
+    <div v-if="view !== 'task'" class="scroll whole-one">
+      <section v-if="ask" aria-label="Question"><Question :key="ask.key" :board="board" :ask="ask" keys history @give="hand" @task="emit('open', $event)" /></section>
+      <section v-else aria-label="Result"><Result :board="board" :task="task" keys @give="hand" @task="emit('open', $event)" /></section>
+      <h2>The task</h2>
+      <div class="ways"><button type="button" @click="look('task')"><Priority :priority="task.data.priority" /><span class="number">{{ number }}</span><span class="grow">{{ task.data.name }}</span><Icon name="next" :size="16" /></button></div>
+    </div>
+    <template v-else>
     <header class="head">
-      <div class="crumbs">
-        <template v-if="task.data.number !== undefined"><b class="num">{{ taskNumber(task.data.number, board.prefix.value) }}</b><span class="muted" aria-hidden="true">·</span></template>
-        <span class="muted cut">{{ project?.data.name ?? 'No project' }}</span>
-        <template v-if="!canMoveTo(where)"><span class="muted" aria-hidden="true">·</span><span class="review">{{ where }}</span></template>
-        <span class="grow"></span>
-        <button ref="closeButton" class="close" type="button" aria-label="Close" @click="emit('close')">✕</button>
-      </div>
       <h2>{{ task.data.name }}</h2>
+      <div v-if="waits.length" class="ways waits" role="group" aria-label="Waits for you">
+        <button v-for="w in waits" :key="w.key" type="button" @click="look(w.key)"><i aria-hidden="true" :class="{ result: w.key === 'result' }">{{ w.sign }}</i><span class="grow">{{ w.name }}</span><Icon name="next" :size="16" /></button>
+      </div>
       <dl class="props">
         <template v-if="canMoveTo(where)">
           <dt class="status-label">Status</dt>
@@ -196,8 +232,6 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
       </dl>
     </header>
     <div class="scroll">
-    <section v-for="a in asks" :key="a.key" class="asks" aria-label="Question"><Question :board="board" :ask="a" @give="board.answering.give($event)" @task="emit('open', $event)" /></section>
-    <section v-if="reviewable" class="asks" aria-label="Result"><Result :board="board" :task="task" inside @give="board.answering.give($event)" @task="emit('open', $event)" /></section>
     <section v-if="task.data.description" class="about" aria-label="Description"><Markdown :text="task.data.description" /></section>
     <section v-if="linked.length || pulls.length" class="links" aria-label="Linked">
       <button v-for="l in linked" :key="l.how + l.task.key" type="button" @click="emit('open', l.task.key)"><small>{{ l.how }}</small><i class="dot" :style="{ background: l.dot }"></i><span class="num muted">{{ taskNumber(l.task.data.number, board.prefix.value) }}</span><span class="title">{{ l.task.data.name }}</span></button>
@@ -248,6 +282,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
         <button class="primary go" type="submit" aria-label="Send" :disabled="!comment.trim()"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4" /></svg></button>
       </form>
     </footer>
+    </template>
   </aside>
 </template>
 
@@ -255,14 +290,28 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
 .sheet { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(680px, calc(100vw - 96px)); display: flex; flex-direction: column;
   background: var(--card); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgb(23 16 47 / 0.28); overflow: clip; }
 @media (max-width: 1500px) { .sheet { width: min(600px, calc(100vw - 96px)); } }
-.head { padding: 20px 28px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.crumbs { display: flex; gap: 6px; align-items: center; font-size: 13.5px; font-weight: 500; }
-.review { color: var(--sky); }
+.sheet:focus { outline: 0; }
+.crumbs { flex: none; display: flex; gap: 8px; align-items: center; height: 72px; padding: 0 20px 0 28px; border-bottom: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 13.5px; line-height: 20px; }
+.crumbs button { height: 36px; border: 0; border-radius: 10px; background: none; color: var(--muted); font-weight: 600; cursor: pointer; }
+.crumbs button:hover { background: var(--tint); color: var(--fg); }
+.whole { padding: 0 12px; }
+.close { width: 36px; padding: 0; display: grid; place-items: center; }
+.head { padding: 24px 28px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.whole-one { padding: 28px 28px 48px; }
+.whole-one > h2 { margin: 36px 0 14px; font-size: 18px; line-height: 26px; letter-spacing: -0.012em; }
+/* Rows that lead from the task to what waits, and back. */
+.ways { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.ways button { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 52px; padding: 10px 16px; border: 0; background: none; font-weight: 500; line-height: 22px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.ways button + button { border-top: 1px solid var(--line); }
+.ways button:hover { background: var(--tint); }
+.ways .number { color: var(--muted); font-size: 13.5px; font-weight: 400; white-space: nowrap; }
+.ways svg:last-child { flex: none; color: var(--muted); }
+.waits i { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--amber-soft); color: var(--amber); font-size: 12px; font-weight: 600; font-style: normal; }
+.waits i.result { background: var(--violet-soft); color: var(--violet); }
 .status { margin: 0; min-width: 0; background: var(--soft); border: 0; padding: 3px; border-radius: 12px; }
 .status button { font-size: 13.5px; height: 28px; gap: 7px; justify-content: center; }
 .status i { width: 7px; height: 7px; border-radius: 50%; opacity: 0.45; }
 .status [aria-pressed='true'] i { opacity: 1; }
-.close { border: 0; background: none; font-size: 15px; color: var(--muted); cursor: pointer; padding: 2px 4px; }
 h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balance; overflow-wrap: anywhere; }
 .props { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px 10px; margin: 4px 0 0; font-size: 13.5px; align-items: center; }
 .props dt { color: var(--muted); }
@@ -283,9 +332,6 @@ h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balan
 .date { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 12px; font-size: 13.5px; }
 .date input { border: 1px solid var(--line); border-radius: 9px; background: none; padding: 4px 8px; }
 .about { padding: 4px 28px 20px; font-size: 15px; line-height: 1.6; }
-.asks { margin: 0 28px 24px; padding: 20px 20px 24px; border: 1px solid var(--line); border-radius: 16px; background: #fbfafd; }
-.asks :deep(h1) { font-size: 18px; line-height: 26px; letter-spacing: -0.012em; }
-.asks :deep(.box) { margin-top: 20px; }
 .links { margin: 0 28px 14px; border: 1px solid #efedf3; border-radius: 16px; overflow: hidden; }
 .links > * { display: grid; grid-template-columns: 84px 8px auto minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; box-sizing: border-box; padding: 10px 14px; border: 0; background: none; color: inherit; font-size: 13.5px; text-align: left; text-decoration: none; cursor: pointer; }
 .links > :hover { background: #fbfafd; }
@@ -327,12 +373,13 @@ h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balan
   /* On a phone the whole card scrolls as one page, the review last, so the activity is not squeezed. */
   .sheet { inset: 0; width: auto; border-radius: 0; top: 0; padding-top: env(safe-area-inset-top); z-index: 40; display: block; overflow-y: auto; }
   .scroll { overflow: visible; }
+  .crumbs { position: sticky; z-index: 3; top: calc(-1 * env(safe-area-inset-top)); height: 60px; padding: 0 8px 0 16px; }
+  .whole-one { padding: 20px 16px calc(env(safe-area-inset-bottom) + 40px); }
   .wide { display: none; }
   .details { grid-column: 1 / -1; }
   .still { height: 36px; font-size: 13.5px; }
   .about { padding: 4px 18px 18px; }
   .links { margin: 0 18px 12px; }
-  .asks { margin: 0 18px 18px; padding: 16px; }
   .links > * { grid-template-columns: 74px 8px auto minmax(0, 1fr); padding: 12px; }
   .dock { padding-bottom: calc(env(safe-area-inset-bottom) + 24px); }
   .head, .body, .dock { padding-left: 18px; padding-right: 18px; }

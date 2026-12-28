@@ -36,6 +36,8 @@ b { font-weight: 600; }
 .app > main { position: relative; min-width: 0; }
 /* What a page shows under its bar. */
 .inner { padding: 24px 32px 64px; }
+/* The ground under cards. */
+.wash { min-height: 100%; background: var(--wash); }
 @media (max-width: 1500px) { .app { grid-template-columns: 220px minmax(0, 1fr); } .inner { padding: 20px 24px 56px; } }
 @media (max-width: 1000px) { .app { grid-template-columns: 64px minmax(0, 1fr); } }
 @media (max-width: 760px) {

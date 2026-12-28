@@ -97,6 +97,14 @@ export function byPriority(a: Kept<Task>, b: Kept<Task>): number {
   const rank = (task: Task) => (task.priority ? PRIORITIES.indexOf(task.priority) : PRIORITIES.length)
   return rank(a.data) - rank(b.data) || changed(b.data).localeCompare(changed(a.data))
 }
+/** Whether an open task can't be taken yet: an idea for later, or one that waits for something or for another task. */
+export const notReady = (task: Task, unfinished: Set<string>) => task.readiness === 'Backlog' || task.readiness === 'Waiting' || !!task.blockedBy?.some((key) => unfinished.has(key))
+/** How many comments each task has. */
+export function commentCounts(comments: Kept<Update>[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const { data: { task } } of comments) if (task) counts.set(task, (counts.get(task) ?? 0) + 1)
+  return counts
+}
 export const changed = (task: Task) => task.dateModified ?? task.dateCreated
 
 const NEAR = 2

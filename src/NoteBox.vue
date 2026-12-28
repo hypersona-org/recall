@@ -14,7 +14,9 @@ watch(note, (text) => { if (text) drafts.set(props.draft, text); else drafts.del
 const SETTLE_MS = 500
 let shown = 0
 function press(event: KeyboardEvent) {
-  if (!props.keys || event.repeat || typing(event) || document.querySelector('[role="dialog"], dialog[open]') || performance.now() - shown < SETTLE_MS) return
+  // What stands over the page takes the keys, so of two open boxes only the one in front hears them.
+  const over = [...document.querySelectorAll('[role="dialog"]')].at(-1)
+  if (!props.keys || event.repeat || typing(event) || document.querySelector('dialog[open]') || (over && !over.contains(box.value!)) || performance.now() - shown < SETTLE_MS) return
   emit('press', event.key.toLowerCase())
   // A key that opens the field is not typed into it.
   if (document.activeElement === field.value) event.preventDefault()

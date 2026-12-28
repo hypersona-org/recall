@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The bar above the tasks: the three views, the search and the filters. The filters open beside their button, and as a
-// sheet from the bottom on a phone.
+// The bar above the tasks: the three views and the filters, which open beside their button, and as a sheet from the bottom
+// on a phone. Under it stands what holds back tasks: the picked filters, and the words the search brought along.
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Icon from './Icon.vue'
 import PageBar from './PageBar.vue'
@@ -8,7 +8,7 @@ import Priority from './Priority.vue'
 import { FACETS, PRIORITIES, cyclesAround, noFilters, picked, whoHas, type Facet, type Filters } from './find'
 import TaskViews from './TaskViews.vue'
 import type { TaskPriority } from './kinds/task'
-import { COLUMNS, colour, tone, type Board } from './store'
+import { BY_NEED, COLUMNS, colour, tone, type Board } from './store'
 
 const props = defineProps<{ board: Board, view: 'tasks' | 'board', count: number }>()
 const words = defineModel<string>('words', { required: true })
@@ -17,7 +17,6 @@ const selecting = defineModel<boolean>('selecting', { required: true })
 
 interface Option { value: string, name: string, dot?: string, priority?: TaskPriority, face?: string }
 const byName = (a: Option, b: Option) => a.name.localeCompare(b.name, 'en', { numeric: true })
-const WORKING_FIRST = ['Working', 'Waiting on you', 'Review', 'Open', 'Done']
 const cycles = computed(() => cyclesAround(props.board.rows.cycles.value, new Date().toLocaleDateString('sv-SE')))
 /** All values of each facet, and how many to show before More: a board can have a hundred cycles. */
 const FIRST = 12
@@ -30,7 +29,7 @@ const facets = computed<{ facet: Facet, name: string, all: Option[], first: Opti
     .map((w): Option => ({ value: w, name: w === 'you' ? 'You' : w, face: w })).sort((a, b) => Number(a.value === 'you') - Number(b.value === 'you') || byName(a, b))
   const some = (facet: Facet, all: Option[], first = all.slice(0, FIRST)) => ({ facet, name: NAMES[facet], all, first })
   return [
-    some('status', WORKING_FIRST.map((c) => COLUMNS.find((s) => s.column === c)!).map((s) => ({ value: s.column, name: s.label, dot: s.dot }))),
+    some('status', BY_NEED.map((c) => COLUMNS.find((s) => s.column === c)!).map((s) => ({ value: s.column, name: s.label, dot: s.dot }))),
     some('priority', PRIORITIES.map((p) => ({ value: p, name: p, priority: p }))),
     some('label', labels), some('cycle', named(cycles.value.all), named(cycles.value.near)),
     some('project', projects), some('who', who),
@@ -86,11 +85,6 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
   <PageBar title="Tasks">
     <div class="finder">
     <TaskViews :now="view" />
-    <label class="search">
-      <Icon name="search" :size="16" />
-      <input v-model="words" type="search" placeholder="Search tasks and comments" aria-label="Search tasks and comments" />
-      <button v-if="words" type="button" class="x" aria-label="Clear the search" @click="words = ''">✕</button>
-    </label>
     <span class="grow"></span><span class="count">{{ count }} {{ count === 1 ? 'task' : 'tasks' }}</span>
     <div class="anchor">
       <button ref="button" type="button" class="ghost filter" :aria-label="chosen ? `Filter, ${chosen} picked` : 'Filter'" aria-haspopup="dialog" :aria-expanded="open" @click="open ? close() : show()">
@@ -122,21 +116,17 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
     <button v-if="view === 'tasks'" ref="selectButton" type="button" class="ghost select" @click="selecting = !selecting">{{ selecting ? 'Cancel' : 'Select' }}</button>
     </div>
   </PageBar>
-  <div v-if="applied.length" class="applied">
+  <div v-if="applied.length || words" class="applied">
+    <button v-if="words" type="button" :aria-label="`Remove Search ${words}`" @click="words = ''"><span>Search</span>{{ words }}<i aria-hidden="true">✕</i></button>
     <button v-for="a in applied" :key="a.facet + a.value" type="button" :aria-label="`Remove ${a.of} ${a.name}`" @click="toggle(a.facet, a.value)"><span>{{ a.of }}</span>{{ a.name }}<i aria-hidden="true">✕</i></button>
-    <button type="button" class="clear" @click="clear">Clear</button>
+    <button type="button" class="clear" @click="clear(); words = ''">Clear</button>
   </div>
 </template>
 
 <style scoped>
 .finder { flex: 1; width: 0; min-width: 0; display: flex; gap: 12px; align-items: center; }
 .count { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
-@media (max-width: 1200px) { .count, .grow { display: none; } }
-.search { flex: 1 1 320px; max-width: 360px; min-width: 0; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
-.search:focus-within { border-color: #b9b2d6; }
-.search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--fg); appearance: none; }
-.search input::-webkit-search-cancel-button { display: none; }
-.x { border: 0; background: none; color: var(--muted); font-size: 13.5px; cursor: pointer; padding: 8px; margin-right: -8px; }
+@media (max-width: 900px) { .count { display: none; } }
 .filter b { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 13.5px; display: grid; place-items: center; }
 .anchor { position: relative; }
 .panel { position: absolute; z-index: 25; top: calc(100% + 8px); right: 0; width: 600px; box-sizing: border-box; padding: 20px 24px 22px; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 48px rgb(41 31 97 / 0.16); display: grid; gap: 14px; outline: 0; }
@@ -160,15 +150,13 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 .applied span { font-weight: 400; opacity: 0.75; }
 .applied i { font-style: normal; font-size: 10px; opacity: 0.6; margin-left: 2px; }
 @media (max-width: 760px) {
-  .finder { flex-wrap: wrap; gap: 8px; }
-  .search { order: -1; flex: 1 1 calc(100% - 60px); height: 44px; box-sizing: border-box; max-width: none; }
-  /* A phone zooms the page into a field whose text is smaller than 16 px. */
-  .search input { font-size: 16px; }
-  .anchor { order: -1; position: static; }
-  .filter { height: 44px; width: 44px; padding: 0; justify-content: center; position: relative; }
+  .finder { gap: 8px; }
+  .finder :deep(.segment a) { padding: 0 11px; }
+  .select { height: 44px; padding: 0 12px; }
+  .anchor { position: static; }
+  .filter { height: 44px; width: 44px; flex: none; padding: 0; justify-content: center; position: relative; }
   .word { display: none; }
   .filter b { position: absolute; top: -5px; right: -5px; }
-  .segment { margin-right: auto; }
   .scrim { display: block; position: fixed; inset: 0; z-index: 49; background: rgb(23 19 41 / 0.28); }
   .panel { position: fixed; z-index: 50; inset: auto 0 0 0; width: auto; max-height: 88dvh; grid-template-rows: auto auto minmax(0, 1fr) auto; border-radius: 26px 26px 0 0; border: 0; padding: 10px 20px calc(env(safe-area-inset-bottom) + 28px); gap: 16px; }
   .facets { max-height: none; gap: 16px; }
@@ -180,5 +168,11 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
   .show { justify-self: stretch; height: 50px; border-radius: 16px; font-size: 15px; }
   .applied { flex-wrap: nowrap; overflow-x: auto; padding: 12px 16px 0; scrollbar-width: none; }
   .applied button { flex: none; }
+}
+/* The smallest phones give the three views a row of their own. */
+@media (max-width: 380px) {
+  .finder { flex-wrap: wrap; justify-content: flex-end; }
+  .finder :deep(.segment) { flex: 1 0 100%; }
+  .finder :deep(.segment a) { flex: 1; justify-content: center; text-align: center; }
 }
 </style>

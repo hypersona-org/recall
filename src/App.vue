@@ -21,6 +21,7 @@ import WorkView from './WorkView.vue'
 import SignedOut from './signed-out/SignedOut.vue'
 import type { Held } from './answering'
 import { typing } from './keyboard'
+import { opened } from './opened'
 import { placeOf } from './places'
 import { open, session, type Board } from './store'
 
@@ -29,7 +30,7 @@ const opening = ref(true)
 const lost = ref(false)
 const note = ref('')
 const route = ref(location.hash || '#/today')
-addEventListener('hashchange', () => { route.value = location.hash || '#/today'; scrollTo(0, 0) })
+addEventListener('hashchange', () => { route.value = location.hash || '#/today'; opened.value = undefined; scrollTo(0, 0) })
 onMounted(async () => { board.value = await open(() => { lost.value = true; note.value = 'Recall lost its connection. Connect again to carry on.' }, (text) => { note.value = text }); opening.value = false })
 
 const page = computed(() => (route.value.split('/')[1] ?? 'today').split('?')[0])
@@ -54,9 +55,16 @@ const heading = computed((): { title: string, back?: { to: string, label: string
 const making = ref<Making>()
 const make = (what: Making) => { making.value = what }
 const searching = ref(false)
-/** A task opened over the page the person is on, such as from the search. */
-const opened = ref<string>()
+/** The task open over the page the person is on, from the board, the list, the search or another page. */
 const openTask = computed(() => board.value?.rows.tasks.value.find((t) => opened.value !== undefined && t.key === board.value?.tasks.currentKey(opened.value)))
+/** Closing it gives the focus back to its card or row, also when the task moved to another column meanwhile. */
+async function close() {
+  const key = openTask.value?.key
+  opened.value = undefined
+  await nextTick()
+  const card = [...document.querySelectorAll<HTMLElement>('[data-task]')].find((one) => one.dataset.task === key)
+  card?.querySelector<HTMLElement>('button.name')?.focus({ preventScroll: true })
+}
 const go = async (options: { persona?: 'ask', review?: boolean }) => { await board.value?.leave(); location.href = (await session.start(options)).href }
 /** What the person takes back opens again, where they answer them one by one. */
 const undone = ({ key, verdict }: Held) => { if (place.value === 'you') location.replace(`#/${verdict ? 'review' : 'you'}/${encodeURIComponent(key)}`) }
@@ -101,7 +109,7 @@ addEventListener('keydown', (event) => {
     <PhoneTabs v-if="!itemKey" :place="place" :waiting="board.waiting.value.length + board.toReview.value.length" />
     <AnswerToast :board="board" :open="!!itemKey" @undone="undone" />
     <SearchDialog v-if="searching" :board="board" @close="searching = false" @make="make" @task="opened = $event" />
-    <TaskSheet v-if="openTask" :key="openTask.key" :board="board" :task="openTask" @close="opened = undefined" @open="opened = $event" />
+    <TaskSheet v-if="openTask" :key="openTask.key" :board="board" :task="openTask" @close="close" @open="opened = $event" />
     <Compose v-if="making" :board="board" :what="making" @close="making = undefined" />
   </div>
 </template>
