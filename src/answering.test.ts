@@ -48,6 +48,16 @@ describe('answering', () => {
     expect(kept).toEqual(['m'])
   })
 
+  it('keeps the note of one that was refused while it was written', async () => {
+    const { noted, box, stored } = start()
+    box.give(answer('m'))
+    vi.advanceTimersByTime(UNDO_MS)
+    box.leave({ ...answer('m'), unsent: 'new' })
+    stored()
+    await vi.runAllTimersAsync()
+    expect(noted).toEqual(new Set(['m']))
+  })
+
   it('takes back the last of several, and each keeps its own time', () => {
     const { written, box } = start()
     box.give(answer('a'))

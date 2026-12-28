@@ -25,8 +25,8 @@ export interface Held {
    * something else now. `seen` says that the person knows. */
   unsent?: 'new' | 'seen'
   /** Only for a memory that is forgotten, with what it said then. Nobody gets it: it is deleted when the time is over, and
-   * `text` is its title. */
-  forget?: { body: string, kind?: string }
+   * `text` is its title. `refused` says that Hypersona did not delete it, for another reason than a change. */
+  forget?: { body: string, kind?: string, refused?: true }
 }
 
 export interface Answering {
@@ -78,7 +78,8 @@ export function answering(write: (one: Held) => Promise<unknown> | undefined, no
     release(one.key)
     if (!stored) return
     await stored
-    notes.drop(one.key)
+    // Refused meanwhile, it has a note of its own.
+    if (without(one.key).length === unsent.value.length) notes.drop(one.key)
   }
   return {
     held, unsent, finish, leave,

@@ -16,10 +16,10 @@ const open = computed(() => (props.memoryKey ? props.board.rows.memories.value.f
 const pane = shallowRef<string>()
 watch(() => open.value?.key, (key) => { if (!pane.value || props.board.memories.currentKey(pane.value) !== key) pane.value = key }, { immediate: true, flush: 'sync' })
 /** The memory that is still there although the person forgot it. Opening it is how they see that. */
-const kept = shallowRef<string>()
+const kept = shallowRef<{ key?: string, refused?: true }>()
 watch(() => props.memoryKey && props.board.answering.unsent.value.find((one) => one.forget && props.board.memories.currentKey(one.key) === props.board.memories.currentKey(props.memoryKey!)), (one) => {
   if (!one) return
-  kept.value = props.memoryKey
+  kept.value = { key: props.memoryKey, refused: one.forget?.refused }
   props.board.answering.forget(one)
 }, { immediate: true })
 const link = (key: string) => `#/memory/${encodeURIComponent(key)}`
@@ -60,7 +60,7 @@ watch(() => open.value?.key, async (key) => {
       <!-- On a phone the list and its heading are not there. -->
       <h1 class="sr-only on-phone">This memory</h1>
       <header><h2 class="grow">This memory</h2><button class="close" type="button" aria-label="Close" @click="close"><Icon name="close" /></button></header>
-      <div class="scroll"><OneMemory :key="pane" class="about" :board="board" :memory="open" :kept="!!kept && kept === memoryKey" @close="close" /></div>
+      <div class="scroll"><OneMemory :key="pane" class="about" :board="board" :memory="open" :kept="kept?.key === memoryKey ? kept : undefined" @close="close" /></div>
     </aside>
   </div>
 </template>

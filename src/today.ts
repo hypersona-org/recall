@@ -25,7 +25,7 @@ function wholeDays({ start, end }: Event): ((now: Date) => boolean) | undefined 
 }
 /** The events that last all of today. They have no place among the hours. */
 export const allDay = (events: Kept<Event>[], now: Date): Kept<Event>[] => events
-  .filter(({ data }) => wholeDays(data)?.(now)).sort((a, b) => a.data.start.localeCompare(b.data.start))
+  .filter(({ data }) => wholeDays(data)?.(now)).sort((a, b) => Date.parse(a.data.start) - Date.parse(b.data.start))
 
 /** Whether the person can tick a task off here: it is nobody's or theirs, and does not wait for their answer or review. */
 export const canTick = ({ status, claimedBy }: Task, asks: boolean) => !asks && status !== 'Review' && (!claimedBy || claimedBy === 'you')

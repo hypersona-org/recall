@@ -27,7 +27,7 @@ import { lastPart } from './links'
 import { notesIn } from './notes'
 import { numberer, numberingOf, takeNumber } from './numbers'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
-import { inUtc } from './text'
+import { inUtc, memoryText } from './text'
 
 export type { Answer, Ask, Cycle, Decision, Event, Label, Line, LineReview, Project, Review, Run, Task, Update }
 export type Memory = FileData<MemoryDetails>
@@ -284,6 +284,18 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     await stored
   }
   notes.adopt(adopt)
+  // Hypersona keeps a memory that changed just before the deletion reached it, and one it may not delete. The SDK holds
+  // on to that, also for a deletion that a page before this one made, until somebody has said it.
+  const stillThere = () => {
+    for (const { key, data } of memories.rows.toArray as Row<Memory>[]) {
+      const refused = memories.failure(key)?.kind === 'delete'
+      if (!refused && memories.conflict(key)?.kind !== 'delete') continue
+      answered.leave({ key, to: '', text: memoryText(data.body).title, typed: '', unsent: 'new', forget: { body: data.body, kind: data.kind, ...(refused ? { refused } : {}) } })
+      memories.dismiss(key)
+    }
+  }
+  memories.onStatus(stillThere)
+  void memories.ready.then(stillThere, () => undefined)
   // Another tab made a note: when that tab is closed, this one finishes it.
   addEventListener('storage', () => notes.adopt(adopt))
   // A page that is hidden may not come back, so what is held is written then. One that is being closed does not start a
