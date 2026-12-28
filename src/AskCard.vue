@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A question in short, on Today, a project and the board. The whole question, with its links, opens under For you.
+// A question in short, on the overview of a project. The whole question, with its links, opens under For you.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed } from 'vue'
 import { drafts } from './drafts'

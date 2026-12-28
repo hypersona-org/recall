@@ -30,7 +30,6 @@ const statusOf = (task: typeof rows.tasks.value[number]) => COLUMNS.find((one) =
 const groups = computed<{ name: string, options: Option[] }[]>(() => {
   const typed = words.value.trim()
   const { questions, tasks, allTasks, memories } = hits.value
-  const more = allTasks - tasks.length
   const add: Option[] = [{ id: 'new-task', name: typed ? `New task “${typed}”` : 'New task', icon: 'plus', keys: typed ? undefined : 'N', run: () => emit('make', typed ? { named: typed } : 'task') }]
   if (!typed) add.push(
     { id: 'new-line', name: 'New line', icon: 'lines', run: go('#/lines/new') },
@@ -44,7 +43,7 @@ const groups = computed<{ name: string, options: Option[] }[]>(() => {
         id: task.key, name: task.data.name, priority: task.data.priority ?? 'none', said: comment && snippet(comment.data.text, typed),
         side: taskNumber(task.data.number, props.board.prefix.value) || statusOf(rows.tasks.value.find((one) => one.key === task.key)!), run: () => emit('task', task.key),
       })),
-      ...(more ? [{ id: 'all-tasks', name: `See all ${allTasks} tasks`, icon: 'task' as const, run: () => { listWords.value = typed; location.hash = '#/tasks' } }] : []),
+      ...(typed && allTasks ? [{ id: 'all-tasks', name: `See ${allTasks} task${allTasks === 1 ? '' : 's'} in the list`, icon: 'task' as const, run: () => { listWords.value = typed; location.hash = '#/tasks' } }] : []),
     ] },
     { name: 'Memories', options: memories.map((m): Option => ({ id: m.key, name: m.title, icon: 'memory', side: kindShown(m.kind), run: go(`#/memory/${encodeURIComponent(m.key)}`) })) },
     { name: 'Do', options: add },

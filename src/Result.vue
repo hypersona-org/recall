@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One result an agent made: who made it, what it did in its own words, the links to look at, the checks of the line as the
-// agent reports them, and the place to approve it or send it back. `inside` leaves out what the task around it shows.
+// agent reports them, and the place to approve it or send it back.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed } from 'vue'
 import Icon from './Icon.vue'
@@ -13,7 +13,7 @@ import { checksOf, madeBy, tryInWords } from './foryou'
 import { linksIn, type Named } from './markdown'
 import { colour, lineOf, runsOf, sayTime, type Board, type Task } from './store'
 
-const props = defineProps<{ board: Board, task: Row<Task>, keys?: boolean, inside?: boolean }>()
+const props = defineProps<{ board: Board, task: Row<Task>, keys?: boolean }>()
 const emit = defineEmits<{ give: [Held], task: [string] }>()
 const runs = computed(() => runsOf(props.board, props.task.key))
 const run = computed(() => runs.value.at(-1))
@@ -26,7 +26,7 @@ const nth = computed(() => tryInWords(runs.value.length))
 const links = computed((): Named[] => {
   const { data } = props.task
   const names = new Map(linksIn(run.value?.data.summary ?? '').map((l) => [l.href, l.name]))
-  const all = [run.value?.data.link, data.result, ...(props.inside ? [] : [...(data.pullRequests ?? []), ...(data.attachments ?? [])])].filter((href): href is string => !!href)
+  const all = [run.value?.data.link, data.result, ...(data.pullRequests ?? []), ...(data.attachments ?? [])].filter((href): href is string => !!href)
   return [...new Set(all)].map((href) => ({ href, name: names.get(href) }))
 })
 function give(review: Held) {
@@ -38,7 +38,7 @@ function give(review: Held) {
 <template>
   <article class="result">
     <p class="who"><span class="face" :style="{ background: colour(made.from) }"></span><b>{{ made.from }}</b><span class="small">finished {{ sayTime(made.at) }}{{ nth && ` · ${nth}` }}</span></p>
-    <h1 v-if="!inside" tabindex="-1">{{ task.data.name }}</h1>
+    <h1 tabindex="-1">{{ task.data.name }}</h1>
     <Markdown v-if="run?.data.summary" class="body" :text="run.data.summary" />
     <p v-else class="body small">{{ made.from }} left no words with it.</p>
     <LinkRows class="links" :board="board" :links="links" @task="$emit('task', $event)" />
@@ -50,7 +50,7 @@ function give(review: Held) {
     </section>
     <ReviewBox class="box" :task="task.key" :name="task.data.name" :agent="made.from" :run="run?.key" :checks="checks" :unsent="unsent" :keys="keys" @give="give" @seen="board.answering.see($event)" />
     <slot></slot>
-    <Past v-if="!inside" :board="board" :task="task.key" :now="run?.key" />
+    <Past :board="board" :task="task.key" :now="run?.key" />
   </article>
 </template>
 

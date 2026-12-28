@@ -29,7 +29,8 @@ test.describe('an open task', () => {
     await expect(links.getByRole('link')).toHaveText([/Pull request\s*#48\s*Open on GitHub/])
     await links.getByRole('button', { name: /Related/ }).click()
     await expect(page.getByRole('dialog', { name: 'Rounding is off by a cent on some invoices' })).toBeVisible()
-    // The link is written on the other task only.
+    // Its result waits for a review, so that stands first. The link is written on the other task only.
+    await card(page).getByRole('button', { name: /HYP-221/ }).last().click()
     await expect(card(page).getByRole('region', { name: 'Linked' }).getByRole('button')).toHaveText([/Related\s*HYP-214/])
   })
 

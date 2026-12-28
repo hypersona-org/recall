@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byPriority, cyclesAround, noFilters, passesFilters, picked, pieces, plain, search, snippet, taskNumber, whoHas, type Kept } from './find'
+import { byPriority, commentCounts, cyclesAround, noFilters, notReady, passesFilters, picked, pieces, plain, search, snippet, taskNumber, whoHas, type Kept } from './find'
 import type { Cycle } from './kinds/cycle'
 import type { Task } from './kinds/task'
 import type { Update } from './kinds/update'
@@ -81,6 +81,15 @@ describe('order and numbers', () => {
   it('puts the most urgent first, no priority last, and the latest change first within one', () => {
     const rows = [task('none'), task('low', { priority: 'Low' }), task('old', { priority: 'High' }), task('new', { priority: 'High', dateModified: '2026-02-01T09:00:00Z' }), task('urgent', { priority: 'Urgent' })]
     expect(rows.sort(byPriority).map((row) => row.key)).toEqual(['urgent', 'new', 'old', 'low', 'none'])
+  })
+  it('knows what nobody can take yet: an idea, one that waits, and one behind a task that is not done', () => {
+    const ready = (more: Partial<Task>) => !notReady(task('one', more).data, new Set(['open']))
+    expect([ready({}), ready({ readiness: 'Ready' }), ready({ blockedBy: ['done'] })]).toEqual([true, true, true])
+    expect([ready({ readiness: 'Backlog' }), ready({ readiness: 'Waiting' }), ready({ blockedBy: ['done', 'open'] })]).toEqual([false, false, false])
+  })
+  it('counts the comments of each task', () => {
+    const counts = commentCounts([comment('1', 'a', 'x'), comment('2', 'b', 'x'), comment('3', 'a', 'x'), comment('4', undefined, 'x')])
+    expect([...counts]).toEqual([['a', 2], ['b', 1]])
   })
   it('writes a number with the prefix of the board', () => {
     expect(taskNumber(12, 'HYP')).toBe('HYP-12')

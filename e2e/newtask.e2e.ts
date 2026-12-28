@@ -113,7 +113,7 @@ test('keeps its buttons inside the form with a long description and many labels'
 })
 
 test('leaves the page where it was when it opens far down', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 400 })
+  await page.setViewportSize({ width: 1280, height: 300 })
   await page.goto('/?board=sorted#/tasks')
   await expect(page.getByText('HYP-214').filter({ visible: true }).first()).toBeVisible()
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))

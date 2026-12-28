@@ -197,7 +197,8 @@ a.item:hover { background: #fbfafd; }
 .step[aria-disabled] { opacity: 0.35; pointer-events: none; }
 .up { display: none; }
 .under { display: none; margin-top: 36px; }
-.nothing { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; overflow-wrap: anywhere; }
+.nothing { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; text-align: center; padding: 24px; overflow-wrap: anywhere; }
+.nothing > * { flex: none; max-width: 100%; }
 .nothing h1 { margin: 0; }
 .nothing p { margin: 8px auto 24px; max-width: 44ch; color: var(--muted); }
 .nothing .primary { margin-bottom: 12px; }

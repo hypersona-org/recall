@@ -25,7 +25,7 @@ const updates = computed(() => props.board.rows.updates.value
   .filter((u) => u.data.project === here.value || inProject(u.data.task))
   .sort((a, b) => a.data.dateCreated.localeCompare(b.data.dateCreated)))
 
-const STATUS = { Open: ['To do', 'slate'], Working: ['Working', 'sky'], 'Waiting on you': ['Asks you', 'amber'], Review: ['Review', 'violet'], Done: ['Done', 'green'] } as const
+const STATUS = { Open: ['To do', 'slate'], Working: ['Working', 'sky'], 'Waiting on you': ['Asks you', 'amber'], Review: ['To review', 'violet'], Done: ['Done', 'green'] } as const
 const status = (t: Row<Task>) => STATUS[column(t, props.board.waiting.value)]
 const STAGE_TONE = { Idea: 'slate', Planning: 'amber', Building: 'rose', Finished: 'green' } as const
 
@@ -120,7 +120,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
 </script>
 
 <template>
-  <div v-if="project">
+  <div v-if="project" :class="{ wash: view === 'board' }">
     <PageBar :title="project.data.name" :back="{ to: '#/projects', label: 'Back to projects' }">
       <span class="badge" :class="`t-${STAGE_TONE[project.data.stage ?? 'Idea']}`">{{ project.data.stage ?? 'Idea' }}</span>
       <span class="muted since">Started {{ since }}</span>

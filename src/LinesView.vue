@@ -16,7 +16,7 @@ const cards = computed(() => props.board.rows.lines.value.map((l) => {
   const clean = runs.filter((r) => { const p = passes(r, l); return p.passed === p.total }).length
   return {
     line: l, projects: projectsUsing(props.board, l.key), runs: runs.length, clean,
-    counts: [['To do', count('Open')], ['Working', count('Working')], ['Review', count('Review')], ['Done', count('Done')]] as const,
+    counts: [['To do', count('Open')], ['Working', count('Working')], ['To review', count('Review')], ['Done', count('Done')]] as const,
   }
 }).sort((a, b) => a.line.data.name.localeCompare(b.line.data.name)))
 </script>
@@ -36,7 +36,7 @@ const cards = computed(() => props.board.rows.lines.value.map((l) => {
         </header>
         <p v-if="c.line.data.purpose" class="purpose">{{ c.line.data.purpose }}</p>
         <div class="counts">
-          <span v-for="[label, n] in c.counts" :key="label" :class="{ hot: label === 'Review' && n }"><b>{{ n }}</b><small>{{ label }}</small></span>
+          <span v-for="[label, n] in c.counts" :key="label" :class="{ hot: label === 'To review' && n }"><b>{{ n }}</b><small>{{ label }}</small></span>
         </div>
         <footer>
           <span class="muted">{{ c.runs ? `${c.clean} of ${c.runs} runs this week pass every check` : 'No runs this week' }}</span>
