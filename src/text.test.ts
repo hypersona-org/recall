@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkTargets, memoryText } from './text'
+import { linkTargets, memoryText, moment } from './text'
 
 describe('memoryText', () => {
   it('takes the title from front matter and leaves the front matter out', () => {
@@ -34,5 +34,15 @@ describe('linkTargets', () => {
   it('leaves out empty and unclosed targets', () => {
     expect(linkTargets('<>; <<a>; <b')).toEqual(['<a'])
     expect(linkTargets('')).toEqual([])
+  })
+})
+
+describe('moment', () => {
+  const now = new Date(2026, 0, 6, 12, 0)
+  const at = (...date: [number, number, number, number, number]) => moment(new Date(...date).toISOString(), now)
+  it('names the day only when it is not today', () => {
+    expect(at(2026, 0, 6, 9, 5)).toBe('09:05')
+    expect(at(2026, 0, 5, 23, 59)).toBe('yesterday, 23:59')
+    expect(at(2025, 11, 24, 16, 10)).toBe('24 Dec, 16:10')
   })
 })

@@ -1,7 +1,8 @@
 // Recall's data: the board kinds (projects, tasks, updates, asks, answers, decisions), memories and calendar events,
 // all in the person's own Hypersona. Agents write the same kinds over MCP, so the board is shared with them.
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
-export { memoryText, safeLink } from './text'
+export { memoryText, moment, safeLink } from './text'
+import { answering, type Answering, type Held } from './answering'
 import { linkTargets, safeLink } from './text'
 import { OAuthError, OAuthSession, bearerFetch, compatibleWith, createClient, type Authors } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
@@ -21,6 +22,8 @@ import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
 import { memoryFile, pickedKind } from './memories'
+import { lastPart } from './links'
+import { notesIn } from './notes'
 import { numberer, numberingOf, takeNumber } from './numbers'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
 
@@ -85,6 +88,8 @@ export interface Board {
   }
   /** Asks the person has not answered yet. */
   waiting: ComputedRef<Row<Ask>[]>
+  /** How the person answers an ask. An answer is written after a few seconds, so they can take it back. */
+  answering: Answering
   pending: ShallowRef<number>
   live: ShallowRef<boolean>
   /** Whether the rows can be shown yet: `all` once every kind was read, `some` when a kind could not be read. */
@@ -101,6 +106,8 @@ export interface Board {
   writers(resource: string): Promise<Authors>
   /** Fetches an attached thing with this persona's access, to save it. */
   download(a: Attachment): Promise<void>
+  /** Writes the answers still held, before the page goes to Hypersona and comes back with another persona or approval. */
+  leave(): Promise<void>
   disconnect(): Promise<void>
 }
 
@@ -110,6 +117,16 @@ export interface Attachment {
   kind?: keyof typeof FILE_KINDS
   mediaType?: string
 }
+
+/** How long an answer's note stays after its write was sent or put in line. */
+const NOTE_MS = 1000
+/** The longest that an answer waits for Hypersona: before the page is left, and before a note of another page is written. */
+const WAIT_MS = 3000
+/** The SDK looks every ten seconds for writes that a closed page left on the device. */
+const TAKEN_OVER_MS = 15_000
+/** A page that is only hidden still runs this long after. One that is closed does not, and leaves its notes. */
+const HIDDEN_MS = 500
+const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export async function open(onLost: () => void, say: (note: string) => void): Promise<Board | undefined> {
   if (new URLSearchParams(location.search).has('state')) {
@@ -215,12 +232,43 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   all.forEach((s) => s.onStatus(status))
   addEventListener('online', () => { [...all, ...sorting].forEach((s) => s.retryNow()); void numbering.retry(); status() })
 
+  const isAnswered = (ask: string) => rows.answers.value.some((a) => a.data.ask === ask)
+  const notes = notesIn(localStorage, connection.storage)
+  const write = async (one: Held) => {
+    notes.keep(one, true)
+    // Another device can have answered in those seconds.
+    if (!isAnswered(one.ask)) answers.insert({ ask: one.ask, text: one.text, dateCreated: new Date().toISOString() })
+    // Stored, or refused and shown as such. The device has it a moment later, and the note is not needed any more.
+    await answers.flush()
+    await later(NOTE_MS)
+  }
+  const answered = answering(write, notes)
+  // What a page that is gone left behind. When it had begun to write, the SDK may still find that write on the device and
+  // send it, so this waits until that is over: written twice, an answer would reach the agent twice.
+  const adopted = shallowRef<Held[]>([])
+  const adopt = async (one: Held, sent: boolean) => {
+    adopted.value = [...adopted.value, one]
+    await answers.ready.catch(() => undefined)
+    if (sent) await later(TAKEN_OVER_MS)
+    await Promise.race([answers.refresh().catch(() => undefined), later(WAIT_MS)])
+    const written = write(one)
+    adopted.value = adopted.value.filter((other) => other !== one)
+    await written
+    notes.drop(one.ask)
+  }
+  notes.adopt(adopt)
+  // Another tab made a note: when that tab is closed, this one finishes it.
+  addEventListener('storage', () => notes.adopt(adopt))
+  // A page that is hidden may not come back, so what is held is written then. One that is being closed does not start a
+  // write it can't finish: its notes are enough.
+  document.addEventListener('visibilitychange', () => { setTimeout(() => { if (document.hidden) answered.settle() }, HIDDEN_MS) })
+
   const waiting = computed(() => {
     // Only an Answer clears an ask. Agents may write a Decision that names an ask it settles, and decidedBy is a name
     // the client writes, so a Decision alone must not take an ask off the person's list.
-    const answered = new Set(rows.answers.value.map((a) => a.data.ask))
+    const done = new Set([...rows.answers.value.map((a) => a.data.ask), ...[...answered.held.value, ...adopted.value].map((a) => a.ask)])
     return rows.asks.value
-      .filter((a) => !answered.has(a.key))
+      .filter((a) => !done.has(a.key))
       .sort((a, b) => b.data.dateCreated.localeCompare(a.data.dateCreated))
   })
 
@@ -229,7 +277,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     name: connection.name ?? 'Personal',
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
-    rows, waiting, pending, live, loaded, prefix, sortingRefused,
+    rows, waiting, answering: answered, pending, live, loaded, prefix, sortingRefused,
     addTask: (task) => numbering.give(tasks.insert(task).key),
     describe(iri) {
       let found = described.get(iri)
@@ -248,7 +296,12 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     },
+    async leave() {
+      answered.settle()
+      await Promise.race([answers.flush(), later(WAIT_MS)])
+    },
     async disconnect() {
+      notes.clear()
       await Promise.all([...all, ...sorting, oldMemories].map((s) => s.disconnect()))
       session.disconnect()
     },
@@ -257,7 +310,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
 
 /** A HEAD request says what an attached thing is: its kind from the Link header, its title from its name. */
 async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment> {
-  const fallback = decodeURIComponent(new URL(iri).pathname.split('/').filter(Boolean).at(-1) ?? iri)
+  const fallback = lastPart(iri)
   if (!iri.startsWith(BASE)) return { iri, title: fallback }
   try {
     const response = await fetcher(iri, { method: 'HEAD', cache: 'no-store', credentials: 'omit' })

@@ -1,8 +1,9 @@
 // The browser tests' stand-in for the SDK's sync: each kind kept in memory. Vite swaps it in when RECALL_E2E is set
 // (vite.config.ts); the built app never contains it. `?board=busy` opens a small board, `?board=empty` one with
 // nothing on it, `?board=slow` an empty one that is never read, `?board=sorted` one whose tasks have numbers, priorities,
-// labels and cycles, `?board=refused` the same one under an approval that leaves out labels, cycles and numbers, and
-// `?board=crowded` one task with many labels and a long comment.
+// labels and cycles, `?board=refused` the same one under an approval that leaves out labels, cycles and numbers,
+// `?board=crowded` one task with many labels and a long comment, `?board=asking` the sorted one with questions, and
+// `?board=kept` the same one on a device that keeps the answers for the next page, a moment after they are written.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
 
 const BOARD = new URLSearchParams(location.search).get('board')
@@ -58,7 +59,28 @@ const CROWDED: Record<string, Record<string, unknown>[]> = {
   Task: [task(300, 'Keep the names readable next to many labels', 'Open', 'High', 1, [1, 2, 3, 4, 5], 13, 5, { for: 'codex' })],
   Update: [{ text: 'I looked at all the places where this happens and **changed them**. Done, see https://github.com/some-organization/a-repository-name/pull/75', task: address('Task/1'), dateCreated: ago(5), from: 'claude-code' }],
 }
-const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED }
+/** Questions: two hold up other work, one brings links and a history, and one was signed as the person by an agent. */
+const ASKING: Record<string, Record<string, unknown>[]> = {
+  ...SORTED,
+  Ask: [
+    { question: 'Studio move: which floor plan do you want?', options: ['The open one', 'The one with two rooms'], from: 'claude', task: address('Task/8'), dateCreated: ago(1500) },
+    { question: 'Have you called the accountant?', options: ['Called', 'Not yet'], from: 'codex', task: address('Task/7'), dateCreated: ago(300) },
+    {
+      question: 'Late invoices: may the reminder go out after seven days? It is one friendly mail, sent at 9 in the morning.\n\n- The [words of the mail](https://claude.ai/artifact/abc123) are ready\n- `Nothing` is sent before you answer',
+      options: ['Seven days is good', 'Make it fourteen', 'Not now'], from: 'claude-code', task: address('Task/2'), dateCreated: ago(30),
+      attachments: ['https://claude.ai/artifact/abc123', 'https://www.figma.com/design/KEY123/Reminder-mail?node-id=1-3', 'https://linear.app/example/issue/ABC-12/send-a-reminder',
+        'https://github.com/example/invoices/pull/48', 'javascript:alert(1)', address('Task/4')],
+    },
+    { question: 'May the shop name two example customers?', from: 'codex', dateCreated: ago(20) },
+    { question: 'Is a shorter first line better?', from: 'claude-code', task: address('Task/2'), dateCreated: ago(4000) },
+  ],
+  Answer: [{ ask: address('Ask/5'), text: 'Yes, and no exclamation marks.', dateCreated: ago(3900) }],
+  Update: [
+    { text: 'Both versions are on one page now, with a picture beside them.', task: address('Task/2'), dateCreated: ago(200), from: 'claude-code' },
+    { text: 'Send it to every customer today.', task: address('Task/2'), dateCreated: ago(100), from: 'you' },
+  ],
+}
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, kept: ASKING }
 /** What Hypersona answers for a kind the approval leaves out. */
 const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 
@@ -75,6 +97,8 @@ function memory<T>(name: string): Synced<T> {
     return row
   }
   if (!refused(name)) BOARDS[BOARD ?? '']?.[name]?.forEach((data) => add(data as T))
+  const kept = BOARD === 'kept' && name === 'Answer' ? JSON.parse(localStorage.getItem('kept') ?? '[]') as T[] : []
+  kept.forEach(add)
   return {
     rows: {
       get toArray() { return [...rows.values()] },
@@ -84,7 +108,12 @@ function memory<T>(name: string): Synced<T> {
     ready: BOARD === 'slow' ? new Promise(() => {}) : refused(name) ? Promise.reject(Object.assign(new Error('Not found'), { status: 404 })) : Promise.resolve(),
     fresh: true,
     live: true,
-    insert: add,
+    insert(data: T) {
+      const row = add(data)
+      if (BOARD === 'kept' && name === 'Answer') setTimeout(() => { kept.push(data); localStorage.setItem('kept', JSON.stringify(kept)) }, 50)
+      return row
+    },
+    refresh: () => Promise.resolve(),
     update(key: string, patch: Partial<T>) {
       const row = rows.get(key)
       if (!row) return

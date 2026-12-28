@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import AgentsView from './AgentsView.vue'
+import AnswerToast from './AnswerToast.vue'
+import ForYouView from './ForYouView.vue'
 import LineEditor from './LineEditor.vue'
 import LinesView from './LinesView.vue'
 import Compose, { type Making } from './Compose.vue'
@@ -23,20 +25,25 @@ onMounted(async () => { board.value = await open(() => { lost.value = true; note
 
 const page = computed(() => (route.value.split('/')[1] ?? 'today').split('?')[0])
 const projectKey = computed(() => (page.value === 'project' ? decodeURIComponent(route.value.split('/').slice(2).join('/')) : undefined))
+const askKey = computed(() => (page.value === 'you' ? decodeURIComponent(route.value.split('/').slice(2).join('/')) || undefined : undefined))
 const lineKey = computed(() => (page.value === 'line' ? decodeURIComponent(route.value.split('/').slice(2).join('/')) : undefined))
 const newLine = computed(() => route.value.startsWith('#/lines/new'))
 const section = computed(() => (page.value === 'board' || page.value === 'tasks' || page.value === 'project' ? 'projects' : page.value === 'line' || page.value.startsWith('lines') ? 'lines' : page.value))
 const ICON = `${import.meta.env.BASE_URL}icon.svg`
-const NAV = [['today', 'Today'], ['projects', 'Projects'], ['lines', 'Lines'], ['agents', 'Agents'], ['memory', 'Memory'], ['timeline', 'Timeline']]
-/** The phone tab bar has room for five. */
+const NAV = [['today', 'Today'], ['you', 'For you'], ['projects', 'Projects'], ['lines', 'Lines'], ['agents', 'Agents'], ['memory', 'Memory'], ['timeline', 'Timeline']]
+/** The phone tab bar has no room for all of them. */
 const TABS = NAV.filter(([id]) => id !== 'timeline')
 
 const making = ref<Making>()
 const newOpen = ref(false)
 const personaOpen = ref(false)
 const make = (what: Making) => { making.value = what; newOpen.value = false }
-const go = async (options: { persona?: 'ask', review?: boolean }) => { location.href = (await session.start(options)).href }
+const go = async (options: { persona?: 'ask', review?: boolean }) => { await board.value?.leave(); location.href = (await session.start(options)).href }
+/** A question the person takes back opens again, where they answer them one by one. */
+const undone = (ask: string) => { if (page.value === 'you') location.replace(`#/you/${encodeURIComponent(ask)}`) }
 const disconnect = async () => {
+  board.value?.answering.settle()
+  await nextTick()
   const waiting = board.value?.pending.value ?? 0
   if (waiting && !confirm(`${waiting} change${waiting === 1 ? ' is' : 's are'} not saved in your Hypersona yet and will be lost. Disconnect anyway?`)) return
   await board.value?.disconnect()
@@ -50,12 +57,12 @@ addEventListener('keydown', (event) => { if (event.key === 'Escape') { newOpen.v
 </script>
 
 <template>
-  <div class="shell">
-    <div class="glow" aria-hidden="true"></div>
+  <div class="shell" :class="{ wide: page === 'you' && board && !lost }">
+    <div v-if="page !== 'you' || !board || lost" class="glow" aria-hidden="true"></div>
     <header v-if="board && !lost" class="bar">
       <a class="brand" href="#/today"><img :src="ICON" alt="" />Recall</a>
       <nav v-if="board" class="nav" aria-label="Recall">
-        <a v-for="[id, label] in NAV" :key="id" :href="`#/${id}`" :aria-current="section === id ? 'page' : undefined">{{ label }}</a>
+        <a v-for="[id, label] in NAV" :key="id" :href="`#/${id}`" :aria-current="section === id ? 'page' : undefined">{{ label }}<span v-if="id === 'you' && board.waiting.value.length" class="todo-count">{{ board.waiting.value.length }}</span></a>
       </nav>
       <div class="right">
         <template v-if="board">
@@ -97,6 +104,7 @@ addEventListener('keydown', (event) => { if (event.key === 'Escape') { newOpen.v
     <SignedOut v-else-if="!board || lost" :session="session" :note="note" @failed="note = $event" />
     <template v-else>
       <TodayView v-if="page === 'today'" :board="board" @make="make" />
+      <ForYouView v-else-if="page === 'you'" :board="board" :ask-key="askKey" />
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />
       <WorkView v-else-if="page === 'tasks' || page === 'board'" :board="board" :view="page" @make="make" @allow="go({ review: true })" />
       <ProjectView v-else-if="page === 'project' && projectKey" :key="projectKey" :board="board" :project-key="projectKey" />
@@ -106,21 +114,23 @@ addEventListener('keydown', (event) => { if (event.key === 'Escape') { newOpen.v
       <AgentsView v-else-if="page === 'agents'" :board="board" />
       <MemoryView v-else-if="page === 'memory'" :board="board" @make="make" />
       <TimelineView v-else-if="page === 'timeline'" :board="board" />
-      <footer class="foot">
+      <footer v-if="page !== 'you'" class="foot">
         <span>{{ board.pending.value ? `${board.pending.value} change${board.pending.value === 1 ? '' : 's'} waiting to be saved` : 'All saved in your Hypersona' }}</span>
         <a href="https://github.com/hypersona-org/recall">Source on GitHub</a>
       </footer>
-      <nav class="tabs glass" aria-label="Recall">
+      <nav class="tabs glass" :class="{ away: askKey }" aria-label="Recall">
         <a v-for="[id, label] in TABS" :key="id" :href="`#/${id}`" :aria-current="section === id ? 'page' : undefined">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path v-if="id === 'today'" d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" />
+            <path v-else-if="id === 'you'" d="M4 13l2.5-8h11L20 13v6H4zM4 13h5l1.2 2.5h3.6L15 13h5" />
             <path v-else-if="id === 'projects'" d="M4 5h7v6H4zM13 5h7v14h-7zM4 13h7v6H4z" />
             <path v-else-if="id === 'lines'" d="M4 6h16M4 12h16M4 18h10" />
             <path v-else-if="id === 'agents'" d="M6 10a6 6 0 0112 0v4a6 6 0 01-12 0zM10 11v2M14 11v2" />
             <path v-else d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
-          </svg>{{ label }}
+          </svg>{{ label }}<span v-if="id === 'you' && board.waiting.value.length" class="todo-count">{{ board.waiting.value.length }}</span>
         </a>
       </nav>
+      <AnswerToast :board="board" :open="!!askKey" @undone="undone" />
       <Compose v-if="making" :board="board" :what="making" @close="making = undefined" />
     </template>
   </div>

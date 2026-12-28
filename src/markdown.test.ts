@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markdown, type Block, type Inline } from './markdown'
+import { linksIn, markdown, plainText, type Block, type Inline } from './markdown'
 
 const line = (text: string) => (markdown(text)[0] as { of: Inline[] }).of
 
@@ -54,5 +54,15 @@ describe('the parts of a text', () => {
     const started = performance.now()
     for (const sign of ['*', '**', '_a', '`', '[', '](', '![a](', '@', 'https://', '> ', '- ', '*a ', '#', ' ']) markdown(sign.repeat(100_000 / sign.length))
     expect(performance.now() - started).toBeLessThan(3000)
+  })
+})
+
+describe('linksIn and plainText', () => {
+  it('finds every link with the name it was given, also in lists and quotes', () => {
+    expect(linksIn('See [the plan](https://example.org/a).\n\n- https://example.org/b\n\n> [quoted](https://example.org/c)\n\n[bad](javascript:alert(1))\n\n```\nhttps://example.org/d\n```'))
+      .toEqual([{ href: 'https://example.org/a', name: 'the plan' }, { href: 'https://example.org/b' }, { href: 'https://example.org/c', name: 'quoted' }])
+  })
+  it('gives the words on one line without the marks', () => {
+    expect(plainText('# One\n**two** `three`\nfour\n\n```\nfive\n```')).toBe('One two three four five')
   })
 })

@@ -13,6 +13,7 @@
   --green: #237a35; --green-soft: #ebfbee;
   --violet: #7048e8; --violet-soft: #f3f0ff;
   --slate: #475569; --slate-soft: #f1f5f9;
+  --tint: #f1eefb;
   --glass: rgb(255 255 255 / 0.72);
   --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
   --serif: 'Instrument Serif', Georgia, serif;
@@ -35,6 +36,8 @@ a { color: inherit; }
     radial-gradient(35% 70% at 85% 45%, rgb(102 158 255 / 0.30), transparent 70%); filter: blur(10px); }
 
 .shell { max-width: 1400px; margin: 0 auto; padding: 20px 40px 120px; position: relative; }
+/* A page of panes uses the whole window. */
+.shell.wide { max-width: none; padding-bottom: 20px; }
 /* Low specificity, so the top bar keeps its own sticky place and z-index above the page, with its menus. */
 .shell > :where(:not(.glow, dialog)) { position: relative; z-index: 1; }
 
@@ -47,6 +50,8 @@ a { color: inherit; }
 .nav { display: flex; gap: 4px; align-items: center; }
 .nav a { display: flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 10px; color: var(--muted); text-decoration: none; font-size: 14.5px; }
 .nav a[aria-current='page'] { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgb(23 19 41 / 0.08); }
+/* How many questions wait, beside For you. */
+.todo-count { margin-left: 6px; min-width: 20px; padding: 0 6px; border-radius: 7px; background: var(--primary); color: var(--on-primary); font-size: 12px; line-height: 18px; font-weight: 600; text-align: center; }
 .right { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
 .persona { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px 0 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; text-align: left; }
 .persona .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600;
@@ -132,8 +137,13 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
   .persona .dot + span { display: none; }
   .persona { padding: 0 10px 0 6px; }
   .nav { gap: 0; }
-  .nav a { padding: 0 8px; }
+  .nav a { padding: 0 8px; white-space: nowrap; }
 }
+@media (max-width: 960px) {
+  .bar .brand { font-size: 0; gap: 0; }
+  .nav a { padding: 0 7px; font-size: 14px; }
+}
+@media (max-width: 800px) { .nav a { padding: 0 5px; } }
 
 /* Phone: a floating glass pill tab bar at the bottom. */
 .tabs { display: none; }
@@ -144,6 +154,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
   .shell { padding: calc(env(safe-area-inset-top) + 12px) 16px 120px; }
   .bar { position: relative; top: 0; grid-template-columns: 1fr auto; height: 52px; }
   .bar .nav { display: none; }
+  .bar .brand { font-size: 16px; gap: 10px; }
   h1 { font-size: 46px; }
   h1.alone { margin-top: 40px; }
   /* The page fades out under the tab bar, so no text shows through it or beside it. */
@@ -153,6 +164,11 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
     height: 62px; border-radius: 999px; padding: 6px; justify-content: space-between; align-items: center; }
   .tabs a { flex: 1; height: 50px; border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: var(--muted); font-size: 11px; }
   .tabs a svg { width: 20px; height: 20px; }
+  .tabs a { position: relative; }
+  .tabs .todo-count { position: absolute; top: 2px; left: calc(50% + 4px); margin: 0; min-width: 18px; padding: 0 5px; }
+  /* An open question has its answer at the bottom of the screen instead. */
+  .tabs.away { display: none; }
+  .shell:has(> .tabs.away)::after { display: none; }
   .tabs a[aria-current='page'] { background: var(--card); color: var(--fg); box-shadow: 0 1px 4px rgb(23 19 41 / 0.1); }
 }
 

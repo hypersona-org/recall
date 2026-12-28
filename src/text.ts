@@ -55,3 +55,13 @@ export function linkTargets(header: string): string[] {
 
 /** The day a date field holds, or undefined while someone is still typing the year: then it is the year 2, 20 or 20289. */
 export const wholeDay = (value: string): string | undefined => (/^2\d{3}-\d\d-\d\d$/.test(value) ? value : undefined)
+
+const DAY_AND_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
+/** When something was, in a line of text: `11:38` today, `yesterday, 11:38`, or `24 Dec, 11:38`. */
+export function moment(iso: string, now = new Date()): string {
+  const at = new Date(iso)
+  const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  if (at.toDateString() === now.toDateString()) return time
+  return `${at.toDateString() === yesterday.toDateString() ? 'yesterday' : DAY_AND_TIME.format(at)}, ${time}`
+}
