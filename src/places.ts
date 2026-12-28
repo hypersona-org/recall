@@ -5,9 +5,10 @@ import type { Task } from './kinds/task'
 
 export type Place = 'today' | 'you' | 'tasks' | 'agents' | 'lines' | 'memory' | 'timeline' | 'more'
 
-/** The place that a page of the address belongs to: a project is opened from Tasks, and a line from Lines. */
+/** The place that a page of the address belongs to: a project is opened from Tasks, a line from Lines, and results stand beside the questions. */
 export function placeOf(page: string): Place | undefined {
   if (['tasks', 'board', 'projects', 'project'].includes(page)) return 'tasks'
+  if (page === 'review') return 'you'
   if (page === 'line' || page === 'lines') return 'lines'
   return (['today', 'you', 'agents', 'memory', 'timeline', 'more'] as const).find((place) => place === page)
 }

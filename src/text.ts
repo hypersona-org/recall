@@ -65,3 +65,5 @@ export function moment(iso: string, now = new Date()): string {
   if (at.toDateString() === now.toDateString()) return time
   return `${at.toDateString() === yesterday.toDateString() ? 'yesterday' : DAY_AND_TIME.format(at)}, ${time}`
 }
+/** The same after a word such as asked: `at 11:09`, or `yesterday, 10:39`. */
+export const sayTime = (iso: string, now = new Date()) => (new Date(iso).toDateString() === now.toDateString() ? `at ${moment(iso, now)}` : moment(iso, now))

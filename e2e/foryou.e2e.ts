@@ -120,15 +120,22 @@ test.describe('For you', () => {
       await expect(undo(page)).toHaveCount(0)
       await page.evaluate(() => { location.hash = '#/you' })
     }
-    await expect(page.getByRole('heading', { name: 'Nothing waits for you' })).toBeVisible()
+    // Two results still wait under the other tab.
+    await expect(page.getByRole('heading', { name: 'No questions wait for you' })).toBeVisible()
     await expect(page.locator('.item')).toHaveCount(4)
-    await expect(page.getByRole('link', { name: 'For you', exact: true }).filter({ visible: true })).toBeVisible()
+    await page.getByRole('link', { name: 'See 2 results' }).tap()
+    await expect(page.getByRole('region', { name: 'Reviews' }).locator('.item')).toHaveCount(2)
+    await expect(page.getByRole('link', { name: /^For you\s*2$/ }).filter({ visible: true })).toBeVisible()
     await fits(page)
   })
 
-  test('answers from Today and from the open task too', async ({ page }) => {
+  test('opens a question from Today, and answers it from the board and from the open task', async ({ page }) => {
     await page.clock.install()
     await page.goto('/?board=asking#/today')
+    await page.getByRole('region', { name: 'Waiting on you' }).getByRole('link', { name: /^Late invoices/ }).tap()
+    await expect(title(page)).toHaveText('Late invoices: may the reminder go out after seven days?')
+    await page.goto('/?board=asking#/board')
+    await page.getByRole('navigation', { name: 'Columns' }).getByRole('button', { name: /^Waiting on you/ }).tap()
     const card = page.locator('.ask').filter({ hasText: 'Late invoices' })
     await expect(card.getByRole('link', { name: 'Read more, 5 links' })).toBeVisible()
     await card.getByRole('button', { name: 'Not now' }).tap()

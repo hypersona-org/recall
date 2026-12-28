@@ -12,6 +12,7 @@ describe('the place a page belongs to', () => {
   it('counts the list, the board and a project under Tasks', () => {
     for (const page of ['tasks', 'board', 'projects', 'project']) expect(placeOf(page), page).toBe('tasks')
   })
+  it('counts results under For you', () => expect(placeOf('review')).toBe('you'))
   it('counts one line under Lines', () => expect([placeOf('line'), placeOf('lines')]).toEqual(['lines', 'lines']))
   it('is the page itself for the others', () => {
     for (const page of ['today', 'you', 'agents', 'memory', 'timeline', 'more']) expect(placeOf(page)).toBe(page)

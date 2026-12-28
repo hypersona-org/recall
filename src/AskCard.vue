@@ -14,7 +14,7 @@ const links = computed(() => new Set([...(props.ask.data.attachments ?? []), ...
 const options = computed(() => (props.ask.data.options?.length ? props.ask.data.options : ['Yes', 'No']))
 const open = computed(() => `#/you/${encodeURIComponent(props.ask.key)}`)
 /** A note the person began on the whole question stays there for when they take the answer back. */
-const give = (text: string) => props.board.answering.give({ ask: props.ask.key, text, typed: drafts.get(props.ask.key) ?? '' })
+const give = (text: string) => props.board.answering.give({ key: props.ask.key, to: props.ask.data.from, text, typed: drafts.get(props.ask.key) ?? '' })
 </script>
 
 <template>

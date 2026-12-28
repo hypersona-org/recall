@@ -10,7 +10,7 @@ const words = (page: Page) => search(page).getByRole('combobox')
 const picked = (page: Page) => search(page).getByRole('option', { selected: true })
 const group = (page: Page, name: string) => search(page).getByRole('group', { name }).getByRole('option')
 const LATE = 'Late invoices: may the reminder go out after seven days?'
-const PAGES = ['today', 'you', 'board', 'tasks', 'projects', 'project/https%3A%2F%2Fpod.example%2FProject%2F1', 'lines', 'lines/new?example', 'agents', 'memory', 'timeline', 'more']
+const PAGES = ['today', 'you', 'review', 'board', 'tasks', 'projects', 'project/https%3A%2F%2Fpod.example%2FProject%2F1', 'lines', 'lines/new?example', 'agents', 'memory', 'timeline', 'more']
 /** No page may be wider than the window the test asked for: a phone makes innerWidth as wide as the page. */
 async function fits(page: Page) {
   for (const hash of PAGES) {
@@ -26,7 +26,7 @@ test.describe('on a computer', () => {
 
   test('the side navigation goes everywhere and marks where you are', async ({ page }) => {
     await page.goto('/?board=asking#/today')
-    await expect(side(page).getByRole('link', { name: 'For you' })).toContainText('4')
+    await expect(side(page).getByRole('link', { name: 'For you' })).toContainText('6')
     for (const [link, title] of [['For you', LATE], ['Tasks', 'Tasks'], ['Agents', 'Agents'], ['Lines', 'Lines'], ['Memory', 'Memory'], ['Timeline', 'Timeline'], ['Invoices app', 'Invoices app']] as const) {
       await side(page).getByRole('link', { name: link }).click()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)

@@ -1,60 +1,104 @@
-// The person's answers, held for a few seconds before they are written. Agents act on an answer as soon as they read it,
-// so nothing is stored while the person can still take it back.
+// The person's answers and reviews, held for a few seconds before they are written. Agents act on them as soon as they
+// read them, so nothing is stored while the person can still take it back.
 import { shallowRef, type ShallowRef } from 'vue'
 import type { Notes } from './notes'
+import type { ReviewVerdict } from './kinds/review'
 
 /** How long an answer can be taken back. */
 export const UNDO_MS = 8000
 
 export interface Held {
-  ask: string
-  /** What is written when the time is over. */
+  /** The ask that is answered, or the task whose result is reviewed. */
+  key: string
+  /** The agent that gets it. */
+  to: string
+  /** What is written when the time is over. For an approved result, the name of its task. */
   text: string
-  /** What the person had typed, to put back when they take the answer back. */
+  /** What the person had typed, to put back when they take it back. */
   typed: string
+  /** Only for a review, with the run the person looked at. */
+  verdict?: ReviewVerdict
+  run?: string
+  /** When the person gave it. It is stored with this time, so a page that finishes it knows which part is stored already. */
+  at?: string
+  /** Its words could not be sent any more: the result was reviewed elsewhere, or the agent sent a newer one. `seen` says
+   * that the person knows. */
+  unsent?: 'new' | 'seen'
 }
 
 export interface Answering {
   /** The answers that can still be taken back, the last one given last. */
   held: ShallowRef<Held[]>
+  /** Reviews whose words were not sent, kept until the person sends the words in another way or leaves them. */
+  unsent: ShallowRef<Held[]>
   give(answer: Held): void
   /** Takes back the last answer. */
   undo(): Held | undefined
   /** Writes everything held now, such as when the page is left. */
   settle(): void
+  /** Writes one that a page left behind, and resolves when it is safe. */
+  finish(one: Held): Promise<void>
+  /** Keeps one that was not written, for the person to see. */
+  leave(one: Held): void
+  /** The person has seen that it was not sent, or is done with it. */
+  see(one: Held): void
+  forget(one: Held): void
 }
 
-/** `write` resolves once the answer is safe without its note. */
-export function answering(write: (answer: Held) => Promise<unknown>, notes: Pick<Notes, 'keep' | 'drop'>, wait = UNDO_MS): Answering {
+/** What is still to be written of a review, which is up to three writes, or nothing when it must not be written any more.
+ * `waits` says that the task still waits for a review of this result; `said` and `reviewed` what is stored of it already. */
+export function reviewLeft(one: Held, { waits, said, reviewed }: { waits: boolean, said: boolean, reviewed: boolean }) {
+  if (!waits && !said && !reviewed) return undefined
+  return { words: !!one.typed.trim() && !said, review: !!one.run && !reviewed, task: waits }
+}
+
+/** `write` resolves once the answer is safe without its note. It gives nothing back when that can't be done any more. */
+export function answering(write: (one: Held) => Promise<unknown> | undefined, notes: Pick<Notes, 'keep' | 'drop'>, wait = UNDO_MS): Answering {
   const held = shallowRef<Held[]>([])
+  const unsent = shallowRef<Held[]>([])
+  const without = (key: string) => unsent.value.filter((one) => one.key !== key)
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
-  const release = (ask: string) => {
-    clearTimeout(timers.get(ask))
-    timers.delete(ask)
-    held.value = held.value.filter((one) => one.ask !== ask)
+  const release = (key: string) => {
+    clearTimeout(timers.get(key))
+    timers.delete(key)
+    held.value = held.value.filter((one) => one.key !== key)
   }
-  const finish = (one: Held) => {
+  const leave = (one: Held) => {
+    notes.keep(one)
+    unsent.value = [...without(one.key), one]
+  }
+  const finish = async (one: Held) => {
     // Written first, so the question does not come back on the screen for a moment.
-    void write(one).then(() => notes.drop(one.ask))
-    release(one.ask)
+    const stored = write(one)
+    if (!stored) leave({ ...one, unsent: 'new' })
+    release(one.key)
+    if (!stored) return
+    await stored
+    notes.drop(one.key)
   }
   return {
-    held,
-    give(answer) {
-      if (timers.has(answer.ask)) return
+    held, unsent, finish, leave,
+    give(given) {
+      if (timers.has(given.key)) return
+      const answer = { ...given, at: new Date().toISOString() }
       notes.keep(answer)
-      timers.set(answer.ask, setTimeout(() => finish(answer), wait))
+      timers.set(answer.key, setTimeout(() => { void finish(answer) }, wait))
       held.value = [...held.value, answer]
     },
     undo() {
       const last = held.value.at(-1)
       if (last) {
-        notes.drop(last.ask)
-        release(last.ask)
+        notes.drop(last.key)
+        release(last.key)
       }
       return last
     },
-    settle() { held.value.forEach(finish) },
+    settle() { held.value.forEach((one) => { void finish(one) }) },
+    see(one) { if (one.unsent === 'new') leave({ ...one, unsent: 'seen' }) },
+    forget(one) {
+      notes.drop(one.key)
+      unsent.value = without(one.key)
+    },
   }
 }
 

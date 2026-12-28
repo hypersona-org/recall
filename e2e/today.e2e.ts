@@ -28,4 +28,28 @@ test.describe('Today', () => {
     await expect(page.getByText('Connect an agent')).toHaveCount(0)
     await expect(page.getByText('A free day')).toHaveCount(0)
   })
+
+  test('shows what waits, the day by the hour and what the agents did', async ({ page }) => {
+    await page.clock.setFixedTime(new Date(new Date().setHours(11, 57, 0, 0)))
+    await page.goto('/?board=results#/today')
+    await expect(page.getByText('Six things wait for you. Two of them hold up other work.')).toBeVisible()
+    const waits = page.getByRole('region', { name: 'Waiting on you' })
+    await expect(waits.locator('.name')).toHaveText([/^Late invoices/, /^Rounding is off/, /^May the shop/, /^Have you called/, /^Studio move/, /^Rewrite the delivery page/])
+    await expect(waits.locator('.line').nth(1)).toContainText('claude-code · a result to review · 1 task waits')
+    const day = page.getByRole('region', { name: 'Your day' })
+    await expect(day.locator('.box')).toHaveText([/Call with the accountant\s*10:00 to 10:45/, /Lunch with Noor\s*12:30 to 13:30 · Café Central/, /Read the pricing page\s*Due today/])
+    // The hour under the time it is now gives way.
+    await expect(day.locator('.now')).toHaveText('11:57')
+    await expect(day.getByText('12:00')).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Since yesterday evening' })).toContainText('Working now')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+
+    await day.getByRole('checkbox', { name: /Pay the hosting bill/ }).tap()
+    await expect(day.getByRole('checkbox', { name: /Pay the hosting bill/ })).toBeChecked()
+    await day.getByRole('button', { name: /Read the pricing page/ }).tap()
+    await expect(page.getByRole('dialog', { name: 'Read the pricing page' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await waits.getByRole('link', { name: /^Rounding is off/ }).tap()
+    await expect(page.getByRole('region', { name: 'Result', exact: true }).getByRole('heading', { level: 1 })).toHaveText('Rounding is off by a cent on some invoices')
+  })
 })

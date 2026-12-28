@@ -2,8 +2,9 @@
 // (vite.config.ts); the built app never contains it. `?board=busy` opens a small board, `?board=empty` one with
 // nothing on it, `?board=slow` an empty one that is never read, `?board=sorted` one whose tasks have numbers, priorities,
 // labels and cycles, `?board=refused` the same one under an approval that leaves out labels, cycles and numbers,
-// `?board=crowded` one task with many labels and a long comment, `?board=asking` the sorted one with questions, and
-// `?board=kept` the same one on a device that keeps the answers for the next page, a moment after they are written.
+// `?board=crowded` one task with many labels and a long comment, `?board=asking` the sorted one with questions,
+// `?board=results` that one with a line, results to review and a day with events, and `?board=kept` the same one on a
+// device that keeps the answers and reviews for the next page, a moment after they are written.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
 
 const BOARD = new URLSearchParams(location.search).get('board')
@@ -80,7 +81,28 @@ const ASKING: Record<string, Record<string, unknown>[]> = {
     { text: 'Send it to every customer today.', task: address('Task/2'), dateCreated: ago(100), from: 'you' },
   ],
 }
-const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, kept: ASKING }
+/** Today at an hour of the clock, where the browser is. */
+const at = (hour: number, minute = 0) => { const time = new Date(); time.setHours(hour, minute, 0, 0); return time.toISOString() }
+const RESULTS: Record<string, Record<string, unknown>[]> = {
+  ...ASKING,
+  Task: [
+    ...SORTED.Task!.map((one, i) => (i === 3 ? { ...one, line: address('Line/1'), pullRequests: ['https://github.com/example/invoices/pull/51'] } : one)),
+    { name: 'Send the totals to the bookkeeper', number: 232, status: 'Open', from: 'you', project: address('Project/1'), blockedBy: [address('Task/4')], dateCreated: EARLIER },
+    { name: 'Pay the hosting bill', number: 234, status: 'Open', from: 'you', priority: 'Medium', dateCreated: EARLIER, due: `${day(0)}T00:00:00.000Z` },
+    { name: 'Read the pricing page', number: 235, status: 'Open', from: 'you', project: address('Project/2'), dateCreated: EARLIER, due: at(16, 30) },
+  ],
+  Line: [{ name: 'Fix a reported bug', review: 'EveryResult', from: 'you', dateCreated: EARLIER, checks: ['A test fails without the fix', 'All tests pass', 'Somebody else tried it'], instructions: '1. Reproduce it.' }],
+  Run: [
+    { task: address('Task/4'), line: address('Line/1'), agent: 'claude-code', outcome: 'Delivered', started: ago(400), ended: ago(300), summary: 'First try.', checksPassed: ['All tests pass'] },
+    {
+      task: address('Task/4'), line: address('Line/1'), agent: 'claude-code', outcome: 'Delivered', started: ago(90), ended: ago(33), checksPassed: ['A test fails without the fix', 'All tests pass'],
+      summary: 'Amounts are rounded once now, at the end. See the [three invoices that changed](https://example.org/changed).', link: 'https://example.org/changed',
+    },
+  ],
+  Event: [{ summary: 'Call with the accountant', start: at(10), end: at(10, 45) }, { summary: 'Lunch with Noor', start: at(12, 30), end: at(13, 30), location: 'Café Central' }],
+  Update: [...ASKING.Update!, { text: 'Rounding twice was the cause. Please say how many invoices change.', task: address('Task/4'), dateCreated: ago(250), from: 'you', to: 'claude-code' }],
+}
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, results: RESULTS, kept: RESULTS }
 /** What Hypersona answers for a kind the approval leaves out. */
 const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 
@@ -97,7 +119,8 @@ function memory<T>(name: string): Synced<T> {
     return row
   }
   if (!refused(name)) BOARDS[BOARD ?? '']?.[name]?.forEach((data) => add(data as T))
-  const kept = BOARD === 'kept' && name === 'Answer' ? JSON.parse(localStorage.getItem('kept') ?? '[]') as T[] : []
+  const keeps = BOARD === 'kept' && ['Answer', 'Review', 'Update'].includes(name)
+  const kept = keeps ? JSON.parse(localStorage.getItem(`kept ${name}`) ?? '[]') as T[] : []
   kept.forEach(add)
   return {
     rows: {
@@ -110,7 +133,7 @@ function memory<T>(name: string): Synced<T> {
     live: true,
     insert(data: T) {
       const row = add(data)
-      if (BOARD === 'kept' && name === 'Answer') setTimeout(() => { kept.push(data); localStorage.setItem('kept', JSON.stringify(kept)) }, 50)
+      if (keeps) setTimeout(() => { kept.push(data); localStorage.setItem(`kept ${name}`, JSON.stringify(kept)) }, 50)
       return row
     },
     refresh: () => Promise.resolve(),

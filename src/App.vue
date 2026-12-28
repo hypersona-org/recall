@@ -19,6 +19,7 @@ import TimelineView from './TimelineView.vue'
 import TodayView from './TodayView.vue'
 import WorkView from './WorkView.vue'
 import SignedOut from './signed-out/SignedOut.vue'
+import type { Held } from './answering'
 import { typing } from './keyboard'
 import { placeOf } from './places'
 import { open, session, type Board } from './store'
@@ -36,7 +37,8 @@ const page = computed(() => (route.value.split('/')[1] ?? 'today').split('?')[0]
 const named = computed(() => decodeURIComponent(route.value.split('?')[0]!.split('/').slice(2).join('/')) || undefined)
 const keyOn = (wanted: string) => computed(() => (page.value === wanted ? named.value : undefined))
 const projectKey = keyOn('project')
-const askKey = keyOn('you')
+/** The question or the result that is open. */
+const itemKey = computed(() => (['you', 'review'].includes(page.value) ? named.value : undefined))
 const lineKey = keyOn('line')
 const memoryKey = keyOn('memory')
 const newLine = computed(() => route.value.startsWith('#/lines/new'))
@@ -52,12 +54,12 @@ const heading = computed((): { title: string, back?: { to: string, label: string
 const making = ref<Making>()
 const make = (what: Making) => { making.value = what }
 const searching = ref(false)
-/** A task opened from the search, over whatever page the person is on. */
+/** A task opened over the page the person is on, such as from the search. */
 const opened = ref<string>()
 const openTask = computed(() => board.value?.rows.tasks.value.find((t) => opened.value !== undefined && t.key === board.value?.tasks.currentKey(opened.value)))
 const go = async (options: { persona?: 'ask', review?: boolean }) => { await board.value?.leave(); location.href = (await session.start(options)).href }
-/** A question the person takes back opens again, where they answer them one by one. */
-const undone = (ask: string) => { if (page.value === 'you') location.replace(`#/you/${encodeURIComponent(ask)}`) }
+/** What the person takes back opens again, where they answer them one by one. */
+const undone = ({ key, verdict }: Held) => { if (place.value === 'you') location.replace(`#/${verdict ? 'review' : 'you'}/${encodeURIComponent(key)}`) }
 const disconnect = async () => {
   board.value?.answering.settle()
   await nextTick()
@@ -82,9 +84,9 @@ addEventListener('keydown', (event) => {
   <div v-else class="app">
     <SideNav :board="board" :place="place" :project="projectKey" @make="make" @find="searching = true" @persona="go({ persona: 'ask' })" @access="go({ review: true })" @disconnect="disconnect" />
     <main>
-      <PhoneBar v-if="!askKey" :title="heading.title" :back="heading.back" :clear="page === 'today'" @make="make" @find="searching = true" />
-      <TodayView v-if="page === 'today'" :board="board" @make="make" />
-      <ForYouView v-else-if="page === 'you'" :board="board" :ask-key="askKey" />
+      <PhoneBar v-if="!itemKey" :title="heading.title" :back="heading.back" :clear="page === 'today'" @make="make" @find="searching = true" />
+      <TodayView v-if="page === 'today'" :board="board" @make="make" @task="opened = $event" />
+      <ForYouView v-else-if="page === 'you' || page === 'review'" :board="board" :tab="page" :item-key="itemKey" @task="opened = $event" />
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />
       <WorkView v-else-if="page === 'tasks' || page === 'board'" :board="board" :view="page" @make="make" @allow="go({ review: true })" />
       <ProjectView v-else-if="page === 'project' && projectKey" :key="projectKey" :board="board" :project-key="projectKey" />
@@ -96,8 +98,8 @@ addEventListener('keydown', (event) => {
       <TimelineView v-else-if="page === 'timeline'" :board="board" />
       <MoreView v-else-if="page === 'more'" :board="board" @persona="go({ persona: 'ask' })" @access="go({ review: true })" @disconnect="disconnect" />
     </main>
-    <PhoneTabs v-if="!askKey" :place="place" :waiting="board.waiting.value.length" />
-    <AnswerToast :board="board" :open="!!askKey" @undone="undone" />
+    <PhoneTabs v-if="!itemKey" :place="place" :waiting="board.waiting.value.length + board.toReview.value.length" />
+    <AnswerToast :board="board" :open="!!itemKey" @undone="undone" />
     <SearchDialog v-if="searching" :board="board" @close="searching = false" @make="make" @task="opened = $event" />
     <TaskSheet v-if="openTask" :key="openTask.key" :board="board" :task="openTask" @close="opened = undefined" @open="opened = $event" />
     <Compose v-if="making" :board="board" :what="making" @close="making = undefined" />

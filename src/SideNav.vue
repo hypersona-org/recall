@@ -16,7 +16,7 @@ const AGENTS = [['agents', 'Agents'], ['lines', 'Lines'], ['memory', 'Memory'], 
 const projects = computed(() => openProjects(props.board.rows.projects.value, props.board.rows.tasks.value))
 /** The project in the address. One made a moment ago has a new key by now. */
 const here = computed(() => props.project && props.board.projects.currentKey(props.project))
-const waiting = computed(() => props.board.waiting.value.length)
+const waiting = computed(() => props.board.waiting.value.length + props.board.toReview.value.length)
 
 const open = ref(false)
 const anchor = ref<HTMLElement>()

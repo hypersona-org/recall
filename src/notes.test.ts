@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { notesIn } from './notes'
 
-const answer = (ask: string, text = 'Yes') => ({ ask, text, typed: '' })
+const answer = (key: string, text = 'Yes') => ({ key, to: 'claude', text, typed: '' })
 
 function device() {
   const kept = new Map<string, string>()
@@ -35,8 +35,8 @@ describe('notesIn', () => {
     notesIn(store, 'sam', 'one', locks).keep(answer('a'))
     const taken: string[] = []
     const two = notesIn(store, 'sam', 'two', locks)
-    two.adopt((one) => taken.push(`two ${one.ask} ${one.text}`))
-    notesIn(store, 'sam', 'three', locks).adopt((one) => taken.push(`three ${one.ask}`))
+    two.adopt((one) => taken.push(`two ${one.key} ${one.text}`))
+    notesIn(store, 'sam', 'three', locks).adopt((one) => taken.push(`three ${one.key}`))
     expect(taken).toEqual([])
     die('one')
     expect(taken).toEqual(['two a Yes'])
@@ -49,7 +49,7 @@ describe('notesIn', () => {
     const { locks, die } = browser()
     const taken: string[] = []
     const one = notesIn(store, 'sam', 'one', locks)
-    const look = () => { one.adopt(({ ask }) => taken.push(ask)) }
+    const look = () => { one.adopt(({ key }) => taken.push(key)) }
     look()
     const two = notesIn(store, 'sam', 'two', locks)
     two.keep(answer('a'))
@@ -68,8 +68,8 @@ describe('notesIn', () => {
     one.keep(answer('b'))
     one.keep(answer('b'), true)
     const taken: string[] = []
-    notesIn(store, 'sam', 'two', null).adopt(({ ask }, sent) => taken.push(`two ${ask} ${sent}`))
-    notesIn(store, 'sam', 'three', null).adopt(({ ask }, sent) => taken.push(`three ${ask} ${sent}`))
+    notesIn(store, 'sam', 'two', null).adopt(({ key }, sent) => taken.push(`two ${key} ${sent}`))
+    notesIn(store, 'sam', 'three', null).adopt(({ key }, sent) => taken.push(`three ${key} ${sent}`))
     expect(taken).toEqual(['two a false', 'two b true', 'three a false', 'three b true'])
   })
 
@@ -82,7 +82,7 @@ describe('notesIn', () => {
     notesIn(store, 'work', 'one', locks).keep(answer('c'))
     const taken: string[] = []
     const two = notesIn(store, 'sam', 'two', locks)
-    two.adopt(({ ask }) => taken.push(ask))
+    two.adopt(({ key }) => taken.push(key))
     two.drop('b')
     one.drop('a')
     die('one')
@@ -94,9 +94,9 @@ describe('notesIn', () => {
     notesIn(store, 'sam', 'one', null).keep(answer('a'))
     const two = notesIn(store, 'sam', 'two', null)
     const taken: string[] = []
-    two.adopt(({ ask }) => taken.push(ask))
+    two.adopt(({ key }) => taken.push(key))
     notesIn(store, 'sam', 'three', null).keep(answer('b'))
-    two.adopt(({ ask }) => taken.push(ask))
+    two.adopt(({ key }) => taken.push(key))
     expect(taken).toEqual(['a'])
   })
 
