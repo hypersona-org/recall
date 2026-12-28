@@ -53,7 +53,7 @@ onUnmounted(() => removeEventListener('click', outside))
 
 <style scoped>
 .pick { position: relative; display: inline-flex; max-width: 100%; }
-.chip { display: inline-flex; gap: 7px; align-items: center; height: 30px; max-width: 100%; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.chip { display: inline-flex; gap: 7px; align-items: center; height: 30px; max-width: 100%; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 13.5px; white-space: nowrap; cursor: pointer; }
 .chip:hover, .chip[aria-expanded='true'] { background: #f4f1fc; }
 .chip.empty { color: var(--muted); }
 .small .chip { width: 30px; padding: 0; justify-content: center; }

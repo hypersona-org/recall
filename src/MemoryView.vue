@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { Making } from './Compose.vue'
+import Icon from './Icon.vue'
+import PageBar from './PageBar.vue'
 import { ago, colour, type Board, memoryText } from './store'
 import { kindShown, type MemoryKind } from './memories'
 
-const props = defineProps<{ board: Board }>()
+const props = defineProps<{ board: Board, memoryKey?: string }>()
 defineEmits<{ make: [Making] }>()
 const FILTERS: [MemoryKind | '', string][] = [['', 'All'], ['Preference', 'Preferences'], ['Person', 'People'], ['Fact', 'Facts'], ['Project', 'Projects']]
 const TONE: Record<MemoryKind, string> = { Preference: 'sky', Fact: 'slate', Person: 'rose', Project: 'green' }
@@ -30,24 +32,28 @@ function save(m: Item) {
   editing.value = undefined
 }
 const remove = (m: Item) => { if (confirm(`Delete this memory?\n\n${firstLine(m.body)}`)) props.board.memories.remove(m.key) }
+/** A memory opened from the search comes into view, whatever kind was picked before. */
+watch(() => props.memoryKey, async (key) => {
+  if (!key) return
+  filter.value = ''
+  await nextTick()
+  document.querySelector(`[data-memory="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' })
+}, { immediate: true })
 </script>
 
 <template>
-  <div class="memory">
-    <div class="above" style="display: flex; gap: 10px; align-items: center">
-      <span class="badge t-amber">Sensitive</span><span class="muted" style="font-size: 13.5px">Only agents you allowed can read these</span>
-    </div>
-    <h1>Memory</h1>
-    <p class="lede">What your agents know about you, shared by all of them. Fix one and every agent sees the fix.</p>
+  <div>
+    <PageBar title="Memory"><span class="grow"></span><button class="ghost wide-only" type="button" @click="$emit('make', 'memory')"><Icon name="plus" :size="16" />Add a memory</button></PageBar>
+    <div class="inner">
+    <p class="lede">What your agents know about you, shared by all of them. Only agents you allowed can read this. Fix one and every agent sees the fix.</p>
     <div class="filters">
       <nav class="segment" aria-label="Kind">
         <a v-for="[k, label] in FILTERS" :key="label" href="#/memory" :aria-current="filter === k ? 'page' : undefined" @click.prevent="filter = k">{{ label }} {{ count(k) }}</a>
       </nav>
-      <button class="ghost pillbtn" type="button" @click="$emit('make', 'memory')">＋ Add a memory</button>
     </div>
-    <section class="card glass">
+    <section class="card">
       <div class="rows">
-        <div v-for="m in shown" :key="m.key" class="row mem">
+        <div v-for="m in shown" :key="m.key" class="row mem" :class="{ wanted: m.key === memoryKey }" :data-memory="m.key">
           <form v-if="editing !== undefined && board.memories.currentKey(editing) === m.key" class="grow editor" @submit.prevent="save(m)">
             <textarea v-model="draft" class="field" rows="3" aria-label="Memory"></textarea>
             <div class="actions">
@@ -77,15 +83,16 @@ const remove = (m: Item) => { if (confirm(`Delete this memory?\n\n${firstLine(m.
         <p v-if="!shown.length" class="empty">{{ all.length ? 'No memories of this kind.' : 'No memories yet. Agents you allow save what they learn here, and you can add your own.' }}</p>
       </div>
     </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.memory { max-width: 960px; margin: 0 auto; }
 .filters { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; }
 .mem + .mem { border-top: 1px solid var(--line); }
-.mem { padding: 14px 18px; }
-.line { display: flex; gap: 5px; align-items: center; font-size: 12.5px; margin-top: 2px; flex-wrap: wrap; }
+.mem { padding: 14px 18px; scroll-margin: 96px; }
+.wanted { background: var(--tint); }
+.line { display: flex; gap: 5px; align-items: center; font-size: 13.5px; margin-top: 2px; flex-wrap: wrap; }
 .face.small { width: 14px; height: 14px; }
 .face.small::before, .face.small::after { width: 2px; height: 3px; }
 .iconbtn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); border-radius: 8px; cursor: pointer; }
@@ -95,7 +102,6 @@ const remove = (m: Item) => { if (confirm(`Delete this memory?\n\n${firstLine(m.
 .editor .actions { display: flex; gap: 8px; align-items: center; }
 .editor select { width: auto; }
 @media (max-width: 760px) {
-  .memory { min-width: 0; }
   .filters .segment { max-width: 100%; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; }
   .filters .segment a { flex: none; white-space: nowrap; }
   /* The text takes the full width; its kind and buttons sit on a line below it. */

@@ -71,6 +71,8 @@ const openTask = computed(() => rows.tasks.value.find((t) => opened.value !== un
 <template>
   <div ref="page" class="desk" :class="{ named, clear: !items.length, alone: !task }">
     <section class="list" aria-label="Questions">
+      <!-- A phone shows the list and a question apart, and its top row has no heading of its own. -->
+      <h1 v-if="items.length" class="sr-only on-phone">For you</h1>
       <header><h2>For you</h2><span v-if="items.length">{{ items.length }}</span></header>
       <div class="scroll">
         <template v-for="g in groups" :key="g.name">
@@ -134,15 +136,15 @@ const openTask = computed(() => rows.tasks.value.find((t) => opened.value !== un
 </template>
 
 <style scoped>
-.desk { display: grid; grid-template-columns: 392px minmax(0, 1fr) 376px; height: calc(100dvh - 116px); margin-top: 20px; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 20px; font-size: 15px; line-height: 24px; word-spacing: 0.05em; }
+.on-phone { display: none; }
+.desk { display: grid; grid-template-columns: 392px minmax(0, 1fr) 376px; height: 100dvh; overflow: hidden; background: var(--card); line-height: 24px; }
 .desk.alone { grid-template-columns: 392px minmax(0, 1fr); }
 .desk > section, .context { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 header { flex: none; display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 24px; border-bottom: 1px solid var(--line); }
-h2 { font: 600 18px/26px var(--sans); letter-spacing: -0.012em; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .small { font-size: 13.5px; line-height: 20px; color: var(--muted); }
 
-.list { background: #f7f6fa; border-right: 1px solid var(--line); }
+.list { background: var(--wash); border-right: 1px solid var(--line); }
 .list header span { color: var(--muted); }
 h3 { margin: 0; padding: 18px 24px 8px; font-size: 13.5px; line-height: 20px; font-weight: 600; color: var(--muted); }
 .item { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); text-decoration: none; }
@@ -183,11 +185,13 @@ a.item:hover { background: #fbfafd; }
 }
 @media (max-width: 1000px) { .desk, .desk.alone { grid-template-columns: 260px minmax(0, 1fr); } .main header, .in { padding-left: 24px; padding-right: 24px; } }
 @media (max-width: 760px) {
-  .desk, .desk.alone { display: block; height: auto; margin: 16px -16px 0; border-width: 1px 0 0; border-radius: 0; background: none; overflow: visible; }
+  .on-phone { display: block; }
+  .desk, .desk.alone { display: block; height: auto; overflow: visible; }
   .scroll { overflow: visible; }
   .list { background: none; border: 0; }
+  .list header { display: none; }
   .named .list, .desk:not(.named):not(.clear) .main { display: none; }
-  header, .main header { height: 56px; padding: 0 16px; }
+  .main header { height: calc(env(safe-area-inset-top) + 60px); padding: env(safe-area-inset-top) 16px 0; }
   .main header .small { font-size: 18px; line-height: 26px; font-weight: 600; color: var(--fg); }
   .item { padding: 15px 16px; }
   .item[aria-current] { background: none; }

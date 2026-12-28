@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A new line, or a line to change. Saving a change makes a new version, so each run says which version it followed.
 import { computed, ref, watchEffect } from 'vue'
+import PageBar from './PageBar.vue'
 import { colour, projectsUsing, type Attachment, type Board, type LineReview, memoryText } from './store'
 
 const props = defineProps<{ board: Board, lineKey?: string, example?: boolean }>()
@@ -80,14 +81,15 @@ function save() {
 
 <template>
   <form class="editor" @submit.prevent="save">
-    <a class="ghost pillbtn back" href="#/lines"><span aria-hidden="true">←</span> Lines</a>
+    <PageBar :title="line ? line.data.name : 'New line'" :back="{ to: '#/lines', label: 'Back to lines' }">
+      <span class="muted small cut">{{ line ? `Version ${line.data.revision ?? 1} · a change makes version ${(line.data.revision ?? 1) + 1}` : example ? 'From the example. Change anything.' : '' }}</span>
+      <span class="grow"></span>
+      <button class="primary" type="submit">{{ line ? 'Save changes' : 'Start the line' }}</button>
+    </PageBar>
+    <div class="inner">
     <div class="head">
-      <span class="grow">
-        <span class="muted small">{{ line ? `Version ${line.data.revision ?? 1} · a change makes version ${(line.data.revision ?? 1) + 1}` : example ? 'From the example. Change anything.' : 'A new line' }}</span>
         <input v-model="name" class="title" required placeholder="Name the work, such as Fix reported bugs" aria-label="Name" />
         <textarea v-model="purpose" class="purpose" rows="1" placeholder="What it is for, in one sentence" aria-label="What it is for" @keydown.enter.prevent></textarea>
-      </span>
-      <button class="primary big" type="submit">{{ line ? 'Save changes' : 'Start the line' }}</button>
     </div>
     <p v-if="saved && line" class="saved muted">Saved as version {{ line.data.revision }}.</p>
 
@@ -134,7 +136,7 @@ function save() {
         <section class="card part">
           <h2>Agents <span>who may take its tasks</span></h2>
           <label v-for="a in known" :key="a" class="switch-row">
-            <span class="face" :style="{ background: colour(a) }"></span><span class="grow mono">{{ a }}</span>
+            <span class="face" :style="{ background: colour(a) }"></span><span class="grow">{{ a }}</span>
             <input type="checkbox" role="switch" class="switch" :checked="agents.includes(a)" @change="agents = toggle(agents, a)" />
           </label>
           <div class="inline"><label class="sr-only" for="line-new-agent">Agent name</label><input id="line-new-agent" v-model="newAgent" class="field grow" placeholder="Another agent's name" @keydown.enter.prevent="addAgent" /><button class="ghost pillbtn" type="button" @click="addAgent">Add</button></div>
@@ -150,45 +152,43 @@ function save() {
         </section>
       </aside>
     </div>
+    </div>
   </form>
 </template>
 
 <style scoped>
-.editor { max-width: 1120px; margin: 0 auto; }
-.back { display: inline-flex; margin-top: 30px; text-decoration: none; color: var(--fg); height: 34px; align-items: center; }
-.head { display: flex; gap: 20px; align-items: flex-end; margin: 26px 0 32px; }
-.small { font-size: 12.5px; }
-.title { display: block; width: 100%; border: 0; outline: 0; background: none; font: 400 44px/1.15 var(--serif); padding: 4px 0; color: var(--fg); }
+.inner { max-width: 1280px; }
+.head { margin: 8px 0 28px; }
+.small { font-size: 13.5px; }
+.title { display: block; width: 100%; border: 0; outline: 0; background: none; font: 600 28px/36px var(--sans); letter-spacing: -0.022em; padding: 4px 0; color: var(--fg); }
 .purpose { display: block; width: 100%; border: 0; outline: 0; background: none; font-size: 16px; color: var(--muted); padding: 2px 0; resize: none; field-sizing: content; overflow: hidden; }
-.saved { margin: -18px 0 24px; font-size: 13px; }
+.saved { margin: -18px 0 24px; font-size: 13.5px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
 .main, aside { display: grid; gap: 24px; }
 .part { padding: 22px 24px; display: grid; gap: 14px; }
-.part h2 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.part h2 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12px; }
+.part h2 span { letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 13.5px; }
 .ref { display: flex; gap: 12px; align-items: center; }
-.ref b { display: block; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ref small { font-size: 12px; }
+.ref b { display: block; font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ref small { font-size: 13.5px; }
 .ref.fixed { opacity: 0.85; }
 .adds, .inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.steps { font-family: var(--mono); font-size: 13px; line-height: 1.6; resize: vertical; }
-.check { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.steps { font-family: var(--mono); font-size: 13.5px; line-height: 1.6; resize: vertical; }
+.check { display: flex; gap: 10px; align-items: center; font-size: 15px; }
 .tick { flex: none; width: 16px; color: var(--muted); text-align: center; }
 .choicelist { display: grid; gap: 8px; }
 .choice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
 .choice.on { border-color: var(--primary); background: rgb(42 30 97 / 0.03); }
 .choice input { accent-color: var(--primary); margin-top: 3px; }
-.choice b { display: block; font-weight: 500; font-size: 14px; }
-.choice small { font-size: 12.5px; }
-.switch-row { display: flex; gap: 10px; align-items: center; font-size: 14px; cursor: pointer; }
+.choice b { display: block; font-weight: 500; font-size: 15px; }
+.choice small { font-size: 13.5px; }
+.switch-row { display: flex; gap: 10px; align-items: center; font-size: 15px; cursor: pointer; }
 .switch { appearance: none; width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; flex: none; margin: 0; transition: background 0.15s; }
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.15s; box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }
 .switch:checked { background: var(--primary); }
 .switch:checked::after { left: 16px; }
 @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
-  .head { flex-direction: column; align-items: stretch; }
-  .title { font-size: 34px; }
+  .title { font-size: 24px; line-height: 32px; }
   .part { padding: 18px; }
 }
 </style>

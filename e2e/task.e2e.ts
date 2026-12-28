@@ -175,7 +175,7 @@ test.describe('an open task', () => {
     expect(now).not.toHaveProperty('claimedBy')
     await pick('Cycle: Cycle 14', 'No cycle')
     expect(await task(page)).not.toHaveProperty('cycle')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   })
 
   test('closes a menu first, then the card', async ({ page }) => {

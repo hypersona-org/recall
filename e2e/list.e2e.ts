@@ -8,7 +8,8 @@ const names = (page: Page) => page.locator('.line .name')
 const search = (page: Page) => page.getByRole('searchbox', { name: 'Search tasks and comments' })
 const filter = (page: Page) => page.getByRole('dialog', { name: 'Filter' })
 /** No page may be wider than the screen it is on. */
-const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+/** A phone makes innerWidth as wide as the page, so compare with the window the test asked for. */
+const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 
 test.describe('the task list', () => {
   test('groups tasks by status, the most urgent first, and leaves dropped ones out', async ({ page }) => {
@@ -157,7 +158,7 @@ test.describe('the task list', () => {
       await expect(filter(page).getByRole('button', { name: 'Cycle 30' })).toBeVisible()
     })
 
-    for (const width of [770, 820, 1024, 1110, 1290, 1310, 1440]) {
+    for (const width of [770, 820, 1010, 1110, 1290, 1310, 1440, 1510]) {
       test(`leaves room for a name beside many labels at ${width} pixels`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto('/?board=crowded#/tasks')
@@ -165,7 +166,7 @@ test.describe('the task list', () => {
         expect((await page.locator('.what').boundingBox())!.width).toBeGreaterThan(280)
         await fits(page)
         // The top bar keeps on one line.
-        const button = page.getByRole('button', { name: '＋ New' })
+        const button = page.getByRole('button', { name: 'New', exact: true })
         expect(await button.evaluate((e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth)).toBe(true)
       })
 

@@ -2,6 +2,8 @@
 // Lines: the persona's repeatable kinds of work. Each says what the work is for, what agents read first, how it is done,
 // the checks a result must pass and how often you review. Projects pick the lines they use.
 import { computed } from 'vue'
+import Icon from './Icon.vue'
+import PageBar from './PageBar.vue'
 import { colour, column, passes, projectsUsing, runsOf, tone, type Board, type Column } from './store'
 
 const props = defineProps<{ board: Board }>()
@@ -20,14 +22,15 @@ const cards = computed(() => props.board.rows.lines.value.map((l) => {
 </script>
 
 <template>
-  <div class="lines">
-    <h1 class="alone">Lines</h1>
+  <div>
+    <PageBar title="Lines"><span class="grow"></span><a class="ghost wide-only" href="#/lines/new"><Icon name="plus" :size="16" />New line</a></PageBar>
+    <div class="inner">
     <p class="lede">A line is work you hand to agents again and again, done the same way each time. Lines are yours, so any
       project can use them. Agents read the line's context first, follow how it is done, and you check the result.</p>
     <div class="grid">
       <a v-for="c in cards" :key="c.line.key" class="card lcard" :href="`#/line/${encodeURIComponent(c.line.key)}`">
         <header>
-          <span class="icon t-sky" aria-hidden="true">≡</span>
+          <span class="icon t-sky"><Icon name="lines" /></span>
           <span class="grow"><h2>{{ c.line.data.name }}</h2><small class="muted">{{ REVIEW[c.line.data.review] }} · version {{ c.line.data.revision ?? 1 }}</small></span>
           <span class="faces"><span v-for="a in c.line.data.agents ?? []" :key="a" class="face" :style="{ background: colour(a) }" :title="a"></span></span>
         </header>
@@ -53,24 +56,24 @@ const cards = computed(() => props.board.rows.lines.value.map((l) => {
         <small class="muted">An agent reproduces a reported bug, fixes it with a test, and opens a pull request for you to review.</small>
       </a>
     </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 24px; }
-.lcard { padding: 24px 26px; display: grid; gap: 18px; text-decoration: none; color: inherit; align-content: start; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
+.lcard { padding: 22px 24px; display: grid; gap: 18px; text-decoration: none; color: inherit; align-content: start; }
 .lcard:hover { box-shadow: 0 6px 24px rgb(23 19 41 / 0.06); }
 .lcard header { display: flex; gap: 14px; align-items: center; }
-.lcard h2 { font: 400 24px/1.15 var(--serif); margin: 0 0 2px; }
-.lcard header small { font-size: 12.5px; }
-.purpose { margin: 0; font-size: 14px; line-height: 1.55; color: var(--fg); opacity: 0.8; }
+.lcard header small { font-size: 13.5px; }
+.purpose { margin: 0; font-size: 15px; line-height: 1.55; color: var(--fg); opacity: 0.8; }
 .counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .counts span { background: var(--soft); border-radius: 12px; padding: 10px 12px; }
 .counts span.hot { background: var(--violet-soft); color: var(--violet); }
 .counts b { display: block; font-size: 20px; font-weight: 500; }
-.counts small { font-size: 12px; color: var(--muted); }
+.counts small { font-size: 13.5px; color: var(--muted); }
 .counts .hot small { color: inherit; }
-.lcard footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; border-top: 1px solid #efedf3; padding-top: 16px; }
+.lcard footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; border-top: 1px solid #efedf3; padding-top: 16px; }
 .start { border-style: dashed; background: none; place-content: center; text-align: center; justify-items: center; min-height: 220px; gap: 8px; }
 .start b { font-weight: 500; font-size: 15px; }
 .start small { max-width: 280px; line-height: 1.5; }

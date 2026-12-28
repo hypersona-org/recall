@@ -128,13 +128,14 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
 </script>
 
 <template>
-  <div class="today" :class="{ bare }">
+  <div>
+    <div class="sky" aria-hidden="true"></div>
+    <div class="inner today" :class="{ bare }">
     <section>
-      <div class="above"><span class="eyebrow"><span class="live" :class="{ off: !board.live.value }"></span>{{ board.live.value ? 'Live with your Hypersona' : 'Your day' }}</span></div>
       <h1>{{ title }}</h1>
       <p class="lede">{{ lede }}</p>
       <FirstSteps v-if="bare && board.loaded.value === 'all'" @make="$emit('make', $event)" />
-      <form v-if="!bare" class="askbar glass" @submit.prevent="ask">
+      <form v-if="!bare" class="askbar" @submit.prevent="ask">
         <span aria-hidden="true">✦</span>
         <input v-model="asking" placeholder='Ask about your day, such as "Move the dentist call to after lunch"' aria-label="Ask your agents" @input="asked = false" />
         <button class="primary pillbtn" type="submit">Ask</button>
@@ -145,30 +146,30 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
         <ReviewCard v-for="t in reviews" :key="t.key" :board="board" :task="t" :open="t.key === openKey" @expand="expanded = t.key" />
       </section>
       <h2 v-if="!bare" class="day-head">Your day</h2>
-      <div v-if="!items.length && board.loaded.value === 'all' && !bare" class="card glass free">
+      <div v-if="!items.length && board.loaded.value === 'all' && !bare" class="card free">
         <span class="sun" aria-hidden="true"></span>
         <span class="grow"><b>A free day</b><small class="muted">Events and tasks with a time today show here.</small></span>
         <button class="ghost pillbtn" type="button" @click="$emit('make', 'task')">＋ Add a task</button>
       </div>
-      <div v-else-if="items.length || board.loaded.value === 'some'" class="card timeline glass">
+      <div v-else-if="items.length || board.loaded.value === 'some'" class="card timeline">
         <div class="grid" :style="{ height: `${gridHeight}px` }">
-          <div v-for="h in hours" :key="h" class="hour" :style="{ top: `${y(h * 60)}px` }"><span class="mono muted">{{ String(h).padStart(2, '0') }}:00</span></div>
+          <div v-for="h in hours" :key="h" class="hour" :style="{ top: `${y(h * 60)}px` }"><span class="muted">{{ String(h).padStart(2, '0') }}:00</span></div>
           <div v-for="b in placed" :key="b.item.key" class="item" :class="[`k-${b.item.kind}`, { short: b.height <= MIN_HEIGHT }]"
             :style="{ top: `${b.top}px`, height: `${b.height - 6}px`, left: `calc(${(b.lane / b.lanes) * 100}% + ${b.lane ? 4 : 0}px)`, width: `calc(${100 / b.lanes}% - ${b.lane || b.lanes > 1 ? 4 : 0}px)` }">
             <span v-if="b.item.who" class="face" :style="{ background: colour(b.item.who) }"></span>
             <span class="grow text"><b :class="{ done: b.item.done }">{{ b.item.title }}</b><small class="muted">{{ b.item.line }}</small></span>
             <span class="badge" :class="`t-${KIND_TONE[b.item.kind]}`">{{ b.item.kind }}</span>
           </div>
-          <div class="now" :style="{ top: `${nowTop}px` }"><span></span><b class="mono">{{ clock(now.toISOString()) }}</b></div>
+          <div class="now" :style="{ top: `${nowTop}px` }"><span></span><b>{{ clock(now.toISOString()) }}</b></div>
         </div>
       </div>
     </section>
     <aside v-if="!bare">
-      <section v-if="board.waiting.value.length" class="card glass asks">
+      <section v-if="board.waiting.value.length" class="card asks">
         <header class="section asks-head"><h2>Waiting on you</h2><a class="muted" href="#/you">Answer them one by one</a></header>
         <div v-for="a in board.waiting.value" :key="a.key" class="ask-row"><AskCard :board="board" :ask="a" /></div>
       </section>
-      <section class="card glass">
+      <section class="card">
         <header class="section" style="display: flex; justify-content: space-between"><h2>Due today</h2><span class="muted">{{ due.length }}</span></header>
         <div class="rows">
           <label v-for="t in due" :key="t.key" class="row">
@@ -184,25 +185,30 @@ const KIND_TONE = { Event: 'sky', Task: 'green' }
         <div class="rows">
           <div v-for="a in away" :key="a.key" class="row" style="align-items: flex-start">
             <span class="face" :style="{ background: colour(a.who) }"></span>
-            <span class="grow"><span class="mono">{{ a.who }}</span><br />{{ a.text }}<br /><small class="muted">{{ [a.where, ago(a.at)].filter(Boolean).join(' · ') }}</small></span>
+            <span class="grow"><b>{{ a.who }}</b><br />{{ a.text }}<br /><small class="muted">{{ [a.where, ago(a.at)].filter(Boolean).join(' · ') }}</small></span>
           </div>
           <p v-if="!away.length" class="row muted">Your agents did nothing new in the last eight hours.</p>
         </div>
       </section>
     </aside>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.today { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: start; }
-aside { display: grid; gap: 24px; margin-top: 34px; }
-.askbar { display: flex; gap: 10px; align-items: center; height: 50px; padding: 0 8px 0 16px; border-radius: 16px; margin-bottom: 24px; }
-.asked { margin: -12px 0 24px; font-size: 13px; }
-.askbar input { flex: 1; border: 0; outline: 0; background: none; font-size: 14.5px; }
+/* The one place with a glow: it runs out before the work begins. */
+.sky { position: absolute; inset: 0 0 auto; height: 520px; pointer-events: none; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent);
+  background: radial-gradient(60% 70% at 0% 0%, rgb(255 143 133 / 0.2), transparent), radial-gradient(65% 75% at 55% 0%, rgb(173 120 255 / 0.17), transparent), radial-gradient(60% 75% at 100% 0%, rgb(102 158 255 / 0.2), transparent); }
+h1 { font: 400 64px/68px var(--serif); letter-spacing: -0.015em; margin-bottom: 8px; }
+.today { position: relative; padding-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: start; }
+aside { display: grid; gap: 20px; }
+.askbar { background: var(--card); border: 1px solid var(--line); display: flex; gap: 10px; align-items: center; height: 50px; padding: 0 8px 0 16px; border-radius: 16px; margin-bottom: 24px; }
+.asked { margin: -12px 0 24px; font-size: 13.5px; }
+.askbar input { flex: 1; border: 0; outline: 0; background: none; font-size: 15px; }
 .timeline { padding: 22px 24px 22px 18px; border-radius: 22px; }
 .grid { position: relative; margin-left: 64px; }
 .hour { position: absolute; left: -64px; right: 0; height: 0; border-top: 1px solid var(--line); }
-.hour span { position: absolute; top: -8px; left: 0; font-size: 11.5px; background: var(--card); padding-right: 8px; }
+.hour span { position: absolute; top: -8px; left: 0; font-size: 13.5px; background: var(--card); padding-right: 8px; }
 .item { position: absolute; display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: 12px; overflow: hidden; box-sizing: border-box; }
 .item::before { content: ''; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--bar); }
 .item { padding-left: 18px; }
@@ -211,7 +217,7 @@ aside { display: grid; gap: 24px; margin-top: 34px; }
 .item .text { min-width: 0; }
 .item b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item b.done { text-decoration: line-through; color: var(--muted); }
-.item small { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item small { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item .badge { background: rgba(255, 255, 255, 0.75); flex: none; }
 .item .pillbtn { height: 28px; flex: none; }
 .k-Event { background: var(--sky-soft); --bar: var(--sky); }
@@ -221,7 +227,7 @@ aside { display: grid; gap: 24px; margin-top: 34px; }
 .item { z-index: 1; }
 .now span { flex: 1; height: 2px; background: #ffa8a8; position: relative; }
 .now span::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #f03e3e; }
-.now b { order: -1; width: 52px; background: var(--card); font-size: 11.5px; }
+.now b { order: -1; width: 52px; background: var(--card); font-size: 13.5px; }
 aside .section { padding-bottom: 6px; }
 aside p.row { margin: 0; }
 .asks .asks-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 14px; flex-wrap: wrap; }
@@ -230,11 +236,11 @@ aside input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color:
 .ask-row { border-top: 1px solid var(--line); padding: 16px 24px 18px; }
 .reviews { display: grid; gap: 16px; margin-bottom: 40px; }
 .review-head, .day-head { display: flex; align-items: baseline; gap: 12px; }
-.review-head span { font-size: 12.5px; }
+.review-head span { font-size: 13.5px; }
 .day-head { margin-bottom: 14px; }
 @media (max-width: 760px) { .review-head { flex-direction: column; gap: 4px; } }
 .free { display: flex; align-items: center; gap: 18px; padding: 24px; }
-.free b { display: block; font: 400 24px/1.2 var(--serif); }
+.free b { display: block; font-weight: 600; }
 .free small { font-size: 13.5px; }
 .sun { flex: none; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #ff8f85, #ad78ff 60%, #669eff); }
 @media (max-width: 760px) {
@@ -242,5 +248,7 @@ aside input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color:
   .free .pillbtn { flex: none; height: 44px; }
 }
 .today.bare { grid-template-columns: minmax(0, 1fr); }
-@media (max-width: 1100px) { .today { grid-template-columns: 1fr; } }
+@media (max-width: 1500px) { h1 { font-size: 52px; line-height: 56px; } .today { padding-top: 32px; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; } }
+@media (max-width: 1200px) { .today { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { h1 { font-size: 44px; line-height: 46px; } .today { padding-top: 26px; } }
 </style>

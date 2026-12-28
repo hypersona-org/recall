@@ -45,20 +45,19 @@ const missing = computed(() => props.board.sortingRefused.value && every.value.s
 
 <template>
   <div>
-    <h1 class="alone">Tasks</h1>
     <Finder ref="finder" v-model:words="words" v-model:filters="filters" v-model:selecting="selecting" :board="board" :view="view" :count="tasks.length" />
+    <div class="inner">
     <p v-if="missing" class="missing">Some tasks have labels, cycles or numbers that Recall may not read yet. <button type="button" class="link" @click="$emit('allow')">Allow it on Hypersona</button></p>
     <TaskBoard v-if="view === 'board'" :board="board" :tasks="tasks" show-project :loose="!looking" @add="$emit('make', 'task')" />
     <TaskList v-else-if="tasks.length" :board="board" :tasks="tasks" :words="searched" :said="said" :selecting="selecting" :selected="selected" @select="select" />
     <p v-else-if="looking && every.length" class="empty" role="status">No task matches. Clear {{ picked(filters) ? 'a filter' : 'the search' }} to see more.</p>
     <p v-else-if="board.loaded.value === 'opening'" class="empty" role="status">Opening your tasks…</p>
     <p v-else class="empty">No tasks yet. <button type="button" class="link" @click="$emit('make', 'task')">Add a task</button></p>
+    </div>
     <Several v-if="view === 'tasks'" :board="board" :selecting="selecting" :selected="selected" @stop="stop" />
   </div>
 </template>
 
 <style scoped>
-h1 { margin-bottom: 24px; }
-.missing { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
-@media (max-width: 760px) { h1 { margin: 34px 0 18px; } }
+.missing { color: var(--muted); margin: 0 0 18px; }
 </style>

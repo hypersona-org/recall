@@ -104,7 +104,7 @@ onUnmounted(() => { hold(); removeEventListener('keydown', key); removeEventList
 
 <style scoped>
 .several { position: fixed; z-index: 28; bottom: 28px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; align-items: center; height: 56px; padding: 0 10px 0 22px; border-radius: 20px; background: var(--primary); color: #faf9ff; box-shadow: 0 18px 48px rgb(41 31 97 / 0.34); white-space: nowrap; }
-.several > b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.several > b { font-weight: 500; }
 .sep { width: 1px; height: 22px; background: rgb(255 255 255 / 0.18); margin: 0 10px; }
 .act { position: relative; }
 .act > button, .stop { display: flex; gap: 8px; align-items: center; height: 38px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: inherit; cursor: pointer; }
@@ -128,7 +128,7 @@ onUnmounted(() => { hold(); removeEventListener('keydown', key); removeEventList
   .word, .sep, .stop, .project { display: none; }
   .several > b { font-size: 20px; margin-right: 8px; }
   .act { flex: 1; position: static; }
-  .act > button { flex-direction: column; justify-content: center; gap: 4px; font-size: 11px; width: 100%; height: 56px; padding: 0; }
+  .act > button { flex-direction: column; justify-content: center; gap: 4px; font-size: 13.5px; width: 100%; height: 56px; padding: 0; }
   .act svg { width: 20px; height: 20px; }
   .pop, .to-left .pop { left: 0; right: 0; max-width: none; bottom: calc(100% + 8px); border-radius: 22px; }
   .pop button { padding: 14px 16px; font-size: 15px; }

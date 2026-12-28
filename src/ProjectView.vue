@@ -3,6 +3,7 @@ import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, onUnmounted, ref, watchEffect } from 'vue'
 import AskCard from './AskCard.vue'
 import Compose, { type Making } from './Compose.vue'
+import PageBar from './PageBar.vue'
 import TaskBoard from './TaskBoard.vue'
 import { ago, clock, colour, column, isToday, openWith, safeLink, type Attachment, type Board, type Task } from './store'
 
@@ -119,25 +120,25 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
 </script>
 
 <template>
-  <div v-if="project" class="project">
-    <a class="ghost pillbtn back" href="#/projects" aria-label="Back to projects"><span class="arrow" aria-hidden="true">←</span><span class="word">Projects</span></a>
-    <div class="meta">
+  <div v-if="project">
+    <PageBar :title="project.data.name" :back="{ to: '#/projects', label: 'Back to projects' }">
       <span class="badge" :class="`t-${STAGE_TONE[project.data.stage ?? 'Idea']}`">{{ project.data.stage ?? 'Idea' }}</span>
-      <span class="muted">Started {{ since }}</span>
-    </div>
-    <h1>{{ project.data.name }}</h1>
+      <span class="muted since">Started {{ since }}</span>
+      <span class="grow"></span>
+      <nav class="segment" aria-label="View">
+        <button type="button" :aria-pressed="view === 'board'" @click="view = 'board'">Board</button>
+        <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'">Overview</button>
+      </nav>
+    </PageBar>
+    <div class="inner">
     <p v-if="project.data.description" class="lede">{{ project.data.description }}</p>
 
     <div class="toolbar">
-      <nav class="segment" aria-label="View">
-        <button type="button" :aria-pressed="view === 'board'" @click="view = 'board'">Board</button>
-        <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'">List</button>
-      </nav>
       <span class="lines-label muted">Lines</span>
       <a v-for="l in lines" :key="l.key" class="line-chip" :href="`#/line/${encodeURIComponent(l.key)}`"><span aria-hidden="true">≡</span>{{ l.data.name }}</a>
       <div style="position: relative" data-menu>
         <button class="ghost pillbtn" type="button" :aria-expanded="lining" @click.stop="lining = !lining">＋ Use a line</button>
-        <div v-if="lining" class="menu glass" role="menu" style="left: 0; right: auto">
+        <div v-if="lining" class="menu" role="menu" style="left: 0; right: auto">
           <p class="label">Your lines. The same line can work on several projects.</p>
           <button v-for="l in otherLines" :key="l.key" role="menuitem" type="button" @click="useLine(l.key)"><span class="grow"><b>{{ l.data.name }}</b><small>{{ l.data.purpose }}</small></span></button>
           <a role="menuitem" href="#/lines/new"><span class="grow"><b>＋ Start a line</b><small>Name the work, how it is done and how you check it</small></span></a>
@@ -156,7 +157,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
 
     <div v-else class="split">
       <div class="main">
-        <section class="card glass progress">
+        <section class="card progress">
           <span><b>Progress</b><small class="muted">{{ done }} of {{ tasks.length }} tasks done</small></span>
           <span class="bar-track"><span :style="{ width: `${percent}%`, background: 'var(--primary)' }"></span></span>
           <span class="percent">{{ percent }}%</span>
@@ -172,12 +173,12 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
             <h2>Tasks</h2>
             <div style="position: relative" data-menu>
               <button class="primary pillbtn" type="button" :aria-expanded="handing" @click.stop="handing = !handing">✦ Hand to an agent</button>
-              <div v-if="handing" class="menu glass" role="menu">
+              <div v-if="handing" class="menu" role="menu">
                 <p class="label">{{ mine.length ? 'Pick a task, then who takes it' : 'Add a task first, then hand it on' }}</p>
                 <template v-for="t in mine" :key="t.key">
                   <button role="menuitem" type="button" @click="hand(t.key, '')"><span class="grow"><b>{{ t.data.name }}</b><small>Any agent can claim it</small></span></button>
                   <button v-for="a in agentNames" :key="a" role="menuitem" type="button" class="sub" @click="hand(t.key, a)">
-                    <span class="face" :style="{ background: colour(a) }"></span><span class="grow"><small>For <span class="mono">{{ a }}</span></small></span>
+                    <span class="face" :style="{ background: colour(a) }"></span><span class="grow"><small>For <b>{{ a }}</b></small></span>
                   </button>
                 </template>
                 <button role="menuitem" type="button" @click="handing = false; making = { task: project.key }"><span class="grow"><b>＋ New task</b><small>In {{ project.data.name }}</small></span></button>
@@ -222,7 +223,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
               <span class="grow"><span>{{ a.title }}</span><small class="block muted">{{ a.kind ?? 'File' }}{{ openWith(a)[0] ? ` · in ${openWith(a)[0].name}` : '' }}</small></span>
               <div style="position: relative" data-menu>
                 <button class="primary pillbtn" type="button" :aria-expanded="menuFor === a.iri" @click.stop="menuFor = menuFor === a.iri ? undefined : a.iri">Open ▾</button>
-                <div v-if="menuFor === a.iri" class="menu glass" role="menu">
+                <div v-if="menuFor === a.iri" class="menu" role="menu">
                   <p class="label">Open with</p>
                   <a v-for="(app, i) in openWith(a)" :key="app.name" role="menuitem" :href="app.href" target="_blank" rel="noopener">
                     <span class="grow"><b>{{ app.name }}</b><small>{{ app.line }}</small></span><span v-if="i === 0" aria-label="default">✓</span>
@@ -238,12 +239,12 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
       </div>
 
       <aside>
-        <section class="card glass">
+        <section class="card">
           <header class="section"><h2>Agents on this project</h2></header>
           <div class="rows">
             <div v-for="a in agents" :key="a.name" class="row">
               <span class="face" :style="{ background: colour(a.name) }"></span>
-              <span class="grow"><span class="mono" style="font-size: 13px">{{ a.name }}</span><small class="block muted">{{ [a.doing, a.mentions ? `${a.mentions} unread mention${a.mentions === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || `Last seen ${ago(a.last)}` }}</small></span>
+              <span class="grow"><b>{{ a.name }}</b><small class="block muted">{{ [a.doing, a.mentions ? `${a.mentions} unread mention${a.mentions === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || `Last seen ${ago(a.last)}` }}</small></span>
               <span class="badge" :class="isLive(a.last) ? 't-green' : 't-slate'">{{ isLive(a.last) ? 'Live' : 'Idle' }}</span>
             </div>
             <p v-if="!agents.length" class="empty">No agent has picked up work here yet.</p>
@@ -254,7 +255,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
           <div class="rows updates">
             <div v-for="u in updates" :key="u.key" class="update">
               <span class="face" :style="{ background: colour(u.data.from) }"></span>
-              <span class="grow"><span class="mono">{{ u.data.from }}</span> <span class="muted mono">{{ isToday(u.data.dateCreated) ? clock(u.data.dateCreated) : ago(u.data.dateCreated) }}</span><br />{{ u.data.text }}</span>
+              <span class="grow"><b>{{ u.data.from }}</b> <span class="muted">{{ isToday(u.data.dateCreated) ? clock(u.data.dateCreated) : ago(u.data.dateCreated) }}</span><br />{{ u.data.text }}</span>
             </div>
             <p v-if="!updates.length" class="empty">Agents post here as they work.</p>
           </div>
@@ -266,6 +267,7 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
         </section>
       </aside>
     </div>
+    </div>
     <Compose v-if="making" :board="board" :what="making" @close="making = undefined" />
   </div>
   <div v-else class="empty" style="margin-top: 80px">
@@ -275,43 +277,35 @@ const settles = (ask?: string) => props.board.rows.asks.value.find((a) => a.key 
 </template>
 
 <style scoped>
-.project { max-width: 1320px; margin: 0 auto; }
-.split { max-width: 1040px; }
-.back { display: inline-flex; align-items: center; margin-top: 30px; text-decoration: none; color: var(--fg); height: 34px; }
-.meta { display: flex; gap: 10px; align-items: center; margin: 22px 0 4px; font-size: 13.5px; }
+.since { font-size: 13.5px; white-space: nowrap; }
+@media (max-width: 900px) { .since { display: none; } }
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
-.lines-label { font-size: 12.5px; margin-left: 10px; }
-.line-chip { display: inline-flex; gap: 5px; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--sky-soft); color: var(--sky); font-size: 12.5px; font-weight: 500; text-decoration: none; }
-.spec { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; }
-.spec a { color: var(--fg); font-size: 12.5px; }
+.lines-label { font-size: 13.5px; }
+.line-chip { display: inline-flex; gap: 5px; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--sky-soft); color: var(--sky); font-size: 13.5px; font-weight: 500; text-decoration: none; }
+.spec { display: inline-flex; gap: 8px; align-items: center; font-size: 13.5px; }
+.spec a { color: var(--fg); font-size: 13.5px; }
 .spec-form { display: flex; gap: 6px; }
 .spec-form .field { height: 30px; width: 260px; }
-.hint { font-size: 13px; margin: 0 0 20px; }
+.hint { font-size: 13.5px; margin: 0 0 20px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; }
 .main, aside { display: grid; gap: 24px; }
 .head { display: flex; justify-content: space-between; align-items: center; }
 .progress { display: grid; grid-template-columns: 180px 1fr auto; gap: 28px; align-items: center; padding: 22px 24px; }
 .progress b { display: block; font-weight: 500; }
-.progress small { font-size: 12.5px; }
+.progress small { font-size: 13.5px; }
 .percent { font-size: 30px; font-weight: 500; letter-spacing: -0.02em; }
 .line + .line, .rows > .row + .row { border-top: 1px solid var(--line); }
-.block { display: block; font-size: 12.5px; }
+.block { display: block; font-size: 13.5px; }
 .muted-fg { color: var(--fg); opacity: 0.75; }
 .check { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--green-soft); color: var(--green); flex: none; }
-.note { font-size: 12.5px; margin: 0; padding: 12px 24px 18px; }
+.note { font-size: 13.5px; margin: 0; padding: 12px 24px 18px; }
 .updates { padding: 0 24px; gap: 18px; display: grid; }
-.update { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.update { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
 .update .face { margin-top: 2px; }
 .sendbox { display: flex; gap: 8px; align-items: center; margin: 18px 24px 0; padding: 6px 6px 6px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
-.sendbox input { flex: 1; border: 0; outline: 0; background: none; font-size: 14px; min-width: 0; }
+.sendbox input { flex: 1; border: 0; outline: 0; background: none; font-size: 15px; min-width: 0; }
 .menu .sub { padding-left: 28px; }
 .menu a { display: flex; gap: 10px; align-items: center; text-decoration: none; color: inherit; }
-@media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
-@media (max-width: 760px) {
-  .back { width: 34px; padding: 0; justify-content: center; background: var(--primary); color: var(--on-primary); border: 0; border-radius: 10px; }
-  .back .word { display: none; }
-}
-.back .arrow { display: none; }
-@media (max-width: 760px) { .back .arrow { display: inline; } }
+@media (max-width: 1300px) { .split { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .progress { grid-template-columns: 1fr auto; } .progress .bar-track { grid-column: 1 / -1; grid-row: 2; } }
 </style>

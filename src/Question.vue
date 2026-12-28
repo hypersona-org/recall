@@ -78,7 +78,7 @@ li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 12px; pos
 li:not(:last-child)::after { content: ''; position: absolute; left: 13.5px; top: 34px; bottom: -14px; border-left: 1px solid var(--line); }
 li p { margin: 0; line-height: 28px; }
 li .odd { font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--amber); }
-.face.me { background: #d9d3f2; color: var(--primary); font-size: 12px; font-weight: 600; }
+.face.me { background: #d9d3f2; color: var(--primary); font-size: 13.5px; font-weight: 600; }
 .face.me::before, .face.me::after { display: none; }
 .more { margin-top: 16px; border: 0; padding: 8px 0; background: none; font-weight: 600; color: var(--primary); cursor: pointer; }
 @media (max-width: 1500px) { h1 { font-size: 24px; line-height: 32px; } }

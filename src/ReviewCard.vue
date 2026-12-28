@@ -50,7 +50,7 @@ const openWithName = (url: string) => (host(url) === 'github.com' ? 'Open with G
       <div class="title-row">
         <span class="grow">
           <h3>{{ task.data.name }}</h3>
-          <span class="who"><span class="face" :style="{ background: colour(run.data.agent) }"></span><span class="mono">{{ run.data.agent }}</span>
+          <span class="who"><span class="face" :style="{ background: colour(run.data.agent) }"></span><b>{{ run.data.agent }}</b>
             <span class="muted">· run {{ nth }}{{ open && comments.some((c) => sentBack.has(c.key)) ? ', after your comment' : '' }}{{ !open && checks.length ? ` · ${passing} of ${checks.length} checks pass` : '' }}{{ !open ? ` · ${comments.length ? `${comments.length} comment${comments.length === 1 ? '' : 's'}` : 'no comments'}` : '' }}</span></span>
         </span>
         <button v-if="!open" class="ghost pillbtn" type="button" @click="emit('expand')">Review</button>
@@ -61,7 +61,7 @@ const openWithName = (url: string) => (host(url) === 'github.com' ? 'Open with G
         <h4>What {{ run.data.agent }} did</h4>
         <p class="summary">{{ run.data.summary ?? 'The agent left no summary.' }}</p>
         <a v-if="link" class="result-link" :href="link" target="_blank" rel="noopener">
-          <span class="mono">{{ linkLabel(link) }}</span><span class="open">{{ openWithName(link) }}</span>
+          <b>{{ linkLabel(link) }}</b><span class="open">{{ openWithName(link) }}</span>
         </a>
       </section>
       <section v-if="checks.length" class="part">
@@ -77,7 +77,7 @@ const openWithName = (url: string) => (host(url) === 'github.com' ? 'Open with G
         <div v-for="c in comments" :key="c.key" class="comment">
           <span class="face" :class="{ me: c.data.from === 'you' }" :style="c.data.from === 'you' ? {} : { background: colour(c.data.from) }">{{ c.data.from === 'you' ? board.name[0] : '' }}</span>
           <span class="grow">
-            <span class="meta"><b :class="{ mono: c.data.from !== 'you' }">{{ c.data.from === 'you' ? 'You' : c.data.from }}</b>
+            <span class="meta"><b >{{ c.data.from === 'you' ? 'You' : c.data.from }}</b>
               <span class="muted">{{ clock(c.data.dateCreated) }}{{ sentBack.has(c.key) ? ` · sent back run ${runAt(c.data.dateCreated) || nth - 1}` : c.data.from !== 'you' && runAt(c.data.dateCreated) ? ` · run ${runAt(c.data.dateCreated)}` : '' }}</span></span>
             <p class="bubble" :class="{ mine: c.data.from === 'you' }">{{ c.data.text }}</p>
           </span>
@@ -101,44 +101,42 @@ const openWithName = (url: string) => (host(url) === 'github.com' ? 'Open with G
 .result { overflow: hidden; }
 .top { padding: 22px 28px 20px; display: grid; gap: 10px; }
 .compact .top { padding: 18px 24px; gap: 8px; }
-.crumbs { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+.crumbs { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
 .crumbs a { text-decoration: none; }
 .chev { color: #a39fb2; }
-.line-chip { white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--sky-soft); color: var(--sky); font-size: 11.5px; font-weight: 500; }
-.small { font-size: 12px; }
+.line-chip { white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--sky-soft); color: var(--sky); font-size: 13.5px; font-weight: 500; }
+.small { font-size: 13.5px; }
 .title-row { display: flex; gap: 12px; align-items: center; }
-h3 { font: 400 32px/1.15 var(--serif); margin: 0 0 8px; letter-spacing: -0.01em; }
-.compact h3 { font-size: 22px; margin-bottom: 4px; }
-.who { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+h3 { font: 600 24px/32px var(--sans); margin: 0 0 8px; letter-spacing: -0.022em; text-wrap: balance; }
+.compact h3 { font-size: 18px; line-height: 26px; margin-bottom: 4px; }
+.who { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
 .who .face { width: 20px; height: 20px; }
 .part { border-top: 1px solid #efedf3; padding: 22px 28px; display: grid; gap: 12px; }
-h4 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-h4 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12px; }
-.summary { margin: 0; font-size: 14.5px; line-height: 1.6; }
+h4 { margin: 0; font-size: 15px; font-weight: 600; }
+h4 span { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 13.5px; }
+.summary { margin: 0; font-size: 15px; line-height: 1.6; }
 .result-link { display: inline-flex; gap: 8px; align-items: center; width: fit-content; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
-.result-link .open { color: var(--sky); font-weight: 500; font-size: 12px; }
-.check { display: flex; gap: 10px; align-items: center; font-size: 14px; cursor: pointer; }
+.result-link .open { color: var(--sky); font-weight: 500; font-size: 13.5px; }
+.check { display: flex; gap: 10px; align-items: center; font-size: 15px; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--primary); margin: 0; }
-.check small { font-size: 12px; }
+.check small { font-size: 13.5px; }
 .warn { color: var(--amber); }
 .talk { background: #fcfbfe; gap: 22px; padding: 24px 28px; }
 .comment { display: flex; gap: 12px; align-items: flex-start; }
 .comment .face { width: 26px; height: 26px; }
-.face.me { background: #d9d3f2; color: var(--primary); font-size: 12px; font-weight: 600; }
+.face.me { background: #d9d3f2; color: var(--primary); font-size: 13.5px; font-weight: 600; }
 .face.me::before, .face.me::after { display: none; }
-.meta { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; margin-bottom: 8px; }
+.meta { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; margin-bottom: 8px; }
 .meta b { font-weight: 600; }
-.meta b.mono { font-weight: 400; }
 .bubble { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--card); border: 1px solid #efedf3; line-height: 1.55; font-size: 13.5px; }
 .bubble.mine { background: var(--violet-soft); border-color: transparent; }
 .composer { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
-.composer span { filter: grayscale(1); opacity: 0.5; font-size: 13px; }
+.composer span { filter: grayscale(1); opacity: 0.5; font-size: 13.5px; }
 .composer input { flex: 1; border: 0; outline: 0; background: none; font-size: 13.5px; min-width: 0; }
 .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .actions .pillbtn { height: 38px; padding: 0 18px; }
 @media (max-width: 760px) {
   .top, .part, .talk { padding-left: 18px; padding-right: 18px; }
-  h3 { font-size: 26px; }
   .check small { display: none; }
   .crumbs { flex-wrap: wrap; }
   .crumbs .badge, .crumbs .grow { display: none; }
