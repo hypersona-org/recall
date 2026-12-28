@@ -36,7 +36,7 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Recall', short_name: 'Recall', description: 'A board you share with your agents, in your own Hypersona.',
-        theme_color: '#f8f7fa', background_color: '#f8f7fa', display: 'standalone', start_url: '.', scope: '.',
+        theme_color: '#ffffff', background_color: '#ffffff', display: 'standalone', start_url: '.', scope: '.',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

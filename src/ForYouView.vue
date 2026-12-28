@@ -3,6 +3,7 @@
 // its task side by side. After an answer the next one opens by itself. On a phone the list and the open one are two pages.
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import Icon from './Icon.vue'
+import mark from './mark.svg'
 import Question from './Question.vue'
 import Result from './Result.vue'
 import TaskFacts from './TaskFacts.vue'
@@ -150,6 +151,7 @@ const other = computed(() => TABS.value.find((t) => t.id !== props.tab && t.coun
     <section v-else class="main nothing">
       <p v-if="board.loaded.value === 'opening'" role="status">Opening your board…</p>
       <div v-else>
+        <img v-if="!other" :src="mark" alt="" width="112" height="112" />
         <h1>{{ other ? `No ${word}s wait for you` : 'Nothing waits for you' }}</h1>
         <p>{{ working ? `${working} task${working === 1 ? ' is' : 's are'} being worked on. ` : '' }}You hear from an agent here when it needs you.</p>
         <a v-if="other" class="ghost" :href="`#/${other.id}`">See {{ other.count }} {{ other.id === 'you' ? 'question' : 'result' }}{{ other.count === 1 ? '' : 's' }}</a>

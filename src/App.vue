@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import AgentsView from './AgentsView.vue'
 import AnswerToast from './AnswerToast.vue'
+import FirstVisit from './FirstVisit.vue'
 import ForYouView from './ForYouView.vue'
 import LineEditor from './LineEditor.vue'
 import LinesView from './LinesView.vue'
@@ -22,6 +23,7 @@ import SignedOut from './signed-out/SignedOut.vue'
 import type { Held } from './answering'
 import { typing } from './keyboard'
 import { opened } from './opened'
+import { stepOf, visitIn, type Visit } from './first'
 import { placeOf } from './places'
 import { open, session, type Board } from './store'
 
@@ -59,6 +61,22 @@ const heading = computed((): { title: string, back?: { to: string, label: string
   return { title: NAMES[place.value ?? 'today']!, ...(['agents', 'lines', 'timeline'].includes(place.value ?? '') ? { back: { to: '#/more', label: 'Back to More' } } : {}) }
 })
 
+/** The first visit takes the place of Today, until the person had a first question or looks around. */
+const visit = ref<Visit>({})
+const visits = computed(() => board.value && visitIn(localStorage, board.value.storage))
+watch(visits, (kept) => { visit.value = kept?.read() ?? {} })
+const step = computed(() => {
+  if (!board.value || page.value !== 'today' || board.value.loaded.value !== 'all') return undefined
+  const { projects, tasks, updates, asks, decisions, lines, runs } = board.value.rows
+  // Memories and events are the person's own and say nothing about a board.
+  const empty = [projects, tasks, updates, asks, decisions, lines, runs].every((kind) => !kind.value.length)
+  return stepOf(visit.value, { tasks: tasks.value, updates: updates.value, waiting: board.value.waiting.value, empty })
+})
+const keepVisit = (one: Visit) => { visit.value = one; visits.value?.keep(one) }
+/** A task made on this device gets another key once it is stored. */
+watch(() => visit.value.task && board.value?.tasks.currentKey(visit.value.task), (key) => { if (key && key !== visit.value.task) keepVisit({ ...visit.value, task: key }) })
+const look = (to: string) => { keepVisit({ over: true }); location.hash = to }
+
 const making = ref<Making>()
 const make = (what: Making) => { making.value = what }
 const searching = ref(false)
@@ -82,12 +100,13 @@ const disconnect = async () => {
   await nextTick()
   const waiting = board.value?.pending.value ?? 0
   if (waiting && !confirm(`${waiting} change${waiting === 1 ? ' is' : 's are'} not saved in your Hypersona yet and will be lost. Disconnect anyway?`)) return
+  visits.value?.forget()
   await board.value?.disconnect()
   location.reload()
 }
 /** / opens the search and N a new task, unless the person is writing or a dialog is open. */
 addEventListener('keydown', (event) => {
-  if (!board.value || lost.value || typing(event) || document.querySelector('dialog[open]')) return
+  if (!board.value || lost.value || step.value || typing(event) || document.querySelector('dialog[open]')) return
   if (event.key === '/') searching.value = true
   else if (event.key.toLowerCase() === 'n') make('task')
   else return
@@ -98,11 +117,12 @@ addEventListener('keydown', (event) => {
 <template>
   <main v-if="opening" aria-busy="true"></main>
   <SignedOut v-else-if="!board || lost" :session="session" :note="note" @failed="note = $event" />
+  <FirstVisit v-else-if="step" :board="board" :step="step" :visit="visit" @keep="keepVisit" @over="look" @task="keepVisit({ over: true }); opened = $event" />
   <div v-else class="app">
     <SideNav :board="board" :place="place" :project="projectKey" @make="make" @find="searching = true" @persona="go({ persona: 'ask' })" @access="go({ review: true })" @disconnect="disconnect" />
     <main>
       <PhoneBar v-if="!itemKey" :title="heading.title" :back="heading.back" :clear="page === 'today'" @make="make" @find="searching = true" />
-      <TodayView v-if="page === 'today'" :board="board" @make="make" @task="opened = $event" />
+      <TodayView v-if="page === 'today'" :board="board" @make="make" @task="opened = $event" @start="keepVisit({})" />
       <ForYouView v-else-if="page === 'you' || page === 'review'" :board="board" :tab="page" :item-key="itemKey" @task="opened = $event" />
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />
       <WorkView v-else-if="page === 'tasks' || page === 'board'" :board="board" :view="page" @make="make" @allow="go({ review: true })" />
