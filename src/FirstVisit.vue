@@ -12,7 +12,7 @@ import type { Board } from './store'
 const props = defineProps<{ board: Board, step: Step, visit: Visit }>()
 const emit = defineEmits<{ keep: [Visit], over: [to: string], task: [string] }>()
 
-const name = ref('')
+const name = defineModel<string>('typed', { required: true })
 const field = ref<HTMLTextAreaElement>()
 const IDEAS = ['Plan a weekend in Ghent', 'Tidy my reading list', 'Draft a reply to my landlord']
 const pick = (idea: string) => { name.value = idea; field.value?.focus() }

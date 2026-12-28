@@ -7,7 +7,7 @@ test.afterEach(() => { expect(errors).toEqual([]) })
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
 const fits = (page: Page) => page.evaluate((wide) => document.documentElement.scrollWidth - wide, page.viewportSize()!.width)
-type Kind = { rows: { toArray: { key: string, data: Record<string, unknown> }[] }, insert(data: object): void, update(key: string, data: object): void }
+type Kind = { rows: { toArray: { key: string, data: Record<string, unknown> }[] }, insert(data: object): void, update(key: string, data: object): void, stored(key: string): void }
 /** What an agent does on the board. */
 const agent = (page: Page, does: { claims?: boolean, asks?: string, delivers?: boolean }) => page.evaluate(({ claims, asks, delivers }) => {
   const { Task, Ask } = (window as unknown as { board: Record<string, Kind> }).board as Record<'Task' | 'Ask', Kind>
@@ -24,6 +24,8 @@ async function begin(page: Page) {
   await page.getByLabel('Your first task').fill(TASK)
   await page.keyboard.press('Enter')
   await expect(title(page)).toHaveText('Who should do it?')
+  // Hypersona stores the task a moment later, under an address of its own.
+  await page.evaluate(() => { const { Task } = (window as unknown as { board: { Task: Kind } }).board; Task.stored(Task.rows.toArray[0]!.key) })
 }
 
 for (const [where, use] of [['on a computer', { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false }], ['on a phone', {}]] as const) {
@@ -88,6 +90,22 @@ for (const [where, use] of [['on a computer', { viewport: { width: 1440, height:
       await expect(page.getByText('Your board is empty. Here is where to start.')).toBeVisible()
       await page.getByRole('button', { name: /^Hand over a first task/ }).click()
       await expect(title(page)).toHaveText('What would you like off your plate?')
+    })
+
+    test('keeps the words of the first task when the board gets something meanwhile', async ({ page }) => {
+      await page.goto('/?board=empty#/today')
+      await page.getByLabel('Your first task').fill(TASK)
+      await page.evaluate(() => (window as unknown as { board: { Update: Kind } }).board.Update.insert({ text: 'Hello', from: 'claude', dateCreated: new Date().toISOString() }))
+      await expect(page.getByLabel('Your first task')).toHaveValue(TASK)
+      await page.getByRole('button', { name: 'Put it on my board' }).click()
+      await expect(title(page)).toHaveText('Who should do it?')
+    })
+
+    test('goes on after a reload without showing Today first', async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('recall.first https://pod.example/p/sam/storage', '{"task":"https://pod.example/Task/1"}'))
+      await page.goto('/?board=slow#/today')
+      await expect(page.getByText('Opening your board…')).toBeVisible()
+      await expect(page.getByRole('navigation')).toHaveCount(0)
     })
 
     test('before connecting, says what Recall is and shows it', async ({ page }) => {

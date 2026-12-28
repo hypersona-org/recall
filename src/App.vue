@@ -65,16 +65,22 @@ const heading = computed((): { title: string, back?: { to: string, label: string
 const visit = ref<Visit>({})
 const visits = computed(() => board.value && visitIn(localStorage, board.value.storage))
 watch(visits, (kept) => { visit.value = kept?.read() ?? {} })
+/** The first task under the key it has now: one made on this device gets another key once it is stored. The rows are read
+ * for that, since `currentKey` alone does not tell Vue that its answer changed. */
+const first = computed(() => (visit.value.task !== undefined && board.value?.rows.tasks.value ? board.value.tasks.currentKey(visit.value.task) : visit.value.task))
+/** What the person is typing as their first task. It keeps the page there when something comes on the board meanwhile. */
+const typed = ref('')
+/** A visit that goes on after a reload, while the board is still being read. */
+const resuming = computed(() => page.value === 'today' && first.value !== undefined && board.value?.loaded.value === 'opening')
 const step = computed(() => {
   if (!board.value || page.value !== 'today' || board.value.loaded.value !== 'all') return undefined
   const { projects, tasks, updates, asks, decisions, lines, runs } = board.value.rows
   // Memories and events are the person's own and say nothing about a board.
   const empty = [projects, tasks, updates, asks, decisions, lines, runs].every((kind) => !kind.value.length)
-  return stepOf(visit.value, { tasks: tasks.value, updates: updates.value, waiting: board.value.waiting.value, empty })
+  return stepOf({ ...visit.value, task: first.value }, { tasks: tasks.value, updates: updates.value, waiting: board.value.waiting.value, empty: empty || !!typed.value.trim() })
 })
-const keepVisit = (one: Visit) => { visit.value = one; visits.value?.keep(one) }
-/** A task made on this device gets another key once it is stored. */
-watch(() => visit.value.task && board.value?.tasks.currentKey(visit.value.task), (key) => { if (key && key !== visit.value.task) keepVisit({ ...visit.value, task: key }) })
+const keepVisit = (one: Visit) => { visit.value = one; typed.value = ''; visits.value?.keep(one) }
+watch(first, (task) => { if (task !== visit.value.task) keepVisit({ ...visit.value, task }) })
 const look = (to: string) => { keepVisit({ over: true }); location.hash = to }
 
 const making = ref<Making>()
@@ -106,7 +112,7 @@ const disconnect = async () => {
 }
 /** / opens the search and N a new task, unless the person is writing or a dialog is open. */
 addEventListener('keydown', (event) => {
-  if (!board.value || lost.value || step.value || typing(event) || document.querySelector('dialog[open]')) return
+  if (!board.value || lost.value || resuming.value || step.value || typing(event) || document.querySelector('dialog[open]')) return
   if (event.key === '/') searching.value = true
   else if (event.key.toLowerCase() === 'n') make('task')
   else return
@@ -117,7 +123,8 @@ addEventListener('keydown', (event) => {
 <template>
   <main v-if="opening" aria-busy="true"></main>
   <SignedOut v-else-if="!board || lost" :session="session" :note="note" @failed="note = $event" />
-  <FirstVisit v-else-if="step" :board="board" :step="step" :visit="visit" @keep="keepVisit" @over="look" @task="keepVisit({ over: true }); opened = $event" />
+  <main v-else-if="resuming" class="empty"><p role="status">Opening your board…</p></main>
+  <FirstVisit v-else-if="step" v-model:typed="typed" :board="board" :step="step" :visit="{ ...visit, task: first }" @keep="keepVisit" @over="look" @task="keepVisit({ over: true }); opened = $event" />
   <div v-else class="app">
     <SideNav :board="board" :place="place" :project="projectKey" @make="make" @find="searching = true" @persona="go({ persona: 'ask' })" @access="go({ review: true })" @disconnect="disconnect" />
     <main>
