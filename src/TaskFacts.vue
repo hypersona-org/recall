@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The task a question is about, to read beside it: its details, its description, its links and what waits for the answer.
+// The task a question or a result is about, to read beside it: its details, its description, its links and what waits for
+// the person. A result shows the links of its task itself.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed } from 'vue'
 import LinkRows from './LinkRows.vue'
@@ -8,14 +9,14 @@ import Priority from './Priority.vue'
 import { taskNumber, whoHas, type Kept } from './find'
 import { colour, tone, type Board, type Task } from './store'
 
-const props = defineProps<{ board: Board, task: Row<Task>, holds: Kept<Task>[] }>()
+const props = defineProps<{ board: Board, task: Row<Task>, holds: Kept<Task>[], review?: boolean }>()
 defineEmits<{ open: [string] }>()
 const number = (task: Kept<Task>) => taskNumber(task.data.number, props.board.prefix.value)
 const project = computed(() => props.board.rows.projects.value.find((p) => p.key === props.task.data.project))
 const cycle = computed(() => props.board.rows.cycles.value.find((c) => c.key === props.task.data.cycle))
 const who = computed(() => whoHas(props.task.data))
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-const links = computed(() => [...new Set([...(props.task.data.attachments ?? []), ...(props.task.data.pullRequests ?? [])])].map((href) => ({ href })))
+const links = computed(() => (props.review ? [] : [...new Set([...(props.task.data.attachments ?? []), ...(props.task.data.pullRequests ?? [])])].map((href) => ({ href }))))
 </script>
 
 <template>
@@ -32,7 +33,7 @@ const links = computed(() => [...new Set([...(props.task.data.attachments ?? [])
     <Markdown v-if="task.data.description" :text="task.data.description" />
     <LinkRows class="links" :board="board" :links="links" @task="$emit('open', $event)" />
     <section v-if="holds.length">
-      <h3>Waits for your answer</h3>
+      <h3>Waits for your {{ review ? 'review' : 'answer' }}</h3>
       <div class="waits"><button v-for="t in holds" :key="t.key" type="button" @click="$emit('open', t.key)"><span class="number">{{ number(t) }}</span>{{ t.data.name }}</button></div>
     </section>
   </div>

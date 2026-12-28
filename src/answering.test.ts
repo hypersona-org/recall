@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UNDO_MS, answerText, answering, type Held } from './answering'
 
-const answer = (ask: string, text = 'Yes') => ({ ask, text, typed: '' })
+const answer = (key: string, text = 'Yes') => ({ key, to: 'claude', text, typed: '' })
 
 describe('answering', () => {
   beforeEach(() => { vi.useFakeTimers() })
@@ -9,9 +9,9 @@ describe('answering', () => {
   const start = () => {
     const written: string[] = []
     const noted = new Set<string>()
-    const notes = { keep: (one: Held) => { noted.add(one.ask) }, drop: (ask: string) => { noted.delete(ask) } }
+    const notes = { keep: (one: Held) => { noted.add(one.key) }, drop: (key: string) => { noted.delete(key) } }
     let stored = () => {}
-    const box = answering(({ ask, text }) => { written.push(`${ask}: ${text}`); return new Promise<void>((resolve) => { stored = resolve }) }, notes)
+    const box = answering(({ key, text }) => { written.push(`${key}: ${text}`); return new Promise<void>((resolve) => { stored = resolve }) }, notes)
     return { written, noted, box, stored: () => stored() }
   }
 
@@ -20,7 +20,7 @@ describe('answering', () => {
     box.give(answer('a'))
     vi.advanceTimersByTime(UNDO_MS - 1)
     expect(written).toEqual([])
-    expect(box.held.value.map((one) => one.ask)).toEqual(['a'])
+    expect(box.held.value.map((one) => one.key)).toEqual(['a'])
     vi.advanceTimersByTime(1)
     expect(written).toEqual(['a: Yes'])
     expect(box.held.value).toEqual([])
@@ -28,8 +28,8 @@ describe('answering', () => {
 
   it('never writes an answer that was taken back, and gives back what was typed', () => {
     const { written, box } = start()
-    box.give({ ask: 'a', text: 'Yes: but later', typed: 'but later' })
-    expect(box.undo()).toEqual({ ask: 'a', text: 'Yes: but later', typed: 'but later' })
+    box.give({ key: 'a', to: 'claude', text: 'Yes: but later', typed: 'but later' })
+    expect(box.undo()).toEqual({ key: 'a', to: 'claude', text: 'Yes: but later', typed: 'but later' })
     vi.advanceTimersByTime(UNDO_MS * 2)
     expect(written).toEqual([])
     expect(box.undo()).toBeUndefined()
@@ -40,7 +40,7 @@ describe('answering', () => {
     box.give(answer('a'))
     vi.advanceTimersByTime(3000)
     box.give(answer('b'))
-    expect(box.undo()?.ask).toBe('b')
+    expect(box.undo()?.key).toBe('b')
     vi.advanceTimersByTime(UNDO_MS - 3000)
     expect(written).toEqual(['a: Yes'])
   })

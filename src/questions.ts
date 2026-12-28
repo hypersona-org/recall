@@ -1,5 +1,4 @@
-// What a question shows: its first sentence as a headline, which ones hold up other work, and what was said on its task
-// before. No browser or SDK here.
+// What a question shows: its first sentence as a headline, which tasks wait for it, and what was said on its task before. No browser or SDK here.
 import type { Kept } from './find'
 import type { Answer } from './kinds/answer'
 import type { Ask } from './kinds/ask'
@@ -35,17 +34,14 @@ export function splitQuestion(question: string): { title: string, links: Named[]
   return { title: number + plainText(first.slice(number.length)), links: linksIn(first), rest: text.slice(end).trim() }
 }
 
-export interface Waiting { ask: Kept<Ask>, holds: Kept<Task>[] }
-
-/** The questions in the order to answer them: first those with other work behind them. */
-export function inOrder(asks: Kept<Ask>[], tasks: Kept<Task>[]): Waiting[] {
-  const behind = new Map<string, Kept<Task>[]>()
+/** The open tasks that wait for another one, by the task they wait for. */
+export function behind(tasks: Kept<Task>[]): Map<string, Kept<Task>[]> {
+  const waits = new Map<string, Kept<Task>[]>()
   for (const task of tasks) {
     if (task.data.status === 'Done' || task.data.status === 'Dropped') continue
-    for (const key of task.data.blockedBy ?? []) behind.set(key, [...(behind.get(key) ?? []), task])
+    for (const key of task.data.blockedBy ?? []) waits.set(key, [...(waits.get(key) ?? []), task])
   }
-  const all = asks.map((ask) => ({ ask, holds: behind.get(ask.data.task ?? '') ?? [] }))
-  return [...all.filter((one) => one.holds.length), ...all.filter((one) => !one.holds.length)]
+  return waits
 }
 
 export interface Said {
@@ -61,11 +57,10 @@ export interface Said {
 type Stored<T> = Kept<T> & { resource?: string }
 interface Rows { updates: Stored<Update>[], asks: Stored<Ask>[], answers: Stored<Answer>[], runs: Stored<Run>[] }
 
-/** What was said on a question's task: comments, results, and earlier questions with their answers, the newest first. */
-export function saidBefore(ask: Kept<Ask>, rows: Rows): Said[] {
-  const { task } = ask.data
+/** What was said on a task: comments, results, and questions with their answers, the newest first. `now` is the question or the run that is open itself. */
+export function saidBefore(task: string | undefined, now: string | undefined, rows: Rows): Said[] {
   if (!task) return []
-  const asks = rows.asks.filter((one) => one.data.task === task && one.key !== ask.key)
+  const asks = rows.asks.filter((one) => one.data.task === task && one.key !== now)
   const earlier = new Set(asks.map((one) => one.key))
   return [
     ...rows.updates.filter((one) => one.data.task === task)
@@ -73,7 +68,7 @@ export function saidBefore(ask: Kept<Ask>, rows: Rows): Said[] {
     ...asks.map((one): Said => ({ key: one.key, at: one.data.dateCreated, who: one.data.from, how: 'asked', text: one.data.question })),
     ...rows.answers.filter((one) => earlier.has(one.data.ask))
       .map((one): Said => ({ key: one.key, at: one.data.dateCreated, who: 'you', how: 'answered', text: one.data.text, resource: one.resource })),
-    ...rows.runs.filter((one) => one.data.task === task && one.data.summary && one.data.outcome !== 'Running')
+    ...rows.runs.filter((one) => one.data.task === task && one.key !== now && one.data.summary && one.data.outcome !== 'Running')
       .map((one): Said => ({ key: one.key, at: one.data.ended ?? one.data.started, who: one.data.agent, how: 'finished', text: one.data.summary! })),
   ].sort((a, b) => b.at.localeCompare(a.at))
 }

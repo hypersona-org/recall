@@ -1,7 +1,7 @@
 // Recall's data: the board kinds (projects, tasks, updates, asks, answers, decisions), memories and calendar events,
 // all in the person's own Hypersona. Agents write the same kinds over MCP, so the board is shared with them.
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
-export { memoryText, moment, safeLink } from './text'
+export { memoryText, moment, safeLink, sayTime } from './text'
 import { answering, type Answering, type Held } from './answering'
 import { linkTargets, safeLink } from './text'
 import { OAuthError, OAuthSession, bearerFetch, compatibleWith, createClient, type Authors } from '@hypersona-org/sdk'
@@ -17,11 +17,12 @@ import { lineShape, type Line, type LineReview } from './kinds/line'
 import type { MemoryDetails } from './kinds/memoryDetails'
 import { numberingShape } from './kinds/numbering'
 import { projectShape, type Project } from './kinds/project'
-import { reviewShape, type Review } from './kinds/review'
+import { reviewShape, type Review, type ReviewVerdict } from './kinds/review'
 import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
 import { memoryFile, pickedKind } from './memories'
+import { runsOn } from './foryou'
 import { lastPart } from './links'
 import { notesIn } from './notes'
 import { numberer, numberingOf, takeNumber } from './numbers'
@@ -88,7 +89,9 @@ export interface Board {
   }
   /** Asks the person has not answered yet. */
   waiting: ComputedRef<Row<Ask>[]>
-  /** How the person answers an ask. An answer is written after a few seconds, so they can take it back. */
+  /** Tasks whose result the person has not reviewed yet. */
+  toReview: ComputedRef<Row<Task>[]>
+  /** How the person answers an ask or reviews a result. It is written after a few seconds, so they can take it back. */
   answering: Answering
   pending: ShallowRef<number>
   live: ShallowRef<boolean>
@@ -234,12 +237,17 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
 
   const isAnswered = (ask: string) => rows.answers.value.some((a) => a.data.ask === ask)
   const notes = notesIn(localStorage, connection.storage)
+  /** What an answer or a review is written to. */
+  const written = [answers, reviews, updates, tasks]
   const write = async (one: Held) => {
     notes.keep(one, true)
-    // Another device can have answered in those seconds.
-    if (!isAnswered(one.ask)) answers.insert({ ask: one.ask, text: one.text, dateCreated: new Date().toISOString() })
+    // Another device can have answered in those seconds, or the agent can have sent a newer result.
+    if (!one.verdict) { if (!isAnswered(one.key)) answers.insert({ ask: one.key, text: one.text, dateCreated: new Date().toISOString() }) } else {
+      const task = rows.tasks.value.find((t) => t.key === tasks.currentKey(one.key))
+      if (task?.data.status === 'Review' && lastRun(board, task.key)?.key === (one.run && runs.currentKey(one.run))) review(board, task, one.verdict, one.typed)
+    }
     // Stored, or refused and shown as such. The device has it a moment later, and the note is not needed any more.
-    await answers.flush()
+    await Promise.all(written.map((s) => s.flush()))
     await later(NOTE_MS)
   }
   const answered = answering(write, notes)
@@ -248,13 +256,14 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const adopted = shallowRef<Held[]>([])
   const adopt = async (one: Held, sent: boolean) => {
     adopted.value = [...adopted.value, one]
-    await answers.ready.catch(() => undefined)
+    const read = one.verdict ? [...written, runs] : [answers]
+    await Promise.allSettled(read.map((s) => s.ready))
     if (sent) await later(TAKEN_OVER_MS)
-    await Promise.race([answers.refresh().catch(() => undefined), later(WAIT_MS)])
-    const written = write(one)
+    await Promise.race([Promise.allSettled(read.map((s) => s.refresh())), later(WAIT_MS)])
+    const stored = write(one)
     adopted.value = adopted.value.filter((other) => other !== one)
-    await written
-    notes.drop(one.ask)
+    await stored
+    notes.drop(one.key)
   }
   notes.adopt(adopt)
   // Another tab made a note: when that tab is closed, this one finishes it.
@@ -266,18 +275,23 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const waiting = computed(() => {
     // Only an Answer clears an ask. Agents may write a Decision that names an ask it settles, and decidedBy is a name
     // the client writes, so a Decision alone must not take an ask off the person's list.
-    const done = new Set([...rows.answers.value.map((a) => a.data.ask), ...[...answered.held.value, ...adopted.value].map((a) => a.ask)])
+    const done = new Set([...rows.answers.value.map((a) => a.data.ask), ...[...answered.held.value, ...adopted.value].map((a) => a.key)])
     return rows.asks.value
       .filter((a) => !done.has(a.key))
       .sort((a, b) => b.data.dateCreated.localeCompare(a.data.dateCreated))
   })
 
+  const toReview = computed(() => {
+    const done = new Set([...answered.held.value, ...adopted.value].map((one) => tasks.currentKey(one.key)))
+    return rows.tasks.value.filter((t) => t.data.status === 'Review' && !done.has(t.key))
+  })
+
   const described = new Map<string, Promise<Attachment>>()
-  return {
+  const board: Board = {
     name: connection.name ?? 'Personal',
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
-    rows, waiting, answering: answered, pending, live, loaded, prefix, sortingRefused,
+    rows, waiting, toReview, answering: answered, pending, live, loaded, prefix, sortingRefused,
     addTask: (task) => numbering.give(tasks.insert(task).key),
     describe(iri) {
       let found = described.get(iri)
@@ -298,7 +312,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     },
     async leave() {
       answered.settle()
-      await Promise.race([answers.flush(), later(WAIT_MS)])
+      await Promise.race([Promise.all(written.map((s) => s.flush())), later(WAIT_MS)])
     },
     async disconnect() {
       notes.clear()
@@ -306,6 +320,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
       session.disconnect()
     },
   }
+  return board
 }
 
 /** A HEAD request says what an attached thing is: its kind from the Link header, its title from its name. */
@@ -362,8 +377,7 @@ export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
 // Lines, runs and reviews.
 
 /** A task's runs, oldest first. */
-export const runsOf = (board: Board, task: string) => board.rows.runs.value
-  .filter((r) => r.data.task === task).sort((a, b) => a.data.started.localeCompare(b.data.started))
+export const runsOf = (board: Board, task: string) => runsOn(task, board.rows.runs.value) as Row<Run>[]
 /** The run a task in Review waits on: its last one. */
 export const lastRun = (board: Board, task: string) => runsOf(board, task).at(-1)
 export const lineOf = (board: Board, key?: string) => (key ? board.rows.lines.value.find((l) => l.key === key) : undefined)
@@ -380,22 +394,23 @@ export function passes(run: Row<Run>, line?: Row<Line>) {
 }
 
 /**
- * The person's review of a task's last run. Approving finishes the task. Sending back posts the comment as an update
- * to the agent, so it waits in the agent's queue, and gives the task back to that agent for its next run.
+ * The person's review of a task's result. Approving finishes the task. Sending back posts the comment as an update to
+ * the agent, so it waits in the agent's queue, and gives the task back to that agent for its next run. A result that
+ * came without a run has no `Review`, which names one.
  */
-export function review(board: Board, task: Row<Task>, run: Row<Run>, verdict: 'Approved' | 'SentBack', checks: string[], comment: string) {
+function review(board: Board, task: Row<Task>, verdict: ReviewVerdict, comment: string) {
   const now = new Date().toISOString()
+  const run = lastRun(board, task.key)
+  const agent = run?.data.agent ?? task.data.claimedBy
   const text = comment.trim()
   const note = text ? board.updates.insert({
-    text, from: 'you', to: run.data.agent, task: task.key, dateCreated: now, ...(task.data.project ? { project: task.data.project } : {}),
+    text, from: 'you', ...(agent ? { to: agent } : {}), task: task.key, dateCreated: now, ...(task.data.project ? { project: task.data.project } : {}),
   }) : undefined
-  board.reviews.insert({
-    run: run.key, task: task.key, verdict, dateCreated: now,
-    ...(checks.length ? { checksConfirmed: checks } : {}), ...(note ? { comment: note.key } : {}),
-  })
+  if (run) board.reviews.insert({ run: run.key, task: task.key, verdict, dateCreated: now, ...(note ? { comment: note.key } : {}) })
+  const result = safeLink(run?.data.link)
   board.tasks.update(task.key, verdict === 'Approved'
-    ? { status: 'Done', dateModified: now, ...(safeLink(run.data.link) ? { result: safeLink(run.data.link) } : {}) }
-    : { status: 'Claimed', claimedBy: run.data.agent, dateModified: now })
+    ? { status: 'Done', dateModified: now, ...(result ? { result } : {}) }
+    : { status: agent ? 'Claimed' : 'Open', ...(agent ? { claimedBy: agent } : {}), dateModified: now })
 }
 
 /** A steady colour per agent name, from the Recall palette. */

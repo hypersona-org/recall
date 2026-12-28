@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Kept } from './find'
 import type { Ask } from './kinds/ask'
 import type { Task } from './kinds/task'
-import { inOrder, saidBefore, splitQuestion } from './questions'
+import { behind, saidBefore, splitQuestion } from './questions'
 
 const title = (question: string) => splitQuestion(question).title
 
@@ -35,11 +35,10 @@ describe('splitQuestion', () => {
 const task = (key: string, more: Partial<Task> = {}): Kept<Task> => ({ key, data: { name: key, status: 'Open', from: 'you', dateCreated: '2026-01-01T00:00:00Z', ...more } })
 const ask = (key: string, on?: string, at = '2026-01-02T00:00:00Z'): Kept<Ask> => ({ key, data: { question: `${key}?`, from: 'codex', task: on, dateCreated: at } })
 
-describe('inOrder', () => {
-  it('puts questions with open work behind them first, and keeps the order otherwise', () => {
-    const tasks = [task('t1'), task('t2'), task('t3', { blockedBy: ['t2'] }), task('t4', { blockedBy: ['t1'], status: 'Done' })]
-    const order = inOrder([ask('a', 't1'), ask('b'), ask('c', 't2')], tasks)
-    expect(order.map((one) => [one.ask.key, one.holds.map((t) => t.key)])).toEqual([['c', ['t3']], ['a', []], ['b', []]])
+describe('behind', () => {
+  it('knows which open tasks wait for a task', () => {
+    const waits = behind([task('t1'), task('t2'), task('t3', { blockedBy: ['t2'] }), task('t4', { blockedBy: ['t1'], status: 'Done' })])
+    expect([...waits].map(([key, held]) => [key, held.map((t) => t.key)])).toEqual([['t2', ['t3']]])
   })
 })
 
@@ -54,7 +53,10 @@ describe('saidBefore', () => {
     ],
   }
   it('lists what was said on the same task, the newest first, without the question itself', () => {
-    expect(saidBefore(ask('a', 't1'), rows).map((s) => [s.key, s.who, s.how])).toEqual([['r1', 'codex', 'finished'], ['w1', 'you', 'answered'], ['b', 'codex', 'asked'], ['u1', 'you', 'said']])
+    expect(saidBefore('t1', 'a', rows).map((s) => [s.key, s.who, s.how])).toEqual([['r1', 'codex', 'finished'], ['w1', 'you', 'answered'], ['b', 'codex', 'asked'], ['u1', 'you', 'said']])
   })
-  it('has nothing for a question about no task', () => { expect(saidBefore(ask('a'), rows)).toEqual([]) })
+  it('leaves out the result that is open itself', () => {
+    expect(saidBefore('t1', 'r1', rows).map((s) => s.key)).toEqual(['w1', 'b', 'u1', 'a'])
+  })
+  it('has nothing for a question about no task', () => { expect(saidBefore(undefined, 'a', rows)).toEqual([]) })
 })

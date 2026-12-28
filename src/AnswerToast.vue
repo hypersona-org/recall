@@ -1,21 +1,27 @@
 <script setup lang="ts">
-// Says what an agent is about to get, for as long as the person can take it back. `open` says that a question is open,
-// which has its answer box at the bottom of a phone's screen.
+// Says what an agent is about to get, for as long as the person can take it back. `open` says that a question or a result
+// is open, which has its box at the bottom of a phone's screen.
 import { computed, onMounted, onUnmounted } from 'vue'
 import Icon from './Icon.vue'
-import { drafts } from './drafts'
+import type { Held } from './answering'
+import { putBack } from './drafts'
 import { typing } from './keyboard'
 import type { Board } from './store'
 
 const props = defineProps<{ board: Board, open?: boolean }>()
-const emit = defineEmits<{ undone: [string] }>()
+const emit = defineEmits<{ undone: [Held] }>()
 const last = computed(() => props.board.answering.held.value.at(-1))
-const from = computed(() => props.board.rows.asks.value.find((a) => a.key === last.value?.ask)?.data.from ?? 'Your agent')
+const says = computed(() => {
+  if (!last.value) return ''
+  const { to, text, verdict } = last.value
+  if (verdict === 'Approved') return `You approved “${text}”`
+  return verdict ? `${to} gets it back: “${text}”` : `${to} gets “${text}”`
+})
 function undo() {
   const back = props.board.answering.undo()
   if (!back) return
-  if (back.typed) drafts.set(back.ask, back.typed)
-  emit('undone', back.ask)
+  putBack(back)
+  emit('undone', back)
 }
 const press = (event: KeyboardEvent) => { if (event.key.toLowerCase() === 'z' && !typing(event) && last.value) undo() }
 onMounted(() => addEventListener('keydown', press))
@@ -25,7 +31,7 @@ onUnmounted(() => removeEventListener('keydown', press))
 <template>
   <div class="say" :class="{ away: open }" role="status">
     <div v-if="last" class="toast">
-      <Icon name="check" /><span class="cut">{{ from }} gets “{{ last.text }}”</span>
+      <Icon name="check" /><span class="cut">{{ says }}</span>
       <button type="button" @click="undo">Undo<kbd aria-hidden="true">Z</kbd></button>
     </div>
   </div>

@@ -1,20 +1,21 @@
 <script setup lang="ts">
 // A card opened beside its project's board: the task's status and details, its description and the tasks it is linked
-// to, then its activity in order (runs, comments and reviews). At the bottom a comment, or the review while a result
-// waits for one.
+// to, then its activity in order (runs, comments and reviews). A question or a result that waits for the person stands first.
+// At the bottom a comment.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import Markdown from './Markdown.vue'
 import Pick, { type Option } from './Pick.vue'
 import Priority from './Priority.vue'
 import Question from './Question.vue'
+import Result from './Result.vue'
 import { choicesOf } from './choices'
 import { drafts } from './drafts'
 import { PRIORITIES, taskNumber, whoHas } from './find'
 import type { TaskPriority } from './kinds/task'
 import { MOVES, canMoveTo, moved, type MoveTo } from './moves'
 import { plan } from './several'
-import { CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, review, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
+import { CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
 import { wholeDay } from './text'
 import { useWritten } from './written'
 
@@ -26,6 +27,7 @@ const runs = computed(() => runsOf(props.board, props.task.key))
 const run = computed(() => runs.value.at(-1))
 const link = computed(() => safeLink(run.value?.data.link))
 const asks = computed(() => props.board.waiting.value.filter((a) => a.data.task === props.task.key))
+const reviewable = computed(() => props.board.toReview.value.some((t) => t.key === props.task.key))
 const where = computed(() => column(props.task, props.board.waiting.value))
 /** The same moves as dragging a card, for touch and the keyboard. An ask or a result waits for its own answer instead. */
 const move = (to: MoveTo) => { if (to !== where.value) props.board.tasks.update(props.task.key, moved(to)) }
@@ -145,14 +147,6 @@ async function send() {
 const grow = () => { const el = field.value; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px` } }
 watch(comment, grow, { flush: 'post' })
 
-const ticked = ref<string[]>([])
-watch(run, (r) => { ticked.value = (r?.data.checksPassed ?? []).filter((c) => checks.value.includes(c)) }, { immediate: true })
-const note = ref('')
-function decide(verdict: 'Approved' | 'SentBack') {
-  if (!run.value) return
-  review(props.board, props.task, run.value, verdict, ticked.value, note.value)
-  note.value = ''
-}
 const linkLabel = (url: string) => { const pr = /\/pull\/(\d+)/.exec(url)?.[1]; return pr ? `#${pr}` : url.replace(/^https?:\/\//, '').slice(0, 40) }
 const isGitHub = (url: string) => /^https:\/\/(www\.)?github\.com\//.test(url)
 const key = (e: KeyboardEvent) => { if (e.key === 'Escape') emit('close') }
@@ -198,11 +192,12 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
             <template v-if="!dueDay" #more="{ close }"><label class="date">Due date<input type="date" max="2999-12-31" @change="setDue($event) && close()" /></label></template>
           </Pick>
         </dd>
-        <template v-if="link"><dt>Result</dt><dd><a class="result-link" :href="link" target="_blank" rel="noopener"><b>{{ linkLabel(link) }}</b><span class="open">{{ isGitHub(link) ? 'Open with GitHub' : 'Open' }}</span></a></dd></template>
+        <template v-if="link && !reviewable"><dt>Result</dt><dd><a class="result-link" :href="link" target="_blank" rel="noopener"><b>{{ linkLabel(link) }}</b><span class="open">{{ isGitHub(link) ? 'Open with GitHub' : 'Open' }}</span></a></dd></template>
       </dl>
     </header>
     <div class="scroll">
     <section v-for="a in asks" :key="a.key" class="asks" aria-label="Question"><Question :board="board" :ask="a" @give="board.answering.give($event)" @task="emit('open', $event)" /></section>
+    <section v-if="reviewable" class="asks" aria-label="Result"><Result :board="board" :task="task" inside @give="board.answering.give($event)" @task="emit('open', $event)" /></section>
     <section v-if="task.data.description" class="about" aria-label="Description"><Markdown :text="task.data.description" /></section>
     <section v-if="linked.length || pulls.length" class="links" aria-label="Linked">
       <button v-for="l in linked" :key="l.how + l.task.key" type="button" @click="emit('open', l.task.key)"><small>{{ l.how }}</small><i class="dot" :style="{ background: l.dot }"></i><span class="num muted">{{ taskNumber(l.task.data.number, board.prefix.value) }}</span><span class="title">{{ l.task.data.name }}</span></button>
@@ -247,18 +242,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
       </div>
     </div>
     </div>
-    <footer v-if="task.data.status === 'Review' && run" class="dock">
-      <div class="dock-head"><b>Your review</b><span class="muted">the line asks you to confirm</span></div>
-      <div v-if="checks.length" class="ticks"><span class="muted">Checks from the line</span>
-        <label v-for="c in checks" :key="c"><input v-model="ticked" type="checkbox" :value="c" />{{ c }}</label>
-      </div>
-      <div class="composer">
-        <input v-model="note" :placeholder="`Comment for ${run.data.agent}…`" :aria-label="`Comment for ${run.data.agent}`" />
-        <button class="ghost pillbtn" type="button" @click="decide('SentBack')">Send back</button>
-        <button class="primary pillbtn" type="button" @click="decide('Approved')">Approve</button>
-      </div>
-    </footer>
-    <footer v-else class="dock say">
+    <footer class="dock say">
       <form @submit.prevent="send">
         <textarea ref="field" v-model="comment" rows="1" :placeholder="to ? `Write to ${to}` : 'Write a comment'" aria-label="Comment" @keydown.meta.enter.prevent="send" @keydown.ctrl.enter.prevent="send"></textarea>
         <button class="primary go" type="submit" aria-label="Send" :disabled="!comment.trim()"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4" /></svg></button>
@@ -334,13 +318,6 @@ h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balan
 .ok { color: var(--green); } .bad { color: #c92a2a; }
 .how p { margin: 0; }
 .dock { border-top: 1px solid #efedf3; background: #fcfbfe; padding: 16px 28px 20px; display: grid; gap: 12px; }
-.dock-head { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; }
-.dock-head b { font-size: 15px; }
-.ticks { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
-.ticks label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
-.ticks input { accent-color: var(--primary); margin: 0; }
-.composer { display: flex; gap: 8px; align-items: center; padding: 6px 6px 6px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
-.composer input { flex: 1; border: 0; outline: 0; background: none; font-size: 13.5px; min-width: 0; }
 @media (min-width: 761px) and (max-height: 639px) {
   /* In a low window, such as a phone held sideways, the whole card scrolls: its top alone can fill it. */
   .sheet { display: block; overflow-y: auto; overscroll-behavior: contain; }
@@ -358,7 +335,6 @@ h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balan
   .asks { margin: 0 18px 18px; padding: 16px; }
   .links > * { grid-template-columns: 74px 8px auto minmax(0, 1fr); padding: 12px; }
   .dock { padding-bottom: calc(env(safe-area-inset-bottom) + 24px); }
-  .ticks { flex-direction: column; align-items: flex-start; gap: 10px; }
   .head, .body, .dock { padding-left: 18px; padding-right: 18px; }
   .tabs-row { padding: 0 18px; }
   /* The comment stays at hand while the card scrolls. A field with smaller text makes a phone zoom in. */
@@ -369,8 +345,5 @@ h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balan
   .status-row { grid-column: 1 / -1; }
   .status { flex: 1; }
   .status button { flex: 1; height: 44px; font-size: 15px; }
-  .composer { flex-wrap: wrap; }
-  .composer input { width: 100%; flex-basis: 100%; padding: 6px 0; }
-  .composer .pillbtn { flex: 1; justify-content: center; height: 40px; }
 }
 </style>
