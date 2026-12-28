@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/hypersona-org/recall/compare/v1.3.0...v1.4.0) (2026-12-28)
+
+
+### Features
+
+* **kinds:** say in Update and Decision who can write one (board 1.1.1) ([#82](https://github.com/hypersona-org/recall/issues/82)) ([222c934](https://github.com/hypersona-org/recall/commit/222c934aaf01d50aed2a0077a12d5e397b72836e))
+
 ## [1.3.0](https://github.com/hypersona-org/recall/compare/v1.2.0...v1.3.0) (2026-12-28)
 
 
