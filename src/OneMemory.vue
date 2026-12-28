@@ -7,7 +7,7 @@ import { draftOf, drafts } from './drafts'
 import { KINDS, kindShown, type MemoryKind } from './memories'
 import { colour, isToday, memoryText, moment, type Board } from './store'
 
-const props = defineProps<{ board: Board, memory: Row<{ body: string, kind?: string, about?: string, writer?: string, learned?: string }>, kept?: boolean }>()
+const props = defineProps<{ board: Board, memory: Row<{ body: string, kind?: string, about?: string, writer?: string, learned?: string }>, kept?: { refused?: true } }>()
 const emit = defineEmits<{ close: [] }>()
 /** What the person is typing. It stays when they look at another memory first. */
 const draft = draftOf('memory', props.memory.key, props.board.memories.currentKey)
@@ -51,7 +51,7 @@ const about = computed(() => (!props.memory.data.about || props.memory.data.abou
 
 <template>
   <form @submit.prevent="save">
-    <p v-if="kept" class="note" role="status">You forgot this, but it changed before it was deleted. Forget it again if you still want to.</p>
+    <p v-if="kept" class="note" role="status">{{ kept.refused ? 'You forgot this, but Hypersona did not delete it. You can try again.' : 'You forgot this, but it changed before it was deleted. Forget it again if you still want to.' }}</p>
     <div class="edit">
       <textarea v-model="text" rows="4" aria-label="What agents should know" @keydown.meta.enter.prevent="save" @keydown.ctrl.enter.prevent="save"></textarea>
       <p v-if="meanwhile" class="note inside" role="status">It changed while you were typing. It now says: “{{ memory.data.body.trim() }}” Save puts your words in its place.</p>

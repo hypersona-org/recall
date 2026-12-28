@@ -7,7 +7,7 @@ import Icon from './Icon.vue'
 import NewMenu from './NewMenu.vue'
 import mark from './mark.svg'
 import { openProjects, savedState, type Place } from './places'
-import { tone, type Board } from './store'
+import { keyNow, tone, type Board } from './store'
 
 const props = defineProps<{ board: Board, place?: Place, project?: string }>()
 const emit = defineEmits<{ make: [Making], find: [], persona: [], access: [], disconnect: [] }>()
@@ -15,7 +15,7 @@ const DAILY = [['today', 'Today', '#/today'], ['you', 'For you', '#/you'], ['tas
 const AGENTS = [['agents', 'Agents'], ['lines', 'Lines'], ['memory', 'Memory'], ['timeline', 'Timeline']] as const
 const projects = computed(() => openProjects(props.board.rows.projects.value, props.board.rows.tasks.value))
 /** The project in the address. One made a moment ago has a new key by now. */
-const here = computed(() => props.project && props.board.projects.currentKey(props.project))
+const here = computed(() => props.project && keyNow(props.board, 'projects', props.project))
 const waiting = computed(() => props.board.waiting.value.length + props.board.toReview.value.length)
 
 const open = ref(false)

@@ -16,7 +16,7 @@ const unsent = computed(() => {
   const one = props.board.answering.unsent.value.find(({ unsent }) => unsent === 'new')
   if (!one) return undefined
   const at = encodeURIComponent(one.key)
-  return one.forget ? { says: `Not forgotten, because it changed: “${one.text}”`, href: `#/memory/${at}` } : { says: `Not sent to ${one.to}: “${one.typed.trim()}”`, href: `#/review/${at}` }
+  return one.forget ? { says: `${one.forget.refused ? 'Hypersona did not delete this memory' : 'Not forgotten, because it changed'}: “${one.text}”`, href: `#/memory/${at}` } : { says: `Not sent to ${one.to}: “${one.typed.trim()}”`, href: `#/review/${at}` }
 })
 const says = computed(() => {
   if (!last.value) return ''

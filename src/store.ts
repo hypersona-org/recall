@@ -21,6 +21,7 @@ import { reviewShape, type Review } from './kinds/review'
 import { runShape, type Run } from './kinds/run'
 import { taskShape, type Task } from './kinds/task'
 import { updateShape, type Update } from './kinds/update'
+import { keptMemories } from './kept'
 import { memoryFile, pickedKind, saysTheSame } from './memories'
 import { runsOn } from './foryou'
 import { lastPart } from './links'
@@ -114,6 +115,10 @@ export interface Board {
   leave(): Promise<void>
   disconnect(): Promise<void>
 }
+
+/** The key a project or task has now: one made on this device gets another once it is stored. The rows are read for that,
+ * since `currentKey` alone does not tell Vue that its answer changed. */
+export const keyNow = (board: Board, kind: 'projects' | 'tasks', key: string) => (board.rows[kind].value ? board[kind].currentKey(key) : key)
 
 export interface Attachment {
   iri: string
@@ -263,12 +268,22 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     if (one.forget) {
       const memory = rows.memories.value.find((m) => m.key === memories.currentKey(one.key))
       if (memory && !saysTheSame(one.forget, memory.data)) return undefined
-      if (memory) memories.remove(memory.key)
+      if (memory) kept.remove(memory.key)
     } else if (one.verdict) { if (!writeReview(one)) return undefined } else if (!isAnswered(one.key)) answers.insert({ ask: one.key, text: one.text, dateCreated: one.at ?? new Date().toISOString() })
     // Stored, or refused and shown as such. The device has it a moment later, and the note is not needed any more.
     return Promise.all(written.map((s) => s.flush())).then(() => later(NOTE_MS))
   }
   const answered = answering(write, notes)
+  const kept = keptMemories(memories)
+  /** What the screens see. A memory that Hypersona kept needs no note, as the SDK remembers it. */
+  const answeringAll: Answering = {
+    ...answered,
+    unsent: computed(() => {
+      const still = new Set(kept.list.value.map((one) => one.key))
+      return [...answered.unsent.value.filter((one) => !one.forget || !still.has(memories.currentKey(one.key))), ...kept.list.value]
+    }),
+    forget(one) { answered.forget(one); if (one.forget) kept.see(one.key) },
+  }
   // What a page that is gone left behind. When it had begun to write, the SDK may still find that write on the device and
   // send it, so this waits until that is over: written twice, an answer would reach the agent twice.
   const adopted = shallowRef<Held[]>([])
@@ -315,7 +330,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     name: connection.name ?? 'Personal',
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
-    rows: { ...rows, memories: known }, waiting, toReview, answering: answered, pending, live, loaded, prefix, sortingRefused,
+    rows: { ...rows, memories: known }, waiting, toReview, answering: answeringAll, pending, live, loaded, prefix, sortingRefused,
     addTask(task) { const { key } = tasks.insert(task); numbering.give(key); return key },
     describe(iri) {
       let found = described.get(iri)

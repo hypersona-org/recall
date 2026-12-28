@@ -158,6 +158,35 @@ test.describe('on a computer', () => {
     expect(await held(page, 'Memory')).toHaveLength(5)
   })
 
+  for (const { how, data, says, note } of [
+    { how: 'conflict', data: { body: 'Start with the name.' }, says: 'Not forgotten, because it changed: “Start with the name.”', note: 'it changed before it was deleted' },
+    { how: 'failure', data: {}, says: `Hypersona did not delete this memory: “${MAIL}”`, note: 'Hypersona did not delete it' },
+  ]) {
+    test(`a memory that Hypersona keeps says so (${how})`, async ({ page }) => {
+      const start = new Date('2026-02-03T11:00:00')
+      await page.clock.install({ time: start })
+      await page.goto(`/?board=crew#/memory/${address('Memory/2')}`)
+      await expect(page.getByRole('button', { name: 'Forget this' })).toBeVisible()
+      await page.clock.pauseAt(new Date(start.getTime() + 60_000))
+      await page.evaluate(([how, data]) => (window as unknown as { board: Record<string, { refuse(how: unknown, data: unknown): void }> }).board.Memory!.refuse(how, data), [how, data])
+      await page.getByRole('button', { name: 'Forget this' }).click()
+      // The page leaves the memory a moment later. Until then the message would count as seen.
+      await expect(page.getByText('The memory you wanted to open is not there any more.')).toHaveCount(0)
+      await page.clock.runFor(12_000)
+      const bar = page.getByRole('status').filter({ hasText: says })
+      await expect(bar).toBeVisible()
+      await bar.getByRole('link', { name: 'See' }).click()
+      await expect(page.getByText(note)).toBeVisible()
+      await expect(bar).toHaveCount(0)
+      expect(await held(page, 'Memory')).toHaveLength(6)
+      // Seen once, it is not told again, here or on another page.
+      expect(await page.evaluate((key) => {
+        const { Memory } = (window as unknown as { board: Record<string, Record<'conflict' | 'failure', (key: string) => unknown>> }).board
+        return [Memory!.conflict(key), Memory!.failure(key)]
+      }, decodeURIComponent(address('Memory/2')))).toEqual([undefined, undefined])
+    })
+  }
+
   test('what is typed in a new memory stays when Hypersona stores it, with the keyboard in it', async ({ page }) => {
     await page.goto(`/?board=crew#/memory/${address('Memory/3')}`)
     const box = page.getByRole('complementary', { name: 'This memory' }).getByRole('textbox')

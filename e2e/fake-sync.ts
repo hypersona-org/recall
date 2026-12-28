@@ -149,6 +149,8 @@ function memory<T>(name: string): Synced<T> {
   const changed = () => listeners.forEach((listener) => listener())
   const listen = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener) }
   let made = 0
+  const no = new Map<string, 'conflict' | 'failure'>()
+  let refusal: { how: 'conflict' | 'failure', data?: Partial<T> } | undefined
   const moved = new Map<string, string>()
   const add = (data: T) => {
     const key = address(`${name}/${++made}`)
@@ -183,7 +185,24 @@ function memory<T>(name: string): Synced<T> {
       rows.set(key, { ...row, data: data as T })
       queueMicrotask(changed)
     },
-    remove(key: string) { rows.delete(key); queueMicrotask(changed) },
+    remove(key: string) {
+      const row = rows.get(key)
+      rows.delete(key)
+      const said = refusal
+      refusal = undefined
+      queueMicrotask(() => {
+        if (row && said) {
+          rows.set(key, { ...row, data: { ...row.data, ...said.data } })
+          no.set(key, said.how)
+        }
+        changed()
+      })
+    },
+    conflict: (key: string) => (no.get(key) === 'conflict' ? { kind: 'delete' } : undefined),
+    failure: (key: string) => (no.get(key) === 'failure' ? { kind: 'delete' } : undefined),
+    dismiss(key: string) { no.delete(key) },
+    /** For tests: Hypersona refuses the next deletion, because the row says something else there or for good. */
+    refuse(how: 'conflict' | 'failure', data?: Partial<T>) { refusal = { how, data } },
     currentKey: (key: string) => moved.get(key) ?? key,
     /** For tests: the row was new until now, and gets the address it is stored under as its key. */
     stored(key: string) {

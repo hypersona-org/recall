@@ -8,9 +8,34 @@ import type { Update } from './kinds/update'
 
 const onDay = (at: Date, now: Date) => at.toDateString() === now.toDateString()
 /** A due date without a time is kept as midnight in UTC, whatever the time zone of the person. */
-const isDay = (due: string) => /T00:00(:00(\.0+)?)?Z$/.test(due)
+const isDay = (due: string) => /T00:00(:00(\.0+)?)?(Z|[+-]00:00)$/.test(due)
 const dayOf = (at: Date) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
 export const dueToday = (due: string | undefined, now: Date) => !!due && (isDay(due) ? due.slice(0, 10) === dayOf(now) : onDay(new Date(due), now))
+
+/** The whole days an event lasts, or nothing for one with an hour. Calendars write such a day as midnight in UTC, which
+ * is that day for everyone, or as midnight on the clock of the person. */
+function wholeDays({ start, end }: Event): ((now: Date) => boolean) | undefined {
+  const midnight = (iso: string) => { const at = new Date(iso); return at.getHours() + at.getMinutes() === 0 }
+  if (isDay(start) && (!end || isDay(end))) {
+    const from = start.slice(0, 10)
+    return (now) => dayOf(now) === from || (!!end && dayOf(now) > from && dayOf(now) < end.slice(0, 10))
+  }
+  if (!midnight(start) || (end && !midnight(end))) return undefined
+  return (now) => onDay(new Date(start), now) || (!!end && new Date(start) <= now && now < new Date(end))
+}
+/** The events that last all of today. They have no place among the hours. */
+export const allDay = (events: Kept<Event>[], now: Date): Kept<Event>[] => events
+  .filter(({ data }) => wholeDays(data)?.(now)).sort((a, b) => Date.parse(a.data.start) - Date.parse(b.data.start))
+
+/** Whether the person can tick a task off here: it is nobody's or theirs, and does not wait for their answer or review. */
+export const canTick = ({ status, claimedBy }: Task, asks: boolean) => !asks && status !== 'Review' && (!claimedBy || claimedBy === 'you')
+/** Why a task that is due has no box to tick. */
+export function untickable({ status, claimedBy }: Task, asks: boolean): string {
+  if (status === 'Done') return claimedBy ? `Done by ${claimedBy}` : 'Done'
+  if (asks) return 'Waits for your answer'
+  if (status === 'Review') return 'Waits for your review'
+  return status === 'Claimed' ? `${claimedBy} works on it` : `For ${claimedBy}`
+}
 
 export interface Planned { key: string, kind: 'event' | 'task', title: string, line?: string, at: string, end?: string }
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -18,7 +43,7 @@ const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digi
 /** What has a time today: the events of the calendar and the tasks due at an hour. */
 export function plannedToday(events: Kept<Event>[], tasks: Kept<Task>[], now: Date): Planned[] {
   return [
-    ...events.filter(({ data }) => onDay(new Date(data.start), now)).map(({ key, data }): Planned => ({
+    ...events.filter(({ data }) => !wholeDays(data) && onDay(new Date(data.start), now)).map(({ key, data }): Planned => ({
       key, kind: 'event', title: data.summary, at: data.start, end: data.end,
       line: [data.end ? `${TIME.format(new Date(data.start))} to ${TIME.format(new Date(data.end))}` : TIME.format(new Date(data.start)), data.location].filter(Boolean).join(' · '),
     })),

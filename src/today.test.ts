@@ -4,7 +4,7 @@ import type { Event } from './kinds/event'
 import type { Run } from './kinds/run'
 import type { Task } from './kinds/task'
 import type { Update } from './kinds/update'
-import { HOUR, didSince, dueAllDay, dueToday, plannedToday, planner, yesterdayEvening, type Planned } from './today'
+import { HOUR, allDay, canTick, didSince, dueAllDay, dueToday, plannedToday, planner, untickable, yesterdayEvening, type Planned } from './today'
 
 /** A moment on the clock of whoever runs the tests: day 14 is today. */
 const at = (hour: number, minute = 0, day = 14) => new Date(2026, 0, day, hour, minute)
@@ -29,6 +29,42 @@ describe('due today', () => {
     const tasks = [task('done', { due: TODAY, status: 'Done' }), task('day', { due: TODAY }), task('dropped', { due: TODAY, status: 'Dropped' }), task('hour', { due: iso(16, 30) }), task('done at an hour', { due: iso(17), status: 'Done' }), task('no date')]
     expect(dueAllDay(tasks, now).map(({ key }) => key)).toEqual(['day', 'done'])
     expect(plannedToday([], tasks, now)).toEqual([{ key: 'hour', kind: 'task', title: 'Task hour', at: iso(16, 30), line: 'Due today' }])
+  })
+})
+
+describe('an event of a whole day', () => {
+  const names = (events: Kept<Event>[], when = now) => [allDay(events, when).map(({ key }) => key), plannedToday(events, [], when).map(({ key }) => key)]
+  it('stands beside the hours, also when it began earlier', () => {
+    const local = [event('today', iso(0), { end: iso(0, 0, 15) }), event('three days', iso(0, 0, 13), { end: iso(0, 0, 16) }), event('yesterday', iso(0, 0, 13), { end: iso(0) }), event('no end', iso(0))]
+    expect(names(local)).toEqual([['three days', 'today', 'no end'], []])
+  })
+  it('is the same day for everyone when it is kept in UTC', () => {
+    const utc = [event('today', TODAY, { end: '2026-01-15T00:00:00Z' }), event('no end', '2026-01-14T00:00:00+00:00'), event('three days', '2026-01-12T00:00:00Z', { end: '2026-01-15T00:00:00Z' }), event('before', '2026-01-13T00:00:00Z', { end: TODAY }), event('after', '2026-01-15T00:00:00Z')]
+    for (const when of [at(0, 5), now, at(23, 55)]) expect(names(utc, when)).toEqual([['three days', 'today', 'no end'], []])
+  })
+  it('is not one that has an hour at one of its ends', () => {
+    expect(names([event('party', iso(20), { end: iso(0, 0, 15) }), event('night', iso(0), { end: iso(6) })])).toEqual([[], ['night', 'party']])
+  })
+})
+
+describe('a task that is due', () => {
+  it('can be ticked off by the person when it is theirs or nobody’s', () => {
+    expect(canTick(task('a').data, false)).toBe(true)
+    expect(canTick(task('a', { status: 'Claimed', claimedBy: 'you' }).data, false)).toBe(true)
+  })
+  it('can not while it waits for them or is with an agent', () => {
+    expect(canTick(task('a').data, true)).toBe(false)
+    expect(canTick(task('a', { status: 'Review' }).data, false)).toBe(false)
+    expect(canTick(task('a', { status: 'Claimed', claimedBy: 'codex' }).data, false)).toBe(false)
+  })
+  it('says why it can not', () => {
+    const says = (more: Partial<Task>, asks = false) => untickable(task('a', more).data, asks)
+    expect(says({}, true)).toBe('Waits for your answer')
+    expect(says({ status: 'Review', claimedBy: 'codex' })).toBe('Waits for your review')
+    expect(says({ status: 'Claimed', claimedBy: 'codex' })).toBe('codex works on it')
+    expect(says({ claimedBy: 'codex' })).toBe('For codex')
+    expect(says({ status: 'Done', claimedBy: 'codex' })).toBe('Done by codex')
+    expect(says({ status: 'Done' }, true)).toBe('Done')
   })
 })
 
