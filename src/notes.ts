@@ -17,7 +17,7 @@ type Note = Held & { page: string, sent: boolean }
 type Locks = Pick<LockManager, 'request'>
 
 /** `scope` names the persona, so an answer never goes to another one. */
-export function notesIn(store: Storage, scope: string, page: string = crypto.randomUUID(), locks: Locks | undefined = navigator.locks ?? undefined): Notes {
+export function notesIn(store: Storage, scope: string, page: string = crypto.randomUUID(), locks: Locks | null = navigator.locks ?? null): Notes {
   // One entry for each question: two pages that write at the same moment do not write over each other.
   const start = `recall.held ${scope} `
   const lock = (of: string) => `recall.page ${of}`

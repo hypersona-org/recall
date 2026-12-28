@@ -63,13 +63,13 @@ describe('notesIn', () => {
 
   it('says whether the write had begun, also after a second page that is gone', () => {
     const { store } = device()
-    const one = notesIn(store, 'sam', 'one', undefined)
+    const one = notesIn(store, 'sam', 'one', null)
     one.keep(answer('a'))
     one.keep(answer('b'))
     one.keep(answer('b'), true)
     const taken: string[] = []
-    notesIn(store, 'sam', 'two', undefined).adopt(({ ask }, sent) => taken.push(`two ${ask} ${sent}`))
-    notesIn(store, 'sam', 'three', undefined).adopt(({ ask }, sent) => taken.push(`three ${ask} ${sent}`))
+    notesIn(store, 'sam', 'two', null).adopt(({ ask }, sent) => taken.push(`two ${ask} ${sent}`))
+    notesIn(store, 'sam', 'three', null).adopt(({ ask }, sent) => taken.push(`three ${ask} ${sent}`))
     expect(taken).toEqual(['two a false', 'two b true', 'three a false', 'three b true'])
   })
 
@@ -91,11 +91,11 @@ describe('notesIn', () => {
 
   it('takes over at once where the browser has no locks, and does not take its own', () => {
     const { store } = device()
-    notesIn(store, 'sam', 'one', undefined).keep(answer('a'))
-    const two = notesIn(store, 'sam', 'two', undefined)
+    notesIn(store, 'sam', 'one', null).keep(answer('a'))
+    const two = notesIn(store, 'sam', 'two', null)
     const taken: string[] = []
     two.adopt(({ ask }) => taken.push(ask))
-    notesIn(store, 'sam', 'three', undefined).keep(answer('b'))
+    notesIn(store, 'sam', 'three', null).keep(answer('b'))
     two.adopt(({ ask }) => taken.push(ask))
     expect(taken).toEqual(['a'])
   })
@@ -104,9 +104,9 @@ describe('notesIn', () => {
     const { store, kept } = device()
     kept.set('recall.held sam x', '{')
     kept.set('something else', '1')
-    const notes = notesIn(store, 'sam', 'one', undefined)
+    const notes = notesIn(store, 'sam', 'one', null)
     notes.adopt(() => { throw new Error('nothing to take') })
-    notesIn({ ...store, setItem() { throw new Error('full') } } as Storage, 'sam', 'two', undefined).keep(answer('a'))
+    notesIn({ ...store, setItem() { throw new Error('full') } } as Storage, 'sam', 'two', null).keep(answer('a'))
     notes.keep(answer('b'))
     notes.clear()
     expect([...kept.keys()]).toEqual(['something else'])
