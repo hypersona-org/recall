@@ -162,8 +162,12 @@ test.describe('For you', () => {
 
     for (const stored of [true, false]) {
       test(`has an answer once when the page went while it was written, and it was ${stored ? '' : 'not '}stored`, async ({ page }) => {
-        await page.clock.install()
+        const start = Date.now()
+        await page.clock.install({ time: start })
         await page.goto(KEPT)
+        // From here only the test moves the clock, so a slow computer does not change what is stored in time.
+        await expect(title(page)).toBeVisible()
+        await page.clock.pauseAt(start + 60_000)
         await press(page, 'Not now')
         await page.clock.runFor(stored ? 8100 : 8010)
         await page.reload()
