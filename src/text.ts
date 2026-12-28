@@ -67,3 +67,12 @@ export function moment(iso: string, now = new Date()): string {
 }
 /** The same after a word such as asked: `at 11:09`, or `yesterday, 10:39`. */
 export const sayTime = (iso: string, now = new Date()) => (new Date(iso).toDateString() === now.toDateString() ? `at ${moment(iso, now)}` : moment(iso, now))
+
+const TIMES = ['dateCreated', 'dateModified', 'started', 'ended', 'learned']
+/** A row with its times in UTC, as Recall writes them. An agent may write one with an offset (`17:09+01:00`), and the
+ * screens sort times as text. A due day and an event keep theirs, where the offset says which day is meant. */
+export function inUtc<T extends object>(data: T): T {
+  const held = data as Record<string, unknown>
+  const other = TIMES.filter((name) => typeof held[name] === 'string' && !/\.\d{3}Z$/.test(held[name] as string) && !Number.isNaN(Date.parse(held[name] as string)))
+  return other.length ? { ...data, ...Object.fromEntries(other.map((name) => [name, new Date(held[name] as string).toISOString()])) } : data
+}

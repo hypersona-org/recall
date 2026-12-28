@@ -168,6 +168,7 @@ test.describe('on a computer', () => {
     await expect(box).toHaveValue('Noor pays, but not in May.')
     // Also when it is stored while another one is open.
     await page.getByRole('link', { name: /^The shop opens/ }).click()
+    await expect(box).toHaveValue('The shop opens on a Monday.')
     await box.fill('The shop opens on a Friday.')
     await page.getByRole('link', { name: /^Noor pays/ }).click()
     await expect(box).toHaveValue('Noor pays, but not in May.')
@@ -196,7 +197,7 @@ test.describe('on a computer', () => {
     await page.setViewportSize({ width: 390, height: 800 })
     await page.goto(`/?board=crew#/line/${address('Line/1')}`)
     await change(page, 'Line', 'Line/1', { context: ['https://app.hypersona.org/p/one/r/two'], checks: ['a'.repeat(200)] })
-    await expect(page.getByText('No longer there')).toBeVisible()
+    await expect(page.getByText('Not found, or not open to Recall')).toBeVisible()
     const cut = () => page.evaluate(() => [...document.querySelectorAll('main *')].filter((one) => one.getBoundingClientRect().right > innerWidth + 1).length)
     expect(await cut()).toBe(0)
     await page.goto(`/?board=crew#/line/${address('Line/1')}?change`)

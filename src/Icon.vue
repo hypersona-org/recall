@@ -23,6 +23,7 @@ const PATHS = {
   steps: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   eye: 'M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z',
   reply: 'M9 7l-5 5 5 5M4 12h11a5 5 0 015 5v1',
+  ask: 'M9 9.3a3 3 0 115.2 2c-1.1 1-2.2 1.5-2.2 3M12 18.2v.1',
   close: 'M6 6l12 12M18 6L6 18',
 } as const
 export type IconName = keyof typeof PATHS

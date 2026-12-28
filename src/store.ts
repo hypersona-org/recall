@@ -27,6 +27,7 @@ import { lastPart } from './links'
 import { notesIn } from './notes'
 import { numberer, numberingOf, takeNumber } from './numbers'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
+import { inUtc } from './text'
 
 export type { Answer, Ask, Cycle, Decision, Event, Label, Line, LineReview, Project, Review, Run, Task, Update }
 export type Memory = FileData<MemoryDetails>
@@ -188,18 +189,19 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     }
     const refresh = () => {
       rows.value = (synced.rows.toArray as Row<T>[]).map((row) => {
-        const held = row.data as Record<string, unknown>
+        const data = inUtc(row.data as object)
+        const held = data as Record<string, unknown>
         const changed: Record<string, unknown> = {}
         for (const name of names) {
           const value = now(name, held[name])
           if (JSON.stringify(value) !== JSON.stringify(held[name])) changed[name] = value
         }
-        if (Object.keys(changed).length === 0) return row
+        if (Object.keys(changed).length === 0) return data === row.data ? row : { ...row, data: data as T }
         const settled = Object.values(changed).flat().every((value) => typeof value !== 'string' || !value.startsWith('urn:uuid:'))
         if (writes && settled && row.resource !== undefined && synced.status(row.key) === 'synced') {
           queueMicrotask(() => synced.update(row.key, changed as Partial<T>))
         }
-        return { ...row, data: { ...row.data, ...changed } }
+        return { ...row, data: { ...data as T, ...changed } }
       })
     }
     refreshers.push(refresh)
@@ -351,7 +353,7 @@ async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment>
   if (!iri.startsWith(BASE)) return { iri, title: fallback }
   try {
     const response = await fetcher(iri, { method: 'HEAD', cache: 'no-store', credentials: 'omit' })
-    if (response.status === 404 || response.status === 410) return { iri, title: 'No longer there', gone: true }
+    if (response.status === 404 || response.status === 410) return { iri, title: 'Not found, or not open to Recall', gone: true }
     const link = response.headers.get('Link') ?? ''
     // The server names a kind in either spelling, todo/1.0.0#Todo or todo@1.0.0#Todo (THU-782): compare as shapes.
     const linked = linkTargets(link)
@@ -440,7 +442,8 @@ function review(board: Board, task: Row<Task>, one: Held, left: NonNullable<Retu
   const now = new Date().toISOString()
   const result = safeLink(run?.data.link)
   board.tasks.update(task.key, one.verdict === 'Approved'
-    ? { status: 'Done', dateModified: now, ...(result ? { result } : {}) }
+    // Finished when the person approved it, also when a later page writes it.
+    ? { status: 'Done', dateModified: at, ...(result ? { result } : {}) }
     : { status: agent ? 'Claimed' : 'Open', ...(agent ? { claimedBy: agent } : {}), dateModified: now })
 }
 

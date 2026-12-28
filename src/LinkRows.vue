@@ -25,7 +25,7 @@ const rows = computed(() => props.links.flatMap(({ href, name }): Shown[] => {
   if (memory) return [{ key: href, name: name ?? memoryText(memory.data.body).title, where: 'Memory', kind: 'memory', href: `#/memory/${encodeURIComponent(href)}` }]
   if (own(href)) {
     const attachment = described.value.get(href)
-    if (attachment?.gone) return [{ key: href, name: name ?? attachment.title, where: 'Hypersona', kind: 'page', gone: true }]
+    if (attachment?.gone) return [{ key: href, name: name ?? attachment.title, where: '', kind: 'page', gone: true }]
     const app = attachment && openWith(attachment)[0]
     if (!attachment) return [{ key: href, name: name ?? '…', where: 'Hypersona', kind: 'page' }]
     return [{ key: href, name: name ?? attachment.title, where: app?.name ?? 'Save a copy', kind: app ? 'page' : 'save', href: app?.href, attachment }]
@@ -62,6 +62,7 @@ const save = (a: Attachment) => props.board.download(a).catch(() => undefined)
 .kind { width: 20px; display: grid; place-items: center; flex: none; color: var(--violet); }
 .kind.chat { color: #c2562e; } .kind.github { color: #1f1b2e; } .kind.task, .kind.save { color: var(--muted); }
 .link-rows > div { cursor: default; color: var(--muted); }
+.link-rows > div .name { white-space: normal; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .where { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13.5px; }
 /* Cut at its start: the end of a host says whose site it is. */

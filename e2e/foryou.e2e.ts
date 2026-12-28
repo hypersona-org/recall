@@ -276,7 +276,10 @@ test.describe('For you', () => {
     test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false })
 
     test('answers with the number keys, and Z takes it back', async ({ page }) => {
-      await page.clock.install()
+      // The clock stands still, or a slow computer lets the time pass that the first key must fall in.
+      const now = new Date('2026-02-03T11:00:00')
+      await page.clock.install({ time: now })
+      await page.clock.pauseAt(now)
       await page.goto(LATE)
       await expect(title(page)).toBeVisible()
       // A key right after a question opened belongs to the one before.
