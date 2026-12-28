@@ -115,6 +115,10 @@ export interface Board {
   disconnect(): Promise<void>
 }
 
+/** The key a project or task has now: one made on this device gets another once it is stored. The rows are read for that,
+ * since `currentKey` alone does not tell Vue that its answer changed. */
+export const keyNow = (board: Board, kind: 'projects' | 'tasks', key: string) => (board.rows[kind].value ? board[kind].currentKey(key) : key)
+
 export interface Attachment {
   iri: string
   title: string

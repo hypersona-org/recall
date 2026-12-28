@@ -10,7 +10,7 @@ import { byPriority, changed, commentCounts, notReady, taskNumber, whoHas } from
 import { canMoveTo, moved } from './moves'
 import { opened } from './opened'
 import { splitQuestion } from './questions'
-import { BY_NEED, COLUMNS, colour, column, tone, type Ask, type Board, type Column, type Task } from './store'
+import { BY_NEED, COLUMNS, colour, column, keyNow, tone, type Ask, type Board, type Column, type Task } from './store'
 
 const props = defineProps<{ board: Board, tasks: Row<Task>[], showProject?: boolean, loose?: boolean }>()
 defineEmits<{ add: [] }>()
@@ -40,7 +40,7 @@ const projects = computed(() => names(rows.projects.value))
 const lines = computed(() => names(rows.lines.value))
 /** Where a task belongs: its project, or on the board of one project the line it is done through. */
 const place = (task: Row<Task>) => (props.showProject ? projects.value.get(task.data.project ?? '') : lines.value.get(task.data.line ?? ''))
-const picked = computed(() => opened.value && props.board.tasks.currentKey(opened.value))
+const picked = computed(() => opened.value && keyNow(props.board, 'tasks', opened.value))
 
 /** The one column a phone shows: what needs the person, until they pick another. */
 const shown = ref<Column>()

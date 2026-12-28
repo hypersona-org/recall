@@ -11,7 +11,7 @@ import type { Held } from './answering'
 import { drafts, joined } from './drafts'
 import { holdsInWords, questionItems, resultItems, type Item } from './foryou'
 import { splitQuestion } from './questions'
-import { colour, column, isToday, moment, type Board } from './store'
+import { colour, column, isToday, keyNow, moment, type Board } from './store'
 
 const props = defineProps<{ board: Board, tab: 'you' | 'review', itemKey?: string }>()
 const emit = defineEmits<{ task: [string] }>()
@@ -22,11 +22,11 @@ const TABS = computed(() => [{ id: 'you', name: 'Questions', count: questions.va
 const word = computed(() => (props.tab === 'you' ? 'question' : 'result'))
 const items = computed(() => (props.tab === 'you' ? questions.value : results.value))
 /** A task made on this device gets another key once it is stored. */
-const wanted = computed(() => (props.tab === 'review' && props.itemKey ? props.board.tasks.currentKey(props.itemKey) : props.itemKey))
+const wanted = computed(() => (props.tab === 'review' && props.itemKey ? keyNow(props.board, 'tasks', props.itemKey) : props.itemKey))
 /** What is open on each tab stays open until the person answers it or picks another one, so nothing they type or press lands
  * on something they have not read: a new one can go before it in the list, and another device can answer this one. */
 const shown = reactive<{ you?: string, review?: string }>({ [props.tab]: wanted.value })
-const open = computed(() => (props.tab === 'review' && shown.review ? props.board.tasks.currentKey(shown.review) : shown[props.tab]))
+const open = computed(() => (props.tab === 'review' && shown.review ? keyNow(props.board, 'tasks', shown.review) : shown[props.tab]))
 const at = computed(() => items.value.findIndex((i) => i.key === open.value))
 const now = computed((): Item | undefined => items.value[at.value])
 watch([() => props.tab, wanted], ([tab, key]) => { if (key || !now.value) shown[tab] = key ?? items.value[0]?.key })

@@ -25,7 +25,7 @@ import { typing } from './keyboard'
 import { opened } from './opened'
 import { stepOf, visitIn, type Visit } from './first'
 import { placeOf } from './places'
-import { open, session, type Board } from './store'
+import { keyNow, open, session, type Board } from './store'
 
 const board = shallowRef<Board>()
 const opening = ref(true)
@@ -65,9 +65,8 @@ const heading = computed((): { title: string, back?: { to: string, label: string
 const visit = ref<Visit>({})
 const visits = computed(() => board.value && visitIn(localStorage, board.value.storage))
 watch(visits, (kept) => { visit.value = kept?.read() ?? {} })
-/** The first task under the key it has now: one made on this device gets another key once it is stored. The rows are read
- * for that, since `currentKey` alone does not tell Vue that its answer changed. */
-const first = computed(() => (visit.value.task !== undefined && board.value?.rows.tasks.value ? board.value.tasks.currentKey(visit.value.task) : visit.value.task))
+/** The first task under the key it has now. */
+const first = computed(() => (visit.value.task !== undefined && board.value ? keyNow(board.value, 'tasks', visit.value.task) : visit.value.task))
 /** What the person is typing as their first task. It keeps the page there when something comes on the board meanwhile. */
 const typed = ref('')
 /** A visit that goes on after a reload, while the board is still being read. */

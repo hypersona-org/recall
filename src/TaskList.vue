@@ -7,7 +7,7 @@ import Icon from './Icon.vue'
 import Priority from './Priority.vue'
 import { byPriority, commentCounts, plain, snippet, taskNumber, whoHas, type Kept } from './find'
 import { opened } from './opened'
-import { BY_NEED, COLUMNS, colour, column, tone, type Board, type Column, type Task, type Update } from './store'
+import { BY_NEED, COLUMNS, colour, column, keyNow, tone, type Board, type Column, type Task, type Update } from './store'
 import { dueToday } from './today'
 
 const props = defineProps<{ board: Board, tasks: Row<Task>[], words: string, said: Map<string, Kept<Update> | undefined>, selecting: boolean, selected: Row<Task>[] }>()
@@ -28,7 +28,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
 const now = new Date()
 const dueIn = (due: string) => (dueToday(due, now) ? 'Today' : DAY.format(new Date(due)))
 
-const openKey = computed(() => opened.value && props.board.tasks.currentKey(opened.value))
+const openKey = computed(() => opened.value && keyNow(props.board, 'tasks', opened.value))
 /** While selecting, a press anywhere on a row selects it. */
 const press = (key: string) => { if (props.selecting) emit('select', key); else opened.value = key }
 const selectedKeys = computed(() => new Set(props.selected.map((task) => task.key)))

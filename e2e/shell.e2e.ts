@@ -24,6 +24,34 @@ test.describe('on a computer', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false })
   const side = (page: Page) => page.getByRole('navigation', { name: 'Recall' })
 
+  test('a project and an open task keep their mark when Hypersona stores them under another address', async ({ page }) => {
+    type Kind = { rows: { toArray: { key: string }[] }, stored(key: string): void }
+    const store = (kind: string, key?: string) => page.evaluate(([kind, key]) => {
+      const kept = (window as unknown as { board: Record<string, Kind> }).board[kind!]!
+      kept.stored(key ?? kept.rows.toArray.at(-1)!.key)
+    }, [kind, key])
+    await page.goto('/?board=asking#/today')
+    await page.getByRole('button', { name: 'New', exact: true }).click()
+    await page.getByRole('menuitem', { name: /^Project/ }).click()
+    await page.getByLabel('Name').fill('Attic')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    const attic = side(page).getByRole('link', { name: 'Attic' })
+    await expect(attic).toHaveAttribute('aria-current', 'page')
+    await store('Project')
+    await expect(attic).toHaveAttribute('href', /-stored$/)
+    await expect(attic).toHaveAttribute('aria-current', 'page')
+    for (const view of ['board', 'tasks']) {
+      await page.goto(`/?board=busy#/${view}`)
+      await page.reload()
+      const card = page.locator('[data-task]').first()
+      const key = await card.getAttribute('data-task')
+      await card.locator('.name').click()
+      await expect(card).toHaveClass(/picked/)
+      await store('Task', key!)
+      await expect(page.locator(`[data-task="${key}-stored"]`), view).toHaveClass(/picked/)
+    }
+  })
+
   test('the side navigation goes everywhere and marks where you are', async ({ page }) => {
     await page.goto('/?board=asking#/today')
     await expect(side(page).getByRole('link', { name: 'For you' })).toContainText('6')
