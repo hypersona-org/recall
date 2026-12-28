@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One question an agent asks: who asks, the question as a headline with its text, its links by name, the place to answer,
-// and with `history` what was said on its task before.
+// and with `history` what was said on its task before. `second` is for a page that has a headline of its own.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed } from 'vue'
 import AnswerBox from './AnswerBox.vue'
@@ -12,7 +12,7 @@ import { linksIn, type Named } from './markdown'
 import { splitQuestion } from './questions'
 import { colour, sayTime, type Ask, type Board } from './store'
 
-const props = defineProps<{ board: Board, ask: Row<Ask>, keys?: boolean, history?: boolean }>()
+const props = defineProps<{ board: Board, ask: Row<Ask>, keys?: boolean, history?: boolean, second?: boolean }>()
 defineEmits<{ give: [Held], task: [string] }>()
 const parts = computed(() => splitQuestion(props.ask.data.question))
 /** What the agent attached, under the name the question gives the same address, and the links in the headline. */
@@ -26,7 +26,7 @@ const links = computed((): Named[] => {
 <template>
   <article class="question">
     <p class="who"><span class="face" :style="{ background: colour(ask.data.from) }"></span><b>{{ ask.data.from }}</b><span class="small">asked {{ sayTime(ask.data.dateCreated) }}</span></p>
-    <h1 tabindex="-1">{{ parts.title }}</h1>
+    <component :is="second ? 'h2' : 'h1'" class="title" tabindex="-1">{{ parts.title }}</component>
     <Markdown v-if="parts.rest" class="body" :text="parts.rest" />
     <LinkRows class="links" :board="board" :links="links" @task="$emit('task', $event)" />
     <AnswerBox class="box" :ask="ask" :keys="keys" @give="$emit('give', $event)" />
@@ -43,7 +43,8 @@ const links = computed((): Named[] => {
 .who .face { width: 28px; height: 28px; }
 b { font-weight: 600; }
 .small { font-size: 13.5px; line-height: 20px; color: var(--muted); }
-h1 { overflow-wrap: anywhere; outline: 0; }
+.title { font-size: 28px; line-height: 36px; letter-spacing: -0.022em; text-wrap: balance; overflow-wrap: anywhere; outline: 0; }
+@media (max-width: 1500px) { .title { font-size: 24px; line-height: 32px; } }
 .body { margin-top: 12px; max-width: 68ch; }
 .links { margin-top: 22px; }
 .box { margin-top: 32px; }

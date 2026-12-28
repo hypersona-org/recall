@@ -141,6 +141,8 @@ test.describe('on a computer', () => {
     await expect(page.getByRole('button', { name: 'Forget this' })).toBeVisible()
     await page.clock.pauseAt(new Date(start.getTime() + 60_000))
     await page.getByRole('button', { name: 'Forget this' }).click()
+    // The page leaves the memory a moment later. Until then the message would count as seen.
+    await expect(page.getByText('The memory you wanted to open is not there any more.')).toHaveCount(0)
     await change(page, 'Memory', 'Memory/2', { body: 'Start a mail with the name of the customer.' })
     await page.clock.runFor(9000)
     expect(await held(page, 'Memory')).toHaveLength(6)

@@ -3,8 +3,9 @@ import { expect, test } from '@playwright/test'
 test.describe('Today', () => {
   test('an empty board starts with three first steps, and shows the day once something is on it', async ({ page }) => {
     await page.goto('/?board=empty#/today')
+    await page.getByRole('button', { name: 'Look around first' }).filter({ visible: true }).tap()
     await expect(page.getByText('Your board is empty. Here is where to start.')).toBeVisible()
-    await expect(page.getByRole('link', { name: /Connect an agent/ })).toHaveAttribute('href', 'https://developer.hypersona.org/agents/mcp/')
+    await expect(page.getByRole('button', { name: /Hand over a first task/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /Start a project/ })).toBeVisible()
     await expect(page.getByText('Due today')).toHaveCount(0)
 
@@ -25,7 +26,7 @@ test.describe('Today', () => {
   test('a board that is still being read is not called empty', async ({ page }) => {
     await page.goto('/?board=slow#/today')
     await expect(page.getByText('Opening your board…')).toBeVisible()
-    await expect(page.getByText('Connect an agent')).toHaveCount(0)
+    await expect(page.getByText('What would you like off your plate?')).toHaveCount(0)
     await expect(page.getByText('A free day')).toHaveCount(0)
   })
 

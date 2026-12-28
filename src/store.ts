@@ -102,8 +102,8 @@ export interface Board {
   prefix: ComputedRef<string | undefined>
   /** Whether the person's approval leaves out labels, cycles or numbers, as one from before Recall asked for them does. */
   sortingRefused: ShallowRef<boolean>
-  /** Adds a task. On a board that numbers its tasks, its number follows. */
-  addTask(task: Task): void
+  /** Adds a task and gives its key. On a board that numbers its tasks, its number follows. */
+  addTask(task: Task): string
   /** Reads an attached thing's kind and title, for the Attached list. */
   describe(iri: string): Promise<Attachment>
   /** Which apps wrote and last changed a stored thing, as Hypersona keeps it. Rejects when it cannot be read now, so that nobody takes that for an answer. */
@@ -316,7 +316,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
     rows: { ...rows, memories: known }, waiting, toReview, answering: answered, pending, live, loaded, prefix, sortingRefused,
-    addTask: (task) => numbering.give(tasks.insert(task).key),
+    addTask(task) { const { key } = tasks.insert(task); numbering.give(key); return key },
     describe(iri) {
       let found = described.get(iri)
       if (!found) {

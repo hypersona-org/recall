@@ -1,18 +1,18 @@
 <script setup lang="ts">
 // What Today shows on a board with nothing on it yet: three ways to start.
-defineEmits<{ make: ['project' | 'memory'] }>()
+defineEmits<{ make: ['project' | 'memory'], start: [] }>()
 </script>
 
 <template>
   <div class="steps">
-    <a class="card step" href="https://developer.hypersona.org/agents/mcp/" target="_blank" rel="noopener">
+    <button class="card step" type="button" @click="$emit('start')">
       <span class="art t-violet" aria-hidden="true">
         <span class="face" style="background: #c2410c"></span><span class="face mid" style="background: #0f9d76"></span><span class="face" style="background: #6366f1"></span>
       </span>
-      <span class="name">Connect an agent</span>
-      <span class="about muted">Claude, ChatGPT or Cursor can then pick up tasks and ask you things.</span>
-      <span class="go">How to connect one <span aria-hidden="true">→</span></span>
-    </a>
+      <span class="name">Hand over a first task</span>
+      <span class="about muted">Say what you want done, and connect Claude, ChatGPT or Cursor to do it.</span>
+      <span class="go">Start <span aria-hidden="true">→</span></span>
+    </button>
     <button class="card step" type="button" @click="$emit('make', 'project')">
       <span class="art t-rose" aria-hidden="true"><span class="page"><i class="title"></i><i></i><i class="last"></i></span><span class="page back"></span></span>
       <span class="name">Start a project</span>

@@ -10,7 +10,7 @@ import { HOUR, didSince, dueAllDay, plannedToday, planner, yesterdayEvening } fr
 import { ago, clock, colour, column, moment, type Board } from './store'
 
 const props = defineProps<{ board: Board }>()
-defineEmits<{ make: [Making], task: [string] }>()
+defineEmits<{ make: [Making], task: [string], start: [] }>()
 const { rows } = props.board
 const now = ref(new Date())
 const minute = setInterval(() => { now.value = new Date() }, 60000)
@@ -47,11 +47,11 @@ const lede = computed(() => {
 
 <template>
   <div>
-    <div class="sky" aria-hidden="true"></div>
+    <div class="glow" aria-hidden="true"></div>
     <div class="inner today">
       <h1>{{ title }}</h1>
       <p class="lede">{{ lede }}</p>
-      <FirstSteps v-if="bare && board.loaded.value === 'all'" @make="$emit('make', $event)" />
+      <FirstSteps v-if="bare && board.loaded.value === 'all'" @make="$emit('make', $event)" @start="$emit('start')" />
       <div v-else-if="!bare" class="columns">
         <section class="card waits" aria-labelledby="waits">
           <header><h2 id="waits">Waiting on you</h2><a v-if="items.length" class="all" :href="items.some((i) => i.kind === 'question') ? '#/you' : '#/review'">See all {{ items.length }}</a></header>
@@ -108,9 +108,6 @@ const lede = computed(() => {
 </template>
 
 <style scoped>
-/* The one place with a glow: it runs out before the work begins. */
-.sky { position: absolute; inset: 0 0 auto; height: 520px; pointer-events: none; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent);
-  background: radial-gradient(60% 70% at 0% 0%, rgb(255 143 133 / 0.2), transparent), radial-gradient(65% 75% at 55% 0%, rgb(173 120 255 / 0.17), transparent), radial-gradient(60% 75% at 100% 0%, rgb(102 158 255 / 0.2), transparent); }
 .today { position: relative; padding-top: 44px; }
 h1 { font: 400 64px/68px var(--serif); letter-spacing: -0.015em; margin-bottom: 8px; }
 .columns { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-top: 32px; }

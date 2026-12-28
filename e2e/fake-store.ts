@@ -29,7 +29,7 @@ export const open: typeof real.open = async (...args) => {
     if (held) numberings.update(held.key, { next: held.data.next + 1 })
     return held?.data.next
   }, board.tasks)
-  return { ...board, addTask: (task) => numbering.give(board.tasks.insert(task).key), writers: (resource) => (window.unreachable
+  return { ...board, addTask(task) { const { key } = board.tasks.insert(task); numbering.give(key); return key }, writers: (resource) => (window.unreachable
     ? Promise.reject(new TypeError('Failed to fetch'))
     : Promise.resolve({ created: { person: 'https://hypersona.example/cid/o/1', app: WRITTEN[resource] ?? real.CLIENT_ID } })) }
 }
