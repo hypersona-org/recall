@@ -11,12 +11,12 @@ const picked = (page: Page) => search(page).getByRole('option', { selected: true
 const group = (page: Page, name: string) => search(page).getByRole('group', { name }).getByRole('option')
 const LATE = 'Late invoices: may the reminder go out after seven days?'
 const PAGES = ['today', 'you', 'board', 'tasks', 'projects', 'project/https%3A%2F%2Fpod.example%2FProject%2F1', 'lines', 'lines/new?example', 'agents', 'memory', 'timeline', 'more']
-/** No page may be wider than the window it is in. */
+/** No page may be wider than the window the test asked for: a phone makes innerWidth as wide as the page. */
 async function fits(page: Page) {
   for (const hash of PAGES) {
     await page.evaluate((to) => { location.hash = to }, `#/${hash}`)
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), hash).toBeLessThanOrEqual(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), hash).toBeLessThanOrEqual(page.viewportSize()!.width)
   }
 }
 
@@ -135,6 +135,43 @@ test.describe('on a computer', () => {
     await expect(page.getByRole('dialog', { name: 'New task' })).toBeVisible()
   })
 
+  test('marks a project that was made a moment ago, by the key it had first', async ({ page }) => {
+    await page.goto('/?board=asking#/today')
+    await page.evaluate(() => {
+      const { Project } = (window as unknown as { board: Record<string, { currentKey(key: string): string }> }).board
+      Project!.currentKey = (key) => key === 'first' ? 'https://pod.example/Project/1' : key
+      location.hash = '#/project/first'
+    })
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Invoices app')
+    await expect(side(page).getByRole('link', { name: 'Invoices app' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  for (const width of [800, 1280]) {
+    test(`a long name leaves every button in a window of ${width} pixels`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/?board=asking#/today')
+      const LONG = 'Prepare the spring release of the invoices app and move every customer to the new price list'
+      const pages = await page.evaluate((name) => {
+        const { Project, Line } = (window as unknown as { board: Record<string, { insert(data: object): { key: string } }> }).board
+        const made = { name, from: 'you', dateCreated: '2026-01-05T09:00:00Z' }
+        return [['project', Project!.insert({ ...made, stage: 'Building' }).key], ['line', Line!.insert({ ...made, purpose: 'Every spring', steps: '1. Look', agents: [], revision: 1 }).key]]
+      }, LONG)
+      for (const [kind, key] of pages) {
+        await page.evaluate((to) => { location.hash = to }, `#/${kind}/${encodeURIComponent(key!)}`)
+        const bar = page.locator('.page-bar')
+        await expect(bar.getByRole('heading', { level: 1 })).toHaveText(LONG)
+        const buttons = await bar.getByRole('button').all()
+        expect(buttons.length, kind).toBeGreaterThan(0)
+        for (const button of buttons) {
+          await expect(button).toBeInViewport({ ratio: 1 })
+          expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth), kind).toBeLessThanOrEqual(0)
+        }
+        // The name keeps a part that says what it is.
+        expect((await bar.getByRole('heading', { level: 1 }).boundingBox())!.width, kind).toBeGreaterThan(120)
+      }
+    })
+  }
+
   for (const width of [770, 1000, 1024, 1440, 1920]) {
     test(`every page fits in a window of ${width} pixels`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
@@ -167,6 +204,16 @@ test.describe('on a phone', () => {
     await page.getByRole('link', { name: 'Back to projects' }).filter({ visible: true }).tap()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tasks')
     await page.getByRole('button', { name: 'New', exact: true }).tap()
+    await page.getByRole('menuitem', { name: /^Memory/ }).tap()
+    await expect(page.getByLabel('What agents should know')).toBeVisible()
+  })
+
+  test('the New menu stays above the tabs on a small phone held sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 })
+    await page.goto('/?board=empty#/lines')
+    await page.getByRole('button', { name: 'New', exact: true }).tap()
+    const menu = (await page.getByRole('menu').boundingBox())!
+    expect(menu.y + menu.height).toBeLessThanOrEqual((await tabs(page).boundingBox())!.y)
     await page.getByRole('menuitem', { name: /^Memory/ }).tap()
     await expect(page.getByLabel('What agents should know')).toBeVisible()
   })

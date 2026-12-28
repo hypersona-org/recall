@@ -105,7 +105,7 @@ function meta(t: Row<Task>, c: Column) {
 .pills { display: none; }
 @media (max-width: 1200px) { .columns { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
-  .pills { display: flex; gap: 6px; overflow-x: auto; margin: 0 -18px 14px; padding: 0 18px; scrollbar-width: none; }
+  .pills { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px 14px; padding: 0 16px; scrollbar-width: none; }
   .pills button { flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 13.5px; }
   .pills button span { margin-left: 4px; opacity: 0.7; }
   .pills [aria-pressed='true'] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }

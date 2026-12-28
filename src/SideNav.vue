@@ -14,6 +14,8 @@ const emit = defineEmits<{ make: [Making], find: [], persona: [], access: [], di
 const DAILY = [['today', 'Today', '#/today'], ['you', 'For you', '#/you'], ['tasks', 'Tasks', '#/board']] as const
 const AGENTS = [['agents', 'Agents'], ['lines', 'Lines'], ['memory', 'Memory'], ['timeline', 'Timeline']] as const
 const projects = computed(() => openProjects(props.board.rows.projects.value, props.board.rows.tasks.value))
+/** The project in the address. One made a moment ago has a new key by now. */
+const here = computed(() => props.project && props.board.projects.currentKey(props.project))
 const waiting = computed(() => props.board.waiting.value.length)
 
 const open = ref(false)
@@ -44,7 +46,7 @@ onUnmounted(() => { removeEventListener('click', away); removeEventListener('key
       <a v-for="[id, name] in AGENTS" :key="id" :href="`#/${id}`" :title="name" :aria-current="place === id ? 'page' : undefined"><Icon :name="id" /><span class="word">{{ name }}</span></a>
       <template v-if="projects.length">
         <h2 class="word">Projects</h2>
-        <a v-for="p in projects" :key="p.key" class="project word" :href="`#/project/${encodeURIComponent(p.key)}`" :aria-current="project === p.key ? 'page' : undefined">
+        <a v-for="p in projects" :key="p.key" class="project word" :href="`#/project/${encodeURIComponent(p.key)}`" :aria-current="here === p.key ? 'page' : undefined">
           <i class="spot" :style="{ background: `var(--spot-${tone(p.name)})` }"></i><span class="cut">{{ p.name }}</span><small :aria-label="`${p.open} open`">{{ p.open }}</small>
         </a>
       </template>

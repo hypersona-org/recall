@@ -8,7 +8,8 @@ const names = (page: Page) => page.locator('.line .name')
 const search = (page: Page) => page.getByRole('searchbox', { name: 'Search tasks and comments' })
 const filter = (page: Page) => page.getByRole('dialog', { name: 'Filter' })
 /** No page may be wider than the screen it is on. */
-const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+/** A phone makes innerWidth as wide as the page, so compare with the window the test asked for. */
+const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 
 test.describe('the task list', () => {
   test('groups tasks by status, the most urgent first, and leaves dropped ones out', async ({ page }) => {

@@ -129,7 +129,7 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 </template>
 
 <style scoped>
-.finder { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: center; }
+.finder { flex: 1; width: 0; min-width: 0; display: flex; gap: 12px; align-items: center; }
 .count { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
 @media (max-width: 1200px) { .count, .grow { display: none; } }
 .search { flex: 1 1 320px; max-width: 360px; min-width: 0; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }

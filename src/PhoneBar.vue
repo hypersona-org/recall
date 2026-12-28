@@ -27,6 +27,6 @@ defineEmits<{ make: [Making], find: [] }>()
 img { display: block; }
 .back, .find { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
 .back { margin-left: -10px; }
-.phone-bar :deep(.menu) { left: 16px; right: 16px; min-width: 0; font-size: 15px; font-weight: 400; letter-spacing: 0; }
+.phone-bar :deep(.menu) { left: 16px; right: 16px; min-width: 0; max-height: calc(100dvh - 146px); overflow-y: auto; font-size: 15px; font-weight: 400; letter-spacing: 0; }
 @media (max-width: 760px) { .phone-bar { display: flex; } }
 </style>

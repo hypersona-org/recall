@@ -16,10 +16,11 @@ defineProps<{ title: string, back?: { to: string, label: string } }>()
 
 <style scoped>
 .page-bar { position: sticky; z-index: 10; top: 0; display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 32px; background: var(--card); border-bottom: 1px solid var(--line); }
-h1 { font-size: 18px; line-height: 26px; letter-spacing: -0.012em; }
+/* A long name is cut before anything the page offers gets less room. */
+h1 { flex: 0 99999 auto; font-size: 18px; line-height: 26px; letter-spacing: -0.012em; }
 .back { flex: none; width: 36px; height: 36px; margin-left: -8px; display: grid; place-items: center; border-radius: 10px; color: var(--muted); }
 .back:hover { background: var(--tint); color: var(--fg); }
-.tools { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; margin-left: 8px; }
+.tools { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; margin-left: 8px; }
 @media (max-width: 1500px) { .page-bar { padding: 0 24px; } }
 @media (max-width: 760px) {
   .page-bar { position: relative; height: auto; padding: 0; background: none; border: 0; }

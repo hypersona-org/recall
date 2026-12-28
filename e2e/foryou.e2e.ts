@@ -17,7 +17,8 @@ const written = (page: Page) => page.evaluate(() => (window as unknown as { boar
 const hide = (page: Page) => page.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
 /** The bar at the bottom of a phone. */
 const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Recall' }).filter({ hasText: 'More' })
-const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+/** A phone makes innerWidth as wide as the page, so compare with the window the test asked for. */
+const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 
 test.describe('For you', () => {
   test('lists what holds up other work first, and opens a question on a page of its own', async ({ page }) => {
