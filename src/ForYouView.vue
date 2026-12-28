@@ -13,10 +13,22 @@ import { colour, column, isToday, moment, type Board } from './store'
 const props = defineProps<{ board: Board, askKey?: string }>()
 const rows = props.board.rows
 const items = computed(() => inOrder(props.board.waiting.value, rows.tasks.value))
-const at = computed(() => Math.max(0, items.value.findIndex((i) => i.ask.key === props.askKey)))
+/** The open question stays open until the person answers it or picks another one, so nothing they type or press lands on
+ * a question they have not read: a new one can go before it in the list, and another device can answer this one. */
+const shown = ref(props.askKey)
+const at = computed(() => items.value.findIndex((i) => i.ask.key === shown.value))
 const now = computed(() => items.value[at.value])
-/** Whether the address names a question that waits: then a phone shows that one, and otherwise the list. */
-const named = computed(() => !!props.askKey && now.value?.ask.key === props.askKey)
+watch(() => props.askKey, (key) => { if (key || !now.value) shown.value = key ?? items.value[0]?.ask.key })
+watch(items, ([first]) => { shown.value ??= first?.ask.key }, { immediate: true })
+/** A phone shows the question that the address names, and otherwise the list. */
+const named = computed(() => !!props.askKey)
+/** The question that was open and does not wait any more, with the answer it got. */
+const gone = computed(() => {
+  if (now.value || !shown.value || props.board.loaded.value === 'opening') return undefined
+  const answer = [...rows.answers.value.map((a) => a.data), ...props.board.answering.held.value].find((a) => a.ask === shown.value)?.text
+  const ask = rows.asks.value.find((a) => a.key === shown.value)
+  return { title: ask && title(ask.data.question), answer }
+})
 const groups = computed(() => {
   const first = items.value.filter((i) => i.holds.length)
   const rest = items.value.filter((i) => !i.holds.length)
@@ -32,12 +44,17 @@ const under = (item: typeof items.value[number]) => [projectOf(item.ask.data.tas
 const title = (question: string) => splitQuestion(question).title
 
 const page = ref<HTMLElement>()
-async function give(answer: Held) {
-  const next = beside(1) ?? beside(-1)
-  props.board.answering.give(answer)
-  location.replace(link(next))
+/** Opens another question in the place of this one, so the way back does not lead to one that is over. */
+async function show(key?: string) {
+  shown.value = key
+  location.replace(link(key))
   await nextTick()
   page.value?.querySelector<HTMLElement>('.question h1')?.focus({ preventScroll: true })
+}
+function give(answer: Held) {
+  const next = beside(1) ?? beside(-1)
+  props.board.answering.give(answer)
+  void show(next)
 }
 watch(() => now.value?.ask.key, () => page.value?.querySelector('.main .scroll')?.scrollTo(0, 0))
 
@@ -91,6 +108,14 @@ const openTask = computed(() => rows.tasks.value.find((t) => opened.value !== un
         </Question>
       </div>
     </section>
+    <section v-else-if="gone" class="main" aria-label="Question">
+      <header><a class="step up" href="#/you" aria-label="All questions"><Icon name="back" /></a><span class="grow small">Question</span></header>
+      <div class="nothing" role="status">
+        <h1>{{ gone.answer === undefined ? 'This question does not wait any more' : 'This question has its answer' }}</h1>
+        <p v-if="gone.title">{{ gone.title }}<template v-if="gone.answer !== undefined"><br />You: {{ gone.answer }}</template></p>
+        <a class="ghost" :href="link(items[0]?.ask.key)" @click.prevent="show(items[0]?.ask.key)">{{ items.length ? 'Go to the next question' : 'Back to For you' }}</a>
+      </div>
+    </section>
     <section v-else class="main nothing">
       <p v-if="board.loaded.value === 'opening'" role="status">Opening your board…</p>
       <div v-else>
@@ -138,7 +163,7 @@ a.item:hover { background: #fbfafd; }
 .step[aria-disabled] { opacity: 0.35; pointer-events: none; }
 .up { display: none; }
 .under { display: none; margin-top: 36px; }
-.nothing { align-items: center; justify-content: center; text-align: center; padding: 24px; }
+.nothing { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; overflow-wrap: anywhere; }
 .nothing h1 { font: 600 28px/36px var(--sans); letter-spacing: -0.022em; margin: 0; }
 .nothing p { margin: 8px auto 24px; max-width: 44ch; color: var(--muted); }
 .nothing .ghost { height: 40px; border-radius: 10px; padding: 0 16px; font-weight: 600; text-decoration: none; }

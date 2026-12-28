@@ -1,6 +1,7 @@
 // The person's answers, held for a few seconds before they are written. Agents act on an answer as soon as they read it,
 // so nothing is stored while the person can still take it back.
 import { shallowRef, type ShallowRef } from 'vue'
+import type { Notes } from './notes'
 
 /** How long an answer can be taken back. */
 export const UNDO_MS = 8000
@@ -23,29 +24,34 @@ export interface Answering {
   settle(): void
 }
 
-export function answering(write: (ask: string, text: string) => void, wait = UNDO_MS): Answering {
+/** `write` resolves once the answer is safe without its note. */
+export function answering(write: (answer: Held) => Promise<unknown>, notes: Pick<Notes, 'keep' | 'drop'>, wait = UNDO_MS): Answering {
   const held = shallowRef<Held[]>([])
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
-  const drop = (ask: string) => {
+  const release = (ask: string) => {
     clearTimeout(timers.get(ask))
     timers.delete(ask)
     held.value = held.value.filter((one) => one.ask !== ask)
   }
   const finish = (one: Held) => {
     // Written first, so the question does not come back on the screen for a moment.
-    write(one.ask, one.text)
-    drop(one.ask)
+    void write(one).then(() => notes.drop(one.ask))
+    release(one.ask)
   }
   return {
     held,
     give(answer) {
       if (timers.has(answer.ask)) return
+      notes.keep(answer)
       timers.set(answer.ask, setTimeout(() => finish(answer), wait))
       held.value = [...held.value, answer]
     },
     undo() {
       const last = held.value.at(-1)
-      if (last) drop(last.ask)
+      if (last) {
+        notes.drop(last.ask)
+        release(last.ask)
+      }
       return last
     },
     settle() { held.value.forEach(finish) },

@@ -2,7 +2,8 @@
 // (vite.config.ts); the built app never contains it. `?board=busy` opens a small board, `?board=empty` one with
 // nothing on it, `?board=slow` an empty one that is never read, `?board=sorted` one whose tasks have numbers, priorities,
 // labels and cycles, `?board=refused` the same one under an approval that leaves out labels, cycles and numbers,
-// `?board=crowded` one task with many labels and a long comment, and `?board=asking` the sorted one with questions.
+// `?board=crowded` one task with many labels and a long comment, `?board=asking` the sorted one with questions, and
+// `?board=kept` the same one on a device that keeps the answers for the next page, a moment after they are written.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
 
 const BOARD = new URLSearchParams(location.search).get('board')
@@ -79,7 +80,7 @@ const ASKING: Record<string, Record<string, unknown>[]> = {
     { text: 'Send it to every customer today.', task: address('Task/2'), dateCreated: ago(100), from: 'you' },
   ],
 }
-const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING }
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, kept: ASKING }
 /** What Hypersona answers for a kind the approval leaves out. */
 const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 
@@ -96,6 +97,8 @@ function memory<T>(name: string): Synced<T> {
     return row
   }
   if (!refused(name)) BOARDS[BOARD ?? '']?.[name]?.forEach((data) => add(data as T))
+  const kept = BOARD === 'kept' && name === 'Answer' ? JSON.parse(localStorage.getItem('kept') ?? '[]') as T[] : []
+  kept.forEach(add)
   return {
     rows: {
       get toArray() { return [...rows.values()] },
@@ -105,7 +108,12 @@ function memory<T>(name: string): Synced<T> {
     ready: BOARD === 'slow' ? new Promise(() => {}) : refused(name) ? Promise.reject(Object.assign(new Error('Not found'), { status: 404 })) : Promise.resolve(),
     fresh: true,
     live: true,
-    insert: add,
+    insert(data: T) {
+      const row = add(data)
+      if (BOARD === 'kept' && name === 'Answer') setTimeout(() => { kept.push(data); localStorage.setItem('kept', JSON.stringify(kept)) }, 50)
+      return row
+    },
+    refresh: () => Promise.resolve(),
     update(key: string, patch: Partial<T>) {
       const row = rows.get(key)
       if (!row) return

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shownLink } from './links'
+import { lastPart, shownLink } from './links'
 
 const read = (address: string, given?: string) => { const link = shownLink(address, given); return link && [link.kind, link.name, link.where] }
 
@@ -18,6 +18,7 @@ describe('shownLink', () => {
     ['https://claude.ai/code/project/chan_1?thread=2', ['chat', 'Conversation', 'claude.ai']],
     ['https://claude.ai/code/session_1', ['chat', 'Coding session', 'claude.ai']],
     ['https://example.org/a/b/', ['page', 'example.org/a/b', '']],
+    ['https://github.com/a/b/constructor/1', ['github', 'a/b', 'GitHub']],
   ])('names %s', (address, expected) => { expect(read(address)).toEqual(expected) })
 
   it('takes the name the writer gave, and still says where the link goes', () => {
@@ -27,6 +28,15 @@ describe('shownLink', () => {
   it('does not take another host for a site it knows', () => {
     expect(read('https://figma.com.example.org/design/KEY/Plan')).toEqual(['page', 'figma.com.example.org/design/KEY/Plan', ''])
     expect(read('https://constructor/a')).toEqual(['page', 'constructor/a', ''])
+  })
+  it('says the host on its own when it is too long to be read in the name', () => {
+    const host = 'accounts.google.com.login-login.example.net'
+    expect(read(`https://${host}/x`)).toEqual(['page', `${host}/x`, host])
+  })
+  it('takes what an address ends with, also with a stray % sign', () => {
+    expect(lastPart('https://pod.example/r/Meeting%20notes')).toBe('Meeting notes')
+    expect(lastPart('https://pod.example/r/50%')).toBe('50%')
+    expect(lastPart('https://pod.example/')).toBe('https://pod.example/')
   })
   it('has no link for an address the screens may not open', () => {
     expect(shownLink('javascript:alert(1)')).toBeUndefined()

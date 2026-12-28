@@ -38,7 +38,7 @@ const making = ref<Making>()
 const newOpen = ref(false)
 const personaOpen = ref(false)
 const make = (what: Making) => { making.value = what; newOpen.value = false }
-const go = async (options: { persona?: 'ask', review?: boolean }) => { location.href = (await session.start(options)).href }
+const go = async (options: { persona?: 'ask', review?: boolean }) => { await board.value?.leave(); location.href = (await session.start(options)).href }
 /** A question the person takes back opens again, where they answer them one by one. */
 const undone = (ask: string) => { if (page.value === 'you') location.replace(`#/you/${encodeURIComponent(ask)}`) }
 const disconnect = async () => {

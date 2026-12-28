@@ -5,11 +5,15 @@ import { safeLink } from './text'
 export type LinkKind = 'figma' | 'linear' | 'github' | 'chat' | 'page'
 export interface ShownLink { href: string, kind: LinkKind, name: string, where: string }
 
+/** A part of an address as people write it. One with a stray % sign stays as it is. */
+export function decoded(part: string): string {
+  try { return decodeURIComponent(part) } catch { return part }
+}
+/** What an address ends with, such as the name of a file. */
+export const lastPart = (address: string) => decoded(new URL(address).pathname.split('/').filter(Boolean).at(-1) ?? address)
 /** The words in a part of an address, such as `launch-posts`. */
 function words(part: string | undefined): string {
-  let text = part ?? ''
-  try { text = decodeURIComponent(text) } catch { /* a stray % sign: as it is */ }
-  text = text.replace(/[-_+\s]+/g, ' ').trim()
+  const text = decoded(part ?? '').replace(/[-_+\s]+/g, ' ').trim()
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 /** A name without the id that some addresses end with. */
@@ -24,7 +28,7 @@ const SITES: Record<string, (path: string[]) => Read> = {
   },
   'github.com': ([owner, repository, what, id, tag]) => {
     const names: Record<string, string> = { pull: `Pull request ${id}`, issues: `Issue ${id}`, releases: tag ? `Release ${words(tag)}` : 'Releases' }
-    const known = what && (id || what === 'releases') ? names[what] : undefined
+    const known = what && (id || what === 'releases') && Object.hasOwn(names, what) ? names[what] : undefined
     const whole = [owner, repository].filter(Boolean).join('/')
     return { kind: 'github', name: known ?? (whole || 'GitHub'), where: known && repository ? `GitHub · ${repository}` : 'GitHub' }
   },
@@ -33,6 +37,8 @@ const SITES: Record<string, (path: string[]) => Read> = {
     : { kind: 'page', name: 'Page', where: 'claude.ai' }),
 }
 
+/** A longer host may not fit in the name, and its end says whose site it is. */
+const LONG = 28
 /** A link as a row shows it, or nothing for an address the screens may not open. */
 export function shownLink(address: string, given?: string): ShownLink | undefined {
   const href = safeLink(address)
@@ -42,6 +48,6 @@ export function shownLink(address: string, given?: string): ShownLink | undefine
   const { hostname, pathname } = new URL(href)
   const host = hostname.replace(/^www\./, '')
   const read = Object.hasOwn(SITES, host) ? SITES[host]!(pathname.split('/').filter(Boolean)) : undefined
-  if (!read) return { href, kind: 'page', name: title ?? `${host}${pathname.replace(/\/$/, '')}`, where: given ? host : '' }
+  if (!read) return { href, kind: 'page', name: title ?? `${host}${pathname.replace(/\/$/, '')}`, where: given || host.length > LONG ? host : '' }
   return { href, kind: read.kind, name: title ?? read.name, where: read.where }
 }

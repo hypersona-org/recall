@@ -1,12 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { UNDO_MS, answerText, answering } from './answering'
+import { UNDO_MS, answerText, answering, type Held } from './answering'
 
 const answer = (ask: string, text = 'Yes') => ({ ask, text, typed: '' })
 
 describe('answering', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
-  const start = () => { const written: string[] = []; return { written, box: answering((ask, text) => written.push(`${ask}: ${text}`)) } }
+  const start = () => {
+    const written: string[] = []
+    const noted = new Set<string>()
+    const notes = { keep: (one: Held) => { noted.add(one.ask) }, drop: (ask: string) => { noted.delete(ask) } }
+    let stored = () => {}
+    const box = answering(({ ask, text }) => { written.push(`${ask}: ${text}`); return new Promise<void>((resolve) => { stored = resolve }) }, notes)
+    return { written, noted, box, stored: () => stored() }
+  }
 
   it('writes an answer only when the time to take it back is over', () => {
     const { written, box } = start()
@@ -54,6 +61,21 @@ describe('answering', () => {
     expect(written).toEqual(['a: Yes', 'b: No'])
     vi.runAllTimers()
     expect(written).toHaveLength(2)
+  })
+
+  it('notes an answer on the device until it is stored or taken back', async () => {
+    const { noted, box, stored } = start()
+    box.give(answer('a'))
+    expect([...noted]).toEqual(['a'])
+    box.undo()
+    expect([...noted]).toEqual([])
+    box.give(answer('b'))
+    box.settle()
+    await vi.runAllTimersAsync()
+    expect([...noted]).toEqual(['b'])
+    stored()
+    await vi.runAllTimersAsync()
+    expect([...noted]).toEqual([])
   })
 })
 

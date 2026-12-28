@@ -13,6 +13,8 @@ const press = (page: Page, option: string) => question(page).getByRole('button',
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' })
 /** The answers written to Hypersona since the page opened. */
 const written = (page: Page) => page.evaluate(() => (window as unknown as { board: { Answer: { rows: { toArray: { data: { ask: string, text: string } }[] } } } }).board.Answer.rows.toArray.slice(1).map(({ data }) => [data.ask, data.text]))
+/** Hides the page, as another tab or app does. */
+const hide = (page: Page) => page.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
 test.describe('For you', () => {
@@ -97,12 +99,12 @@ test.describe('For you', () => {
     await expect.poll(() => written(page)).toEqual([[address('Ask/3'), 'only on weekdays']])
   })
 
-  test('writes an answer at once when the page is left', async ({ page }) => {
+  test('writes an answer when the person goes to another tab or app', async ({ page }) => {
     await page.goto(LATE)
     await press(page, 'Not now')
     expect(await written(page)).toEqual([])
-    await page.evaluate(() => dispatchEvent(new Event('pagehide')))
-    expect(await written(page)).toEqual([[address('Ask/3'), 'Not now']])
+    await hide(page)
+    await expect.poll(() => written(page), { timeout: 3000 }).toEqual([[address('Ask/3'), 'Not now']])
     await expect(undo(page)).toHaveCount(0)
   })
 
@@ -111,7 +113,9 @@ test.describe('For you', () => {
     for (let left = 4; left > 0; left--) {
       await page.getByRole('region', { name: 'Questions' }).locator('.item').first().tap()
       await question(page).locator('.option').first().click()
-      await page.evaluate(() => { dispatchEvent(new Event('pagehide')); location.hash = '#/you' })
+      await hide(page)
+      await expect(undo(page)).toHaveCount(0)
+      await page.evaluate(() => { location.hash = '#/you' })
     }
     await expect(page.getByRole('heading', { name: 'Nothing waits for you' })).toBeVisible()
     await expect(page.locator('.item')).toHaveCount(4)
@@ -135,6 +139,120 @@ test.describe('For you', () => {
     await page.clock.fastForward(8100)
     await expect.poll(() => written(page)).toEqual([[address('Ask/3'), 'Seven days is good']])
   })
+
+  test.describe('on a device that keeps the answers a moment later', () => {
+    const KEPT = LATE.replace('asking', 'kept')
+
+    test('writes an answer that was held when the page was loaded again, once', async ({ page }) => {
+      await page.goto(KEPT)
+      await note(page).fill('and at nine')
+      await press(page, 'Seven days is good')
+      await expect(undo(page)).toBeVisible()
+      await page.reload()
+      const wanted = [[address('Ask/3'), 'Seven days is good: and at nine']]
+      await expect(page.getByText('Question 1 of 3')).toBeVisible()
+      await expect.poll(() => written(page)).toEqual(wanted)
+      await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('recall.held')))).toEqual([])
+      await page.reload()
+      await expect(page.getByText('Question 1 of 3')).toBeVisible()
+      expect(await written(page)).toEqual(wanted)
+    })
+
+    for (const stored of [true, false]) {
+      test(`has an answer once when the page went while it was written, and it was ${stored ? '' : 'not '}stored`, async ({ page }) => {
+        await page.clock.install()
+        await page.goto(KEPT)
+        await press(page, 'Not now')
+        await page.clock.runFor(stored ? 8100 : 8010)
+        await page.reload()
+        await expect(page.getByText('Question 1 of 3')).toBeVisible()
+        expect(await written(page)).toHaveLength(stored ? 1 : 0)
+        await page.clock.runFor(20_000)
+        await expect.poll(() => written(page)).toEqual([[address('Ask/3'), 'Not now']])
+      })
+    }
+
+    test('does not write one that was taken back', async ({ page }) => {
+      await page.goto(KEPT)
+      await press(page, 'Not now')
+      await undo(page).tap()
+      await page.reload()
+      await expect(title(page)).toHaveText('Late invoices: may the reminder go out after seven days?')
+      expect(await written(page)).toEqual([])
+    })
+
+    test('writes an answer from another open tab when its page is closed', async ({ page, context }) => {
+      await page.goto(KEPT)
+      const other = await context.newPage()
+      await other.goto(KEPT)
+      await press(other, 'Not now')
+      await expect(undo(other)).toBeVisible()
+      expect(await written(page)).toEqual([])
+      await other.close()
+      await expect.poll(() => written(page)).toEqual([[address('Ask/3'), 'Not now']])
+      await expect(page.getByRole('heading', { name: 'This question has its answer' })).toBeVisible()
+    })
+
+    test('leaves an answer to the page that holds it, also when another one opens', async ({ page, context }) => {
+      await page.goto(KEPT)
+      await press(page, 'Not now')
+      const other = await context.newPage()
+      await other.goto(KEPT)
+      await expect(title(other)).toBeVisible()
+      await undo(page).tap()
+      await page.close()
+      await other.reload()
+      await expect(title(other)).toHaveText('Late invoices: may the reminder go out after seven days?')
+      expect(await written(other)).toEqual([])
+    })
+  })
+
+  for (const holds of [false, true]) {
+    test(`keeps the open question when a new one ${holds ? 'that holds up work ' : ''}comes in while the person types`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.goto('/?board=asking#/you')
+      const open = 'Late invoices: may the reminder go out after seven days?'
+      await expect(title(page)).toHaveText(open)
+      await note(page).pressSequentially('half a thou')
+      await page.evaluate((task) => (window as unknown as { board: { Ask: { insert(data: object): void } } }).board.Ask.insert({
+        question: 'A brand new question?', options: ['Delete everything', 'Keep it'], from: 'codex', dateCreated: new Date().toISOString(), ...(task ? { task } : {}),
+      }), holds ? address('Task/9') : '')
+      await expect(page.getByText(/^Question \d of 5$/)).toBeVisible()
+      await page.keyboard.type('ght 2 of 1')
+      await expect(title(page)).toHaveText(open)
+      await expect(note(page)).toHaveValue('half a thought 2 of 1')
+      await expect(undo(page)).toHaveCount(0)
+    })
+  }
+
+  for (const [where, size] of [['a desktop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]] as const) {
+    test(`says that the open question was answered elsewhere, on ${where}`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.goto(where === 'a phone' ? LATE : '/?board=asking#/you')
+      await note(page).pressSequentially('Thirteen of')
+      await page.evaluate((ask) => (window as unknown as { board: { Answer: { insert(data: object): void } } }).board.Answer
+        .insert({ ask, text: 'Not now', dateCreated: new Date().toISOString() }), address('Ask/3'))
+      const gone = page.getByRole('heading', { name: 'This question has its answer' })
+      await expect(gone).toBeVisible()
+      await expect(question(page)).toContainText('You: Not now')
+      await page.keyboard.type(' 2')
+      expect(await written(page)).toHaveLength(1)
+      // The tab bar makes room for a question, and comes back with the list.
+      if (where === 'a phone') await expect(page.locator('.tabs')).not.toBeInViewport()
+      await page.getByRole('link', { name: 'Go to the next question' }).tap()
+      await expect(title(page)).toHaveText('May the shop name two example customers?')
+      if (where !== 'a phone') return
+      const all = page.getByRole('link', { name: 'All questions' })
+      await all.tap()
+      await expect(page.locator('.tabs')).toBeInViewport()
+      await page.goto(LATE)
+      await expect(gone).toBeVisible()
+      await expect(page.locator('.tabs')).not.toBeInViewport()
+      await all.tap()
+      await expect(page.locator('.tabs')).toBeInViewport()
+      await expect(page.getByRole('region', { name: 'Questions' })).toBeVisible()
+    })
+  }
 
   test.describe('on a desktop', () => {
     test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false })

@@ -60,7 +60,9 @@ const time = (iso: string) => (isToday(iso) ? `at ${moment(iso)}` : moment(iso))
 
 <style scoped>
 .question { font-size: 15px; line-height: 24px; }
-.who { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; }
+.who { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; overflow-wrap: anywhere; }
+.who b { min-width: 0; }
+.who .small { flex: none; }
 .who .face, li .face { width: 28px; height: 28px; }
 b { font-weight: 600; }
 .small { font-size: 13.5px; line-height: 20px; color: var(--muted); }
