@@ -5,8 +5,9 @@ import type { Answer } from './kinds/answer'
 import type { Decision } from './kinds/decision'
 import type { Project } from './kinds/project'
 import type { Run } from './kinds/run'
+import type { Task } from './kinds/task'
 import type { Traces } from './agents'
-import { inNumber, runsOn } from './foryou'
+import { inNumber } from './foryou'
 import { plainText } from './markdown'
 import { splitQuestion } from './questions'
 import { memoryText } from './text'
@@ -16,7 +17,8 @@ export interface Moment {
   key: string, sort: Sort, who: string, at: string
   /** What the person or agent did, after the name: `asked you`. */
   verb: string
-  /** What it was about, and what was said. */
+  /** What it was about, and what was said. Both are made of Markdown only when somebody reads them, for the day that is
+   * shown: a board can hold thousands. */
   title?: string, text?: string
   /** The task it was about, and the project that is in. */
   task?: string, project?: string
@@ -33,6 +35,8 @@ const SORTS: Record<Exclude<What, 'Everything'>, Sort[]> = {
 export const WHATS = ['Everything', ...Object.keys(SORTS)] as What[]
 export const passes = (moment: Moment, what: What, who?: string) => (what === 'Everything' || SORTS[what].includes(moment.sort)) && (!who || moment.who === who)
 
+/** An approval and the finished task it makes are two writes, a few seconds apart. */
+const SAME = 60_000
 /** Everything that happened, the newest first. What one act stored twice, such as a review and its comment, is one moment. */
 export function momentsOf(rows: Rows): Moment[] {
   const byKey = new Map(rows.tasks.map((task) => [task.key, task.data]))
@@ -43,37 +47,48 @@ export function momentsOf(rows: Rows): Moment[] {
   const asks = new Map(rows.asks.map((ask) => [ask.key, ask.data]))
   const comments = new Map(rows.updates.map((update) => [update.key, update.data.text]))
   const told = new Set(rows.reviews.map(({ data }) => data.comment))
-  const approved = new Set(rows.reviews.filter(({ data }) => data.verdict === 'Approved').map(({ data }) => data.task))
-  // An approval finishes the task and stands here as what the person did, so only the other finished tasks are left.
-  const done = rows.tasks.filter(({ key, data }) => data.status === 'Done' && !approved.has(key)).map(({ key, data }) => {
+  const reviewed = new Set(rows.reviews.map(({ data }) => data.run))
+  const inOrder = [...rows.runs].sort((a, b) => a.data.started.localeCompare(b.data.started))
+  const lastRun = new Map(inOrder.map((run) => [run.data.task, run]))
+  const approvals = new Map(rows.reviews.filter(({ data }) => data.verdict === 'Approved').sort((a, b) => a.data.dateCreated.localeCompare(b.data.dateCreated)).map(({ data }) => [data.task, data]))
+  const makers = new Map(inOrder.map((run) => [run.key, run.data.agent]))
+  // An approval finishes the task and stands here as what the person did. One that was taken up and finished again after
+  // it is told: it has another holder then, or a newer run. A label that it got later is no news.
+  const byApproval = (key: string, { dateModified, claimedBy }: Task) => {
+    const approval = approvals.get(key)
+    if (!approval) return false
+    const again = claimedBy !== makers.get(approval.run) || (lastRun.get(key)?.data.started ?? '') > approval.dateCreated
+    return !again || !dateModified || Date.parse(dateModified) <= Date.parse(approval.dateCreated) + SAME
+  }
+  const done = rows.tasks.filter(({ key, data }) => data.status === 'Done' && !byApproval(key, data)).map(({ key, data }) => {
     // Some lines let a result pass without a review: the run that made it says when and by whom.
-    const run = runsOn(key, rows.runs).at(-1)
-    return { key, data, run: run?.data.outcome === 'Delivered' && !rows.reviews.some((review) => review.data.run === run.key) ? run : undefined }
+    const run = lastRun.get(key)
+    return { key, data, run: run?.data.outcome === 'Delivered' && !reviewed.has(run.key) ? run : undefined }
   })
   const passed = new Set(done.map(({ run }) => run?.key))
   const said = (text: string | undefined) => (text ? plainText(text) : undefined)
   const moments: Moment[] = [
-    ...rows.asks.map(({ key, data }): Moment => ({ ...about(data.task), key, sort: 'ask', who: data.from, at: data.dateCreated, verb: 'asked you', title: splitQuestion(data.question).title, opens: key })),
+    ...rows.asks.map(({ key, data }): Moment => ({ ...about(data.task), key, sort: 'ask', who: data.from, at: data.dateCreated, verb: 'asked you', get title() { return splitQuestion(data.question).title }, opens: key })),
     ...rows.answers.map(({ key, data }): Moment => {
       const ask = asks.get(data.ask)
-      return { ...about(ask?.task), key, sort: 'answer', who: 'you', at: data.dateCreated, verb: ask ? `answered ${ask.from}` : 'answered', title: ask && splitQuestion(ask.question).title, text: said(data.text), opens: ask && data.ask }
+      return { ...about(ask?.task), key, sort: 'answer', who: 'you', at: data.dateCreated, verb: ask ? `answered ${ask.from}` : 'answered', get title() { return ask && splitQuestion(ask.question).title }, get text() { return said(data.text) }, opens: ask && data.ask }
     }),
-    ...rows.decisions.map(({ key, data }): Moment => ({ project: data.project, ...about(data.task), key, sort: 'decision', who: data.decidedBy, at: data.dateCreated, verb: 'decided', title: said(data.text), text: said(data.because) })),
+    ...rows.decisions.map(({ key, data }): Moment => ({ project: data.project, ...about(data.task), key, sort: 'decision', who: data.decidedBy, at: data.dateCreated, verb: 'decided', get title() { return said(data.text) }, get text() { return said(data.because) } })),
     ...rows.runs.filter(({ key, data }) => data.outcome !== 'Running' && !passed.has(key)).map(({ key, data }): Moment => ({
-      title: 'A task that is gone', ...about(data.task), key, who: data.agent, at: data.ended ?? data.started, text: said(data.summary),
+      title: 'A task that is gone', ...about(data.task), key, who: data.agent, at: data.ended ?? data.started, get text() { return said(data.summary) },
       ...(data.outcome === 'Failed' ? { sort: 'failed', verb: 'could not finish' } : { sort: 'result', verb: 'sent you a result' }),
     })),
     ...rows.reviews.map(({ key, data }): Moment => ({
-      title: 'A task that is gone', ...about(data.task), key, who: 'you', at: data.dateCreated, text: said(comments.get(data.comment ?? '')),
+      title: 'A task that is gone', ...about(data.task), key, who: 'you', at: data.dateCreated, get text() { return said(comments.get(data.comment ?? '')) },
       ...(data.verdict === 'Approved' ? { sort: 'approved', verb: 'approved' } : { sort: 'back', verb: 'sent back' }),
     })),
     ...rows.updates.filter(({ key }) => !told.has(key)).map(({ key, data }): Moment => ({
-      project: data.project, ...about(data.task), key, sort: 'comment', who: data.from, at: data.dateCreated, verb: data.to && data.to !== data.from ? `wrote to ${data.to}` : 'wrote', title: undefined, text: said(data.text),
+      project: data.project, ...about(data.task), key, sort: 'comment', who: data.from, at: data.dateCreated, verb: data.to && data.to !== data.from ? `wrote to ${data.to}` : 'wrote', title: undefined, get text() { return said(data.text) },
     })),
-    ...rows.memories.filter(({ data }) => data.learned).map(({ key, data }): Moment => ({ key, sort: 'memory', who: data.writer ?? 'you', at: data.learned!, verb: 'remembered', title: memoryText(data.body).title, opens: key })),
+    ...rows.memories.filter(({ data }) => data.learned).map(({ key, data }): Moment => ({ key, sort: 'memory', who: data.writer ?? 'you', at: data.learned!, verb: 'remembered', get title() { return memoryText(data.body).title }, opens: key })),
     ...rows.tasks.map(({ key, data }): Moment => ({ ...about(key), key: `${key} added`, sort: 'added', who: data.from, at: data.dateCreated, verb: data.for && data.for !== data.from ? `added a task for ${data.for}` : 'added a task' })),
     ...done.filter(({ data, run }) => run || data.dateModified)
-      .map(({ key, data, run }): Moment => ({ ...about(key), key: `${key} done`, sort: 'done', who: run?.data.agent ?? data.claimedBy ?? 'you', at: run ? run.data.ended ?? run.data.started : data.dateModified!, verb: 'finished', text: said(run?.data.summary) })),
+      .map(({ key, data, run }): Moment => ({ ...about(key), key: `${key} done`, sort: 'done', who: run?.data.agent ?? data.claimedBy ?? 'you', at: run ? run.data.ended ?? run.data.started : data.dateModified!, verb: 'finished', get text() { return said(run?.data.summary) } })),
   ]
   return moments.sort((a, b) => b.at.localeCompare(a.at))
 }
@@ -108,22 +123,26 @@ export function entriesOf(moments: Moment[]): Entry[] {
 }
 
 const DAY = 24 * 60
-/** The hours that the clock shows at least, and how many hours it can name. */
+/** The hours that the clock shows at least, how many it names at most, and how wide such a name is with some room. */
 const SPAN = 5
 const NAMED = 12
+const NAME = 50
 /** Two signs of life within this many minutes are one stretch of work. */
 const STRETCH = 60
-/** Signs closer than this part of the clock become one, with how many it stands for. */
-const NEAR = 0.028
+/** Signs closer than this become one, with how many it stands for. A sign is 28 pixels wide. */
+const NEAR = 30
+/** How wide the clock is in a large window. */
+const WIDE = 1070
 export interface Mark { key: string, sort: Sort, at: number, count: number, says: string }
 export interface Lane { who: string, bars: { from: number, to: number }[], marks: Mark[] }
 export interface Clock { hours: { hour: number, at: number }[], now?: number, lanes: Lane[] }
 
 /**
- * A day on one clock. Everything is placed as a part of its width. A bar is a run, or a stretch in which an agent gave
- * signs of life; a run without an end counts up to now on the day it began, since an agent that stopped does not say so.
+ * A day on one clock, `wide` in pixels. Everything is placed as a part of its width. A bar is a run, or a stretch in
+ * which an agent gave signs of life; a run without an end counts up to now on the day it began, since an agent that
+ * stopped does not say so.
  */
-export function clockOf(day: string, moments: Moment[], runs: Kept<Run>[], now: Date, shown: (moment: Moment) => boolean = () => true): Clock {
+export function clockOf(day: string, moments: Moment[], runs: Kept<Run>[], now: Date, shown: (moment: Moment) => boolean = () => true, wide = WIDE): Clock {
   const today = dayOf(now) === day
   const minute = (iso: string | Date) => { const at = new Date(iso); return at.getHours() * 60 + at.getMinutes() }
   const cut = (iso: string) => { const on = dayOf(new Date(iso)); return on < day ? 0 : on > day ? DAY : minute(iso) }
@@ -143,13 +162,13 @@ export function clockOf(day: string, moments: Moment[], runs: Kept<Run>[], now: 
   const to = Math.min(24, Math.max(start + SPAN, Math.ceil((Math.max(...ends, 0) + 1) / 60)))
   const from = Math.max(0, Math.min(start, to - SPAN))
   const place = (at: number) => (at - from * 60) / ((to - from) * 60)
-  const step = Math.ceil((to - from) / NAMED)
+  const step = Math.ceil((to - from) / Math.max(1, Math.min(NAMED, Math.floor(wide / NAME))))
   return {
     hours: Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => ({ hour: from + i * step, at: place((from + i * step) * 60) })),
     ...(today ? { now: place(minute(now)) } : {}),
     lanes: lanes.map(({ who, bars }) => ({
       who, bars: bars.map((bar) => ({ from: place(bar.from), to: place(bar.to) })),
-      marks: marked(moments.filter((moment) => moment.who === who && shown(moment)).reverse().map((moment) => ({ moment, at: place(minute(moment.at)) }))),
+      marks: marked(moments.filter((moment) => moment.who === who && shown(moment)).reverse().map((moment) => ({ moment, at: place(minute(moment.at)) })), NEAR / wide),
     })),
   }
 }
@@ -164,11 +183,11 @@ function joined(bars: { from: number, to: number }[]): { from: number, to: numbe
   }
   return one
 }
-function marked(signs: { moment: Moment, at: number }[]): Mark[] {
+function marked(signs: { moment: Moment, at: number }[], near: number): Mark[] {
   const marks: Mark[] = []
   for (const { moment, at } of signs) {
     const last = marks.at(-1)
-    if (last && at - last.at < NEAR) Object.assign(last, { key: moment.key, sort: moment.sort, count: last.count + 1, says: `${last.count + 1} things` })
+    if (last && at - last.at < near) Object.assign(last, { key: moment.key, sort: moment.sort, count: last.count + 1, says: `${last.count + 1} things` })
     else marks.push({ key: moment.key, sort: moment.sort, at, count: 1, says: [moment.verb, moment.title ?? moment.text].filter(Boolean).join(': ') })
   }
   return marks

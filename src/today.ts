@@ -24,7 +24,7 @@ export function plannedToday(events: Kept<Event>[], tasks: Kept<Task>[], now: Da
     })),
     ...tasks.filter(({ data }) => data.due && !isDay(data.due) && dueToday(data.due, now) && data.status !== 'Done' && data.status !== 'Dropped')
       .map(({ key, data }): Planned => ({ key, kind: 'task', title: data.name, at: data.due!, line: 'Due today' })),
-  ].sort((a, b) => a.at.localeCompare(b.at))
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
 /** The tasks due today at no hour in particular, the finished ones last. */
 export const dueAllDay = <T extends Kept<Task>>(tasks: T[], now: Date): T[] => tasks

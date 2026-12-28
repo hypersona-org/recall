@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkTargets, memoryText, moment } from './text'
+import { inUtc, linkTargets, memoryText, moment } from './text'
 
 describe('memoryText', () => {
   it('takes the title from front matter and leaves the front matter out', () => {
@@ -44,5 +44,14 @@ describe('moment', () => {
     expect(at(2026, 0, 6, 9, 5)).toBe('09:05')
     expect(at(2026, 0, 5, 23, 59)).toBe('yesterday, 23:59')
     expect(at(2025, 11, 24, 16, 10)).toBe('24 Dec, 16:10')
+  })
+})
+
+describe('inUtc', () => {
+  it('writes times with an offset as they sort, and leaves the rest', () => {
+    expect(inUtc({ dateCreated: '2026-01-06T17:09:38+01:00', started: '2026-01-06T16:29:00Z', due: '2026-01-06T00:00:00+01:00' }))
+      .toEqual({ dateCreated: '2026-01-06T16:09:38.000Z', started: '2026-01-06T16:29:00.000Z', due: '2026-01-06T00:00:00+01:00' })
+    const same = { dateCreated: '2026-01-06T16:09:38.000Z', learned: 'soon' }
+    expect(inUtc(same)).toBe(same)
   })
 })

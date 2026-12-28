@@ -52,6 +52,14 @@ describe('what happened on the board', () => {
       ['back', 'you', 'sent back', 'Task 1', 'Say how many.'], ['result', 'claude', 'sent you a result', 'Task 1', 'First try.'],
     ])
   })
+  it('tells a task that was approved and then finished again', () => {
+    const again = (more: Partial<Task>, runs = [run('r')]) => inShort(lately({ tasks: [task('1', { status: 'Done', dateModified: at('15:00'), ...more })], runs, reviews: [review('x')] }))[0]
+    expect(again({})).toEqual(['done', 'you', 'finished', 'Task 1', undefined])
+    // A label that it gets later does not finish it again.
+    expect(again({ claimedBy: 'claude' })![0]).toBe('approved')
+    expect(again({ claimedBy: 'claude', dateModified: undefined })![0]).toBe('approved')
+    expect(again({ claimedBy: 'claude' }, [run('r'), run('s', { started: at('14:00'), ended: at('14:30'), summary: 'Again.' })])).toEqual(['done', 'claude', 'finished', 'Task 1', 'Again.'])
+  })
   it('tells a task that needed no review as finished, by who did it', () => {
     const tasks = [task('1', { status: 'Done', claimedBy: 'claude', dateModified: at('15:00') }), task('2', { status: 'Done', dateModified: at('08:00') }), task('3', { status: 'Done' })]
     expect(inShort(lately({ tasks, runs: [run('r', { agent: 'night', summary: 'Tidy now.' })] }))).toEqual([
@@ -135,6 +143,13 @@ describe('the clock of a day', () => {
     expect(long.hours.map(({ hour }) => hour)).toEqual([0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22])
     expect(clockWith({ updates: signs('claude', '23:20') }, DAY, new Date(at('23:50'))).hours.map(({ hour }) => hour)).toEqual([19, 20, 21, 22, 23])
     expect(clockOf(DAY, [], [], now).hours).toHaveLength(5)
+  })
+  it('holds fewer signs and names in a small window', () => {
+    const rows = { updates: signs('claude', '08:00', '08:10', '08:20', '17:30') }
+    const [large, small] = [1070, 340].map((wide) => clockOf(DAY, lately(rows), [], new Date(at('12:00', '2026-02-11')), undefined, wide))
+    expect(large!.lanes[0]!.marks.map(({ count }) => count)).toEqual([2, 1, 1])
+    expect(small!.lanes[0]!.marks.map(({ count }) => count)).toEqual([3, 1])
+    expect([large, small].map((clock) => clock!.hours.map(({ hour }) => hour))).toEqual([[8, 9, 10, 11, 12, 13, 14, 15, 16, 17], [8, 10, 12, 14, 16]])
   })
   it('makes one sign of what would stand on each other, and leaves out what is not asked for', () => {
     const rows = { updates: signs('claude', '10:00', '10:02', '10:04'), asks: [ask('q', { dateCreated: at('10:05') })] }

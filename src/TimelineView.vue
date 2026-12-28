@@ -26,7 +26,13 @@ const ofDay = computed(() => every.value.filter((one) => dayOf(new Date(one.at))
 const what = ref<What>('Everything')
 const who = ref('')
 const entries = computed(() => entriesOf(ofDay.value.filter((one) => passes(one, what.value, who.value))))
-const oneClock = computed(() => clockOf(day.value, ofDay.value, rows.runs.value, now.value, (one) => passes(one, what.value, who.value)))
+/** How wide the clock is. What stands on it has a fixed size, so a small one holds fewer signs and names of hours. */
+const wide = ref<number>()
+const grid = ref<HTMLElement>()
+const size = new ResizeObserver(() => { wide.value = grid.value?.offsetWidth || undefined })
+watch(grid, (now, before) => { if (before) size.unobserve(before); if (now) size.observe(now) })
+onUnmounted(() => size.disconnect())
+const oneClock = computed(() => clockOf(day.value, ofDay.value, rows.runs.value, now.value, (one) => passes(one, what.value, who.value), wide.value))
 const lanes = computed(() => oneClock.value.lanes.filter((lane) => !who.value || lane.who === who.value))
 
 const name = (one: string) => (one === 'you' ? 'You' : one)
@@ -67,7 +73,7 @@ const pane = ref<HTMLElement>()
 watch(day, () => { opened.value = new Set(); pane.value?.scrollTo(0, 0) })
 /** A sign on the clock leads to its entry, also when that holds more tasks. */
 function find(key: string) {
-  const at = entries.value.findIndex((one) => one.key === key || one.tasks?.some((task) => key.startsWith(`${task.key} `)))
+  const at = entries.value.findIndex((one) => one.key === key || one.tasks?.some((task) => key === `${task.key} ${one.sort}`))
   const entry = list.value?.children[at] as HTMLElement | undefined
   entry?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   entry?.focus({ preventScroll: true })
@@ -92,10 +98,10 @@ function find(key: string) {
       </div>
 
       <div ref="pane" class="scroll">
-        <div v-if="ofDay.length" class="page">
+        <div v-if="ofDay.length || lanes.length" class="page">
           <!-- The list below says the same in words, and in the same order. -->
           <div v-if="lanes.length" class="clock" aria-hidden="true">
-            <div class="grid"><i v-for="h in oneClock.hours" :key="h.hour" :style="{ left: `${h.at * 100}%` }"></i><i v-if="oneClock.now !== undefined" class="now" :style="{ left: `${oneClock.now * 100}%` }"></i></div>
+            <div ref="grid" class="grid"><i v-for="h in oneClock.hours" :key="h.hour" :style="{ left: `${h.at * 100}%` }"></i><i v-if="oneClock.now !== undefined" class="now" :style="{ left: `${oneClock.now * 100}%` }"></i></div>
             <div v-for="lane in lanes" :key="lane.who" class="lane">
               <span class="name"><span v-if="lane.who === 'you'" class="initial">{{ board.name[0]?.toUpperCase() }}</span><span v-else class="face" :style="{ background: colour(lane.who) }"></span><span class="cut">{{ name(lane.who) }}</span></span>
               <div class="track">
@@ -129,6 +135,8 @@ function find(key: string) {
               </div>
             </li>
           </ol>
+          <!-- An agent can be at work all day before it writes anything. -->
+          <div v-else-if="!ofDay.length" class="none"><h2>{{ day === today ? 'Nothing to read yet today' : 'Nothing else happened on this day' }}</h2></div>
           <div v-else class="none"><h2>Nothing like that on this day</h2><button class="ghost" type="button" @click="showAll">Show everything</button></div>
           <a v-if="beside.before" class="ghost earlier" :href="link(beside.before)"><Icon name="back" :size="16" />{{ inWords(beside.before) }}</a>
         </div>

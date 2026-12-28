@@ -27,6 +27,7 @@ import { lastPart } from './links'
 import { notesIn } from './notes'
 import { numberer, numberingOf, takeNumber } from './numbers'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
+import { inUtc } from './text'
 
 export type { Answer, Ask, Cycle, Decision, Event, Label, Line, LineReview, Project, Review, Run, Task, Update }
 export type Memory = FileData<MemoryDetails>
@@ -188,18 +189,19 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     }
     const refresh = () => {
       rows.value = (synced.rows.toArray as Row<T>[]).map((row) => {
-        const held = row.data as Record<string, unknown>
+        const data = inUtc(row.data as object)
+        const held = data as Record<string, unknown>
         const changed: Record<string, unknown> = {}
         for (const name of names) {
           const value = now(name, held[name])
           if (JSON.stringify(value) !== JSON.stringify(held[name])) changed[name] = value
         }
-        if (Object.keys(changed).length === 0) return row
+        if (Object.keys(changed).length === 0) return data === row.data ? row : { ...row, data: data as T }
         const settled = Object.values(changed).flat().every((value) => typeof value !== 'string' || !value.startsWith('urn:uuid:'))
         if (writes && settled && row.resource !== undefined && synced.status(row.key) === 'synced') {
           queueMicrotask(() => synced.update(row.key, changed as Partial<T>))
         }
-        return { ...row, data: { ...row.data, ...changed } }
+        return { ...row, data: { ...data as T, ...changed } }
       })
     }
     refreshers.push(refresh)
@@ -440,7 +442,8 @@ function review(board: Board, task: Row<Task>, one: Held, left: NonNullable<Retu
   const now = new Date().toISOString()
   const result = safeLink(run?.data.link)
   board.tasks.update(task.key, one.verdict === 'Approved'
-    ? { status: 'Done', dateModified: now, ...(result ? { result } : {}) }
+    // Finished when the person approved it, also when a later page writes it.
+    ? { status: 'Done', dateModified: at, ...(result ? { result } : {}) }
     : { status: agent ? 'Claimed' : 'Open', ...(agent ? { claimedBy: agent } : {}), dateModified: now })
 }
 
