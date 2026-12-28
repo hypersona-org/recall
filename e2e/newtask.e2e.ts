@@ -6,8 +6,8 @@ const made = (page: Page) => page.evaluate(() => (window as unknown as Kept).boa
 const form = (page: Page) => page.getByRole('dialog', { name: 'New task' })
 async function open(page: Page, board = 'sorted') {
   await page.goto(`/?board=${board}#/tasks`)
-  await page.getByRole('button', { name: '＋ New' }).click()
-  await page.getByRole('menuitem', { name: /^✓ ?Task/ }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Task/ }).click()
   await expect(form(page)).toBeVisible()
 }
 async function choose(page: Page, chip: string | RegExp, option: string) {
@@ -113,16 +113,16 @@ test('keeps its buttons inside the form with a long description and many labels'
 })
 
 test('leaves the page where it was when it opens far down', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 640 })
+  await page.setViewportSize({ width: 1280, height: 400 })
   await page.goto('/?board=sorted#/tasks')
   await expect(page.getByText('HYP-214').filter({ visible: true }).first()).toBeVisible()
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
   // Pressed from a script: a tap would first scroll to the button.
-  await page.getByRole('button', { name: '＋ New' }).evaluate((button: HTMLElement) => button.click())
+  await page.getByRole('button', { name: 'New', exact: true }).evaluate((button: HTMLElement) => button.click())
   await page.waitForTimeout(300)
   const before = await page.evaluate(() => scrollY)
   expect(before).toBeGreaterThan(500)
-  await page.getByRole('menuitem', { name: /^✓ ?Task/ }).evaluate((item: HTMLElement) => item.click())
+  await page.getByRole('menuitem', { name: /^Task/ }).evaluate((item: HTMLElement) => item.click())
   await expect(form(page)).toBeInViewport()
   expect(await page.evaluate(() => scrollY)).toBe(before)
 })

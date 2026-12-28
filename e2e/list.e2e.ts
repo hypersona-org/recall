@@ -157,7 +157,7 @@ test.describe('the task list', () => {
       await expect(filter(page).getByRole('button', { name: 'Cycle 30' })).toBeVisible()
     })
 
-    for (const width of [770, 820, 1024, 1110, 1290, 1310, 1440]) {
+    for (const width of [770, 820, 1010, 1110, 1290, 1310, 1440, 1510]) {
       test(`leaves room for a name beside many labels at ${width} pixels`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto('/?board=crowded#/tasks')
@@ -165,7 +165,7 @@ test.describe('the task list', () => {
         expect((await page.locator('.what').boundingBox())!.width).toBeGreaterThan(280)
         await fits(page)
         // The top bar keeps on one line.
-        const button = page.getByRole('button', { name: '＋ New' })
+        const button = page.getByRole('button', { name: 'New', exact: true })
         expect(await button.evaluate((e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth)).toBe(true)
       })
 

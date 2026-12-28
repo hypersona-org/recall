@@ -34,7 +34,7 @@ const give = (text: string) => props.board.answering.give({ ask: props.ask.key, 
 </template>
 
 <style scoped>
-.who { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; font-size: 13px; }
+.who { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; font-size: 13.5px; }
 .name { color: var(--fg); font-weight: 500; }
 .title { display: block; margin-top: 8px; font-size: 15px; line-height: 1.5; font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
 .title:hover { text-decoration: underline; text-underline-offset: 3px; }

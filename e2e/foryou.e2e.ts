@@ -15,6 +15,8 @@ const undo = (page: Page) => page.getByRole('button', { name: 'Undo' })
 const written = (page: Page) => page.evaluate(() => (window as unknown as { board: { Answer: { rows: { toArray: { data: { ask: string, text: string } }[] } } } }).board.Answer.rows.toArray.slice(1).map(({ data }) => [data.ask, data.text]))
 /** Hides the page, as another tab or app does. */
 const hide = (page: Page) => page.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
+/** The bar at the bottom of a phone. */
+const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Recall' }).filter({ hasText: 'More' })
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
 test.describe('For you', () => {
@@ -238,18 +240,18 @@ test.describe('For you', () => {
       await page.keyboard.type(' 2')
       expect(await written(page)).toHaveLength(1)
       // The tab bar makes room for a question, and comes back with the list.
-      if (where === 'a phone') await expect(page.locator('.tabs')).not.toBeInViewport()
+      if (where === 'a phone') await expect(tabBar(page)).not.toBeInViewport()
       await page.getByRole('link', { name: 'Go to the next question' }).tap()
       await expect(title(page)).toHaveText('May the shop name two example customers?')
       if (where !== 'a phone') return
       const all = page.getByRole('link', { name: 'All questions' })
       await all.tap()
-      await expect(page.locator('.tabs')).toBeInViewport()
+      await expect(tabBar(page)).toBeInViewport()
       await page.goto(LATE)
       await expect(gone).toBeVisible()
-      await expect(page.locator('.tabs')).not.toBeInViewport()
+      await expect(tabBar(page)).not.toBeInViewport()
       await all.tap()
-      await expect(page.locator('.tabs')).toBeInViewport()
+      await expect(tabBar(page)).toBeInViewport()
       await expect(page.getByRole('region', { name: 'Questions' })).toBeVisible()
     })
   }
@@ -287,11 +289,6 @@ test.describe('For you', () => {
         await expect(title(page)).toBeVisible()
         await expect(page.getByText('Invoices app').filter({ visible: true }).last()).toBeVisible()
         await fits(page)
-        // The bar at the top keeps every name on one line, and the New button inside it.
-        const bar = (await page.locator('.bar').boundingBox())!
-        for (const link of await page.locator('.bar .nav a').all()) expect((await link.boundingBox())!.height).toBeLessThan(34)
-        const add = (await page.locator('.bar').getByRole('button', { name: /New/ }).first().boundingBox())!
-        expect(add.x + add.width).toBeLessThanOrEqual(bar.x + bar.width - 8)
         await expect(note(page)).toBeInViewport()
       })
     }

@@ -4,8 +4,8 @@ import type { ConnectErrorDetail } from '@hypersona-org/sdk/connect'
 import { FEATURES, ROWS, SHOT, STEPS } from './content'
 import hypersonaGlyph from './hypersona-glyph.svg'
 
-// The page before Connect, built like the Folio and Chronicle pages and kept in Recall's own look: the glass top bar,
-// the serif headline and the soft glow. The picture in the middle is the built app and the consent card Hypersona
+// The page before Connect, built like the Folio and Chronicle pages and kept in Recall's own look: a glass top bar,
+// the serif headline and a soft glow. The picture in the middle is the built app and the consent card Hypersona
 // shows, drawn here and stored nowhere.
 const props = defineProps<{ session: unknown, note: string }>()
 const emit = defineEmits<{ failed: [note: string] }>()
@@ -31,8 +31,8 @@ const OTHERS: [string, string][] = [
 </script>
 
 <template>
-  <div class="so">
-    <header class="bar so-bar">
+  <div class="so-page"><div class="so-glow" aria-hidden="true"></div><div class="so">
+    <header class="so-bar">
       <span class="brand"><img :src="ICON" alt="" />Recall</span>
       <a class="so-code" :href="SOURCE" target="_blank" rel="noopener">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z" /></svg>
@@ -116,12 +116,22 @@ const OTHERS: [string, string][] = [
         <span class="so-made-where"><a class="so-hypersona" href="https://hypersona.org/" target="_blank" rel="noopener"><img :src="hypersonaGlyph" alt="" width="28" height="21" />Hypersona</a><span>· hosted in the EU</span></span>
       </p>
     </footer>
-  </div>
+  </div></div>
 </template>
 
 <style scoped>
-.so { position: relative; }
-.so-bar { position: relative; top: 0; grid-template-columns: 1fr auto; }
+.so-page { --bg: #f8f7fa; --fg: #171329; --muted: #6b667d; --soft: #f1eff6; --line: #e4e1ec; --glass: rgb(255 255 255 / 0.72);
+  position: relative; min-height: 100dvh; background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.45; word-spacing: normal; }
+.so-glow { position: absolute; inset: 60px 0 auto; height: 260px; pointer-events: none;
+  background: radial-gradient(40% 70% at 12% 50%, rgb(255 143 133 / 0.35), transparent 70%),
+    radial-gradient(40% 80% at 45% 40%, rgb(173 120 255 / 0.28), transparent 70%),
+    radial-gradient(35% 70% at 85% 45%, rgb(102 158 255 / 0.30), transparent 70%); filter: blur(10px); }
+.so { position: relative; max-width: 1400px; margin: 0 auto; padding: 20px 40px 120px; }
+.so-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; height: 56px; padding: 0 16px; border-radius: 20px; background: var(--glass); border: 1px solid rgb(255 255 255 / 0.9);
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 8px 30px rgb(23 19 41 / 0.06); }
+.brand img { width: 30px; height: 30px; }
+.card { border-radius: 20px; }
+h2 { letter-spacing: 0; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; }
 .brand.small { font-size: 15px; }
 .brand.small img { width: 24px; height: 24px; }
@@ -130,7 +140,7 @@ const OTHERS: [string, string][] = [
 
 /* Hero */
 .so-hero { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 80px 24px 56px; text-align: center; }
-.eyebrow { padding: 4px 12px 4px 4px; box-shadow: 0 1px 3px rgb(23 19 41 / 0.06); }
+.eyebrow { display: inline-flex; gap: 8px; align-items: center; background: var(--card); border-radius: 999px; font-size: 12.5px; padding: 4px 12px 4px 4px; box-shadow: 0 1px 3px rgb(23 19 41 / 0.06); }
 .so-new { padding: 2px 8px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: 11.5px; font-weight: 600; }
 .so-title { margin: 0; max-width: 900px; font: 400 84px/0.98 var(--serif); letter-spacing: -0.025em; text-wrap: balance; }
 .so-mark { position: relative; display: inline-block; isolation: isolate; white-space: nowrap; font-style: italic; }
@@ -178,7 +188,7 @@ const OTHERS: [string, string][] = [
 
 .so-agent { position: absolute; top: 420px; right: 48px; display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 16px 10px 14px;
   border-radius: 999px; background: var(--primary); color: var(--on-primary); box-shadow: 0 10px 24px rgb(23 19 41 / 0.22); font-size: 13px; white-space: nowrap; }
-.so-agent .mono { font-size: 12px; opacity: 0.85; }
+.so-agent .mono { font-family: var(--mono); font-size: 12px; opacity: 0.85; }
 .so-agent i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff8f85; }
 
 /* What it does */
@@ -214,6 +224,8 @@ const OTHERS: [string, string][] = [
 }
 
 @media (max-width: 760px) {
+  .so { padding: calc(env(safe-area-inset-top) + 12px) 16px 120px; }
+  .so-bar { height: 52px; }
   .so-hero { gap: 18px; padding: 40px 4px 32px; }
   .eyebrow { font-size: 12px; }
   .so-title { font-size: 50px; }

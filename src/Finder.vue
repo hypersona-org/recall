@@ -2,8 +2,11 @@
 // The bar above the tasks: the three views, the search and the filters. The filters open beside their button, and as a
 // sheet from the bottom on a phone.
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import Icon from './Icon.vue'
+import PageBar from './PageBar.vue'
 import Priority from './Priority.vue'
 import { FACETS, PRIORITIES, cyclesAround, noFilters, picked, whoHas, type Facet, type Filters } from './find'
+import TaskViews from './TaskViews.vue'
 import type { TaskPriority } from './kinds/task'
 import { COLUMNS, colour, tone, type Board } from './store'
 
@@ -80,20 +83,18 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 </script>
 
 <template>
-  <div class="finder">
-    <nav class="segment" aria-label="View">
-      <a href="#/projects">Projects</a>
-      <a href="#/tasks" :aria-current="view === 'tasks' ? 'page' : undefined">List</a>
-      <a href="#/board" :aria-current="view === 'board' ? 'page' : undefined">Board</a>
-    </nav>
+  <PageBar title="Tasks">
+    <div class="finder">
+    <TaskViews :now="view" />
     <label class="search">
-      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.6" /><path d="M10.5 10.5L14 14" /></svg>
+      <Icon name="search" :size="16" />
       <input v-model="words" type="search" placeholder="Search tasks and comments" aria-label="Search tasks and comments" />
       <button v-if="words" type="button" class="x" aria-label="Clear the search" @click="words = ''">✕</button>
     </label>
+    <span class="grow"></span><span class="count">{{ count }} {{ count === 1 ? 'task' : 'tasks' }}</span>
     <div class="anchor">
       <button ref="button" type="button" class="ghost filter" :aria-label="chosen ? `Filter, ${chosen} picked` : 'Filter'" aria-haspopup="dialog" :aria-expanded="open" @click="open ? close() : show()">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4.5h12M4.5 8h7M7 11.5h2" /></svg>
+        <Icon name="filter" :size="16" />
         <span class="word">Filter</span><b v-if="chosen">{{ chosen }}</b>
       </button>
       <Teleport to="body" :disabled="!phone">
@@ -119,7 +120,8 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
       </Teleport>
     </div>
     <button v-if="view === 'tasks'" ref="selectButton" type="button" class="ghost select" @click="selecting = !selecting">{{ selecting ? 'Cancel' : 'Select' }}</button>
-  </div>
+    </div>
+  </PageBar>
   <div v-if="applied.length" class="applied">
     <button v-for="a in applied" :key="a.facet + a.value" type="button" :aria-label="`Remove ${a.of} ${a.name}`" @click="toggle(a.facet, a.value)"><span>{{ a.of }}</span>{{ a.name }}<i aria-hidden="true">✕</i></button>
     <button type="button" class="clear" @click="clear">Clear</button>
@@ -127,22 +129,23 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 </template>
 
 <style scoped>
-.finder { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
-.search { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
+.finder { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: center; }
+.count { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
+@media (max-width: 1200px) { .count, .grow { display: none; } }
+.search { flex: 1 1 320px; max-width: 360px; min-width: 0; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
 .search:focus-within { border-color: #b9b2d6; }
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--fg); appearance: none; }
 .search input::-webkit-search-cancel-button { display: none; }
-.x { border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 8px; margin-right: -8px; }
-.filter, .select { height: 40px; border-radius: 14px; padding: 0 14px; }
-.filter b { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 11px; display: grid; place-items: center; }
+.x { border: 0; background: none; color: var(--muted); font-size: 13.5px; cursor: pointer; padding: 8px; margin-right: -8px; }
+.filter b { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 13.5px; display: grid; place-items: center; }
 .anchor { position: relative; }
-.panel { position: absolute; z-index: 25; top: calc(100% + 8px); left: 0; width: 600px; box-sizing: border-box; padding: 20px 24px 22px; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 48px rgb(41 31 97 / 0.16); display: grid; gap: 14px; outline: 0; }
+.panel { position: absolute; z-index: 25; top: calc(100% + 8px); right: 0; width: 600px; box-sizing: border-box; padding: 20px 24px 22px; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 48px rgb(41 31 97 / 0.16); display: grid; gap: 14px; outline: 0; }
 .panel header { display: flex; justify-content: space-between; align-items: center; }
 .facets { display: grid; gap: 14px; max-height: 56vh; overflow-y: auto; overscroll-behavior: contain; }
 .facets section { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: start; }
-.panel h3 { font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 7px 0 0; }
+.panel h3 { font-size: 13.5px; font-weight: 500; color: var(--muted); margin: 7px 0 0; }
 .options { display: flex; flex-wrap: wrap; gap: 6px; overflow-wrap: anywhere; }
-.options button { max-width: 100%; display: inline-flex; gap: 7px; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 13px; text-align: left; cursor: pointer; }
+.options button { max-width: 100%; display: inline-flex; gap: 7px; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 13.5px; text-align: left; cursor: pointer; }
 .options [aria-pressed='true'] { background: #eeebf9; border-color: #b9aee6; color: var(--primary); font-weight: 500; }
 .options .dot, .options .face { flex: none; }
 .options .more { border-color: transparent; color: var(--muted); }
@@ -150,15 +153,12 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 .face { width: 17px; height: 17px; }
 .show { justify-self: end; height: 38px; padding: 0 18px; }
 .grab, .scrim { display: none; }
-.clear { border: 0; background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
-.applied { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 18px; }
-.applied button:not(.clear) { display: inline-flex; gap: 6px; align-items: center; height: 30px; padding: 0 10px 0 12px; border: 0; border-radius: 999px; background: #eeebf9; color: var(--primary); font-size: 13px; font-weight: 500; cursor: pointer; }
+.clear { border: 0; background: none; color: var(--muted); font-size: 13.5px; cursor: pointer; }
+.applied { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 32px 0; }
+@media (max-width: 1500px) { .applied { padding: 16px 24px 0; } }
+.applied button:not(.clear) { display: inline-flex; gap: 6px; align-items: center; height: 30px; padding: 0 10px 0 12px; border: 0; border-radius: 999px; background: #eeebf9; color: var(--primary); font-size: 13.5px; font-weight: 500; cursor: pointer; }
 .applied span { font-weight: 400; opacity: 0.75; }
 .applied i { font-style: normal; font-size: 10px; opacity: 0.6; margin-left: 2px; }
-/* Filter stands too far to the right here for a panel that opens to the right of it. */
-@media (max-width: 1320px) and (min-width: 761px) {
-  .panel { left: auto; right: 0; }
-}
 @media (max-width: 760px) {
   .finder { flex-wrap: wrap; gap: 8px; }
   .search { order: -1; flex: 1 1 calc(100% - 60px); height: 44px; box-sizing: border-box; max-width: none; }
@@ -173,13 +173,12 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
   .panel { position: fixed; z-index: 50; inset: auto 0 0 0; width: auto; max-height: 88dvh; grid-template-rows: auto auto minmax(0, 1fr) auto; border-radius: 26px 26px 0 0; border: 0; padding: 10px 20px calc(env(safe-area-inset-bottom) + 28px); gap: 16px; }
   .facets { max-height: none; gap: 16px; }
   .grab { display: block; width: 38px; height: 4px; border-radius: 2px; background: #d9d5e4; justify-self: center; }
-  .panel h2 { font: 400 28px/1 var(--serif); }
   .facets section { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .panel h3 { margin: 0; }
-  .options button { min-height: 38px; padding: 0 14px; font-size: 14px; }
+  .options button { min-height: 38px; padding: 0 14px; font-size: 15px; }
   .face { width: 20px; height: 20px; }
-  .show { justify-self: stretch; height: 50px; border-radius: 16px; font-size: 15.5px; }
-  .applied { flex-wrap: nowrap; overflow-x: auto; margin: -4px -16px 14px; padding: 0 16px; scrollbar-width: none; }
+  .show { justify-self: stretch; height: 50px; border-radius: 16px; font-size: 15px; }
+  .applied { flex-wrap: nowrap; overflow-x: auto; padding: 12px 16px 0; scrollbar-width: none; }
   .applied button { flex: none; }
 }
 </style>

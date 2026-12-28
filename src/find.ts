@@ -42,7 +42,8 @@ export function pieces(text: string, search: string): string[] {
   return search ? text.split(new RegExp(`(${escaped(search)})`, 'giu')) : [text]
 }
 const escaped = (search: string) => search.replace(/[\\^$.*+?()[\]{}|/-]/g, (sign) => (sign === '-' ? '\\x2d' : `\\${sign}`))
-const has = (text: string | undefined, search: string) => text !== undefined && new RegExp(escaped(search), 'iu').test(text)
+/** Whether a text holds the words, whatever their capitals. */
+export const has = (text: string | undefined, search: string) => text !== undefined && new RegExp(escaped(search), 'iu').test(text)
 
 /** A comment's text on one line and without Markdown marks: the search looks in what the list shows. */
 export const plain = (text: string) => text.replace(/\*\*|`|^#+ |^[-*] /gm, '').replace(/\s+/g, ' ').trim()

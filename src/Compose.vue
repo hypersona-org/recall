@@ -7,7 +7,7 @@ import type { TaskPriority } from './kinds/task'
 import { tone, type Board } from './store'
 import { wholeDay } from './text'
 
-export type Making = 'task' | 'project' | 'memory' | { decision: string } | { task: string }
+export type Making = 'task' | 'project' | 'memory' | { decision: string } | { task: string } | { named: string }
 
 const props = defineProps<{ board: Board, what: Making }>()
 const emit = defineEmits<{ close: [] }>()
@@ -16,10 +16,10 @@ onMounted(() => dialog.value?.showModal())
 
 const kind = computed(() => (typeof props.what === 'string' ? props.what : 'decision' in props.what ? 'decision' : 'task'))
 /** The project a new task or decision goes in, when it is made from a project page. */
-const inProject = computed(() => (typeof props.what === 'object' ? ('decision' in props.what ? props.what.decision : props.what.task) : ''))
+const inProject = computed(() => (typeof props.what === 'object' ? ('decision' in props.what ? props.what.decision : 'task' in props.what ? props.what.task : '') : ''))
 const TITLES = { task: 'New task', project: 'New project', memory: 'New memory', decision: 'Record a decision' }
 
-const name = ref('')
+const name = ref(typeof props.what === 'object' && 'named' in props.what ? props.what.named : '')
 const text = ref('')
 const project = ref(inProject.value)
 
@@ -99,7 +99,7 @@ function save() {
           </label>
           <label>About<input v-model="about" class="field" placeholder="you, Sam, Planner app" /></label>
         </div>
-        <p class="muted" style="margin: 0; font-size: 12.5px">Memories are sensitive: only agents you allowed to read them see this.</p>
+        <p class="muted" style="margin: 0; font-size: 13.5px">Memories are sensitive: only agents you allowed to read them see this.</p>
       </template>
       <template v-else>
         <label>{{ kind === 'decision' ? 'What you decided' : 'Name' }}<input v-model="name" class="field" required :placeholder="kind === 'decision' ? 'Ship 0.3 on Friday' : kind === 'project' ? 'Planner app' : 'Write release notes for 0.3'" /></label>
@@ -135,7 +135,7 @@ function save() {
 .side label { align-content: end; }
 .field { color: var(--fg); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips :deep(.chip) { height: 34px; padding: 0 13px; font-size: 13px; color: var(--fg); }
+.chips :deep(.chip) { height: 34px; padding: 0 13px; font-size: 13.5px; color: var(--fg); }
 /* The rows in the menu of the due date, over what a label in a dialog looks like. */
 .chips .date { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 12px; font-size: 13.5px; }
 .date input { border: 1px solid var(--line); border-radius: 9px; background: none; padding: 4px 8px; }
@@ -147,7 +147,7 @@ function save() {
 }
 @media (max-width: 760px) {
   .compose { box-sizing: border-box; width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; padding: 26px 24px calc(env(safe-area-inset-bottom) + 24px); border-radius: 26px 26px 0 0; }
-  .chips :deep(.chip) { height: 40px; font-size: 14px; }
+  .chips :deep(.chip) { height: 40px; font-size: 15px; }
   .actions button { flex: 1; justify-content: center; height: 48px; }
 }
 </style>

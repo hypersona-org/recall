@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import PageBar from './PageBar.vue'
+import { agentsAtWork } from './places'
 import { ago, BASE, colour, type Board } from './store'
 
 const props = defineProps<{ board: Board }>()
@@ -28,19 +30,20 @@ const agents = computed(() => {
 })
 const live = (last: string) => !!last && Date.now() - new Date(last).getTime() < 15 * 60000
 const ACCESS = `${BASE}/admin/apps`
+const working = computed(() => agentsAtWork(props.board.rows.tasks.value))
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 </script>
 
 <template>
-  <div class="agents">
-    <div class="above"><span class="eyebrow"><span class="live" :class="{ off: !agents.some((a) => live(a.last)) }"></span>{{ agents.filter((a) => live(a.last)).length }} working now</span></div>
-    <h1>Agents</h1>
+  <div>
+    <PageBar title="Agents"><span class="muted">{{ working }} working now</span></PageBar>
+    <div class="inner">
     <p class="lede">Every agent that works on your board. They read the same tasks, asks and memories as this page. On Hypersona you decide what each one may see.</p>
     <div class="grid">
-      <section v-for="a in agents" :key="a.name" class="card glass acard">
+      <section v-for="a in agents" :key="a.name" class="card acard">
         <header>
           <span class="face big" :style="{ background: colour(a.name) }"></span>
-          <span class="grow"><span class="mono name">{{ a.name }}</span><small class="muted">{{ a.doing ? `Working on ${a.doing}` : a.last ? `Seen ${ago(a.last)}` : 'Not seen yet' }}</small></span>
+          <span class="grow"><span class="name">{{ a.name }}</span><small class="muted">{{ a.doing ? `Working on ${a.doing}` : a.last ? `Seen ${ago(a.last)}` : 'Not seen yet' }}</small></span>
           <span class="badge" :class="live(a.last) ? 't-green' : 't-slate'">{{ live(a.last) ? 'Live' : 'Idle' }}</span>
         </header>
         <dl>
@@ -58,23 +61,23 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
       </section>
     </div>
     <p class="muted note">To turn an agent off, disconnect it under <a :href="ACCESS" target="_blank" rel="noopener">Apps &amp; assistants</a> on Hypersona. Its past work stays on the board.</p>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 .acard { padding: 18px; display: grid; gap: 14px; align-content: start; }
 .acard header { display: flex; gap: 12px; align-items: center; }
-.acard small { display: block; font-size: 12.5px; }
-.name { display: block; font-size: 14px; }
+.acard small { display: block; font-size: 13.5px; }
+.name { display: block; font-size: 15px; }
 .face.big { width: 36px; height: 36px; }
 .face.big::before, .face.big::after { width: 4px; height: 7px; }
 dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
-dt { color: var(--muted); font-size: 12px; }
+dt { color: var(--muted); font-size: 13.5px; }
 dd { margin: 0; font-size: 20px; font-weight: 500; }
 .add p { margin: 0; }
 .add a { justify-self: start; display: inline-flex; align-items: center; text-decoration: none; color: var(--fg); height: 34px; }
-.note { font-size: 13px; margin-top: 18px; }
-@media (max-width: 1100px) { .grid { grid-template-columns: 1fr 1fr; } }
+.note { font-size: 13.5px; margin-top: 18px; }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
 </style>

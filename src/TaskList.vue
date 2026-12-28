@@ -81,9 +81,9 @@ async function close() {
 <style scoped>
 .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
 .list header { display: flex; gap: 9px; align-items: center; padding: 0 6px 10px; }
-.list h2 { font-size: 14px; }
+.list h2 { font-size: 15px; }
 .list header .dot { width: 9px; height: 9px; }
-.list header span { color: var(--muted); font-size: 13px; }
+.list header span { color: var(--muted); font-size: 13.5px; }
 .rows { overflow: hidden; }
 /* A board can hold a thousand tasks: the browser draws a row only when it comes near the screen. */
 .line { display: grid; grid-template-columns: 18px 16px 66px minmax(0, 1fr) auto 118px 72px 24px 88px; gap: 14px; align-items: center; min-height: 52px; box-sizing: border-box; padding: 8px 20px 8px 16px; cursor: pointer; content-visibility: auto; contain-intrinsic-height: auto 52px; }
@@ -92,37 +92,36 @@ async function close() {
 .tick { width: 18px; height: 18px; box-sizing: border-box; border-radius: 6px; border: 1.5px solid #cfcadc; background: var(--card); display: grid; place-items: center; padding: 0; cursor: pointer; opacity: 0; }
 .line:hover .tick, .tick:focus-visible, .selecting .tick { opacity: 1; }
 .tick[aria-checked='true'] { background: var(--primary); border-color: var(--primary); }
-.num, .project, .cycle, .when { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.num { font-variant-numeric: tabular-nums; }
+.num, .project, .cycle, .when { color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .when { text-align: right; }
 .what { min-width: 0; }
-.name { font: inherit; font-size: 14.5px; font-weight: 500; line-height: 1.4; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; overflow-wrap: anywhere; }
+.name { font: inherit; font-size: 15px; font-weight: 500; line-height: 1.4; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; overflow-wrap: anywhere; }
 .name.done { color: var(--muted); font-weight: 400; }
 .under { display: none; }
 /* Room for the whole piece, so what was found is never cut off. */
-.said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-top: 3px; overflow-wrap: anywhere; }
+.said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; color: var(--muted); font-size: 13.5px; line-height: 1.45; margin-top: 3px; overflow-wrap: anywhere; }
 .said b { font-weight: 500; color: var(--fg); }
 .labels { display: flex; gap: 12px; align-items: center; }
-.labels > span, .under span { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: #4b4563; white-space: nowrap; }
+.labels > span, .under span { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; color: #4b4563; white-space: nowrap; }
 .labels > span > span { max-width: 124px; overflow: hidden; text-overflow: ellipsis; }
-.labels small { color: var(--muted); font-size: 12px; }
+.labels small { color: var(--muted); font-size: 13.5px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .who { display: grid; }
-.face.me { background: #d9d3f2; color: var(--primary); font-size: 11px; font-weight: 600; }
+.face.me { background: #d9d3f2; color: var(--primary); font-size: 13.5px; font-weight: 600; }
 .face.me::before, .face.me::after { display: none; }
 .nobody { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px dashed #cfcadc; }
 /* Narrower, the labels go under the name, where they wrap. */
-@media (max-width: 1300px) {
+@media (max-width: 1500px) {
   .labels { display: none; }
   .under { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 4px; }
   .under:empty { display: none; }
   .under span { white-space: normal; overflow-wrap: anywhere; }
 }
-@media (max-width: 1300px) and (min-width: 761px) {
+@media (max-width: 1500px) and (min-width: 761px) {
   .line { grid-template-columns: 18px 16px 66px minmax(0, 1fr) 118px 72px 24px 88px; }
   .under .its-number, .under .its-project { display: none; }
 }
-@media (max-width: 1100px) and (min-width: 761px) {
+@media (max-width: 1300px) and (min-width: 761px) {
   .line { grid-template-columns: 18px 16px 66px minmax(0, 1fr) 24px 88px; }
   .project, .cycle { display: none; }
   .under .its-project { display: inline-flex; }

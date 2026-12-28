@@ -9,10 +9,21 @@ const PATHS = {
   page: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
   save: 'M12 4v10M7.5 10l4.5 4.5 4.5-4.5M5 20h14',
   task: 'M4 5h4.5v14H4zM10 5h4.5v9H10zM16 5h4v11h-4z',
+  today: 'M4 6h16v14H4zM4 10.5h16M9 3v4M15 3v4',
+  you: 'M4 13l2.5-8h11L20 13v6H4zM4 13h5l1.2 2.5h3.6L15 13h5',
+  agents: 'M5 11a7 7 0 0114 0v3a7 7 0 01-14 0zM10 11.5v2M14 11.5v2',
+  lines: 'M4 6h16M4 12h16M4 18h10',
+  memory: 'M12 3l2 6.5 6.5 2.5-6.5 2.5-2 6.5-2-6.5L3.5 12 10 9.5z',
+  timeline: 'M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7v5l3.5 2',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  search: 'M11 4.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM16 16l4 4',
+  plus: 'M12 5v14M5 12h14',
+  filter: 'M4 7h16M7 12h10M10 17h4',
 } as const
-withDefaults(defineProps<{ name: keyof typeof PATHS, size?: number }>(), { size: 18 })
+export type IconName = keyof typeof PATHS
+withDefaults(defineProps<{ name: IconName, size?: number }>(), { size: 18 })
 </script>
 
 <template>
-  <svg :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="PATHS[name]" /></svg>
+  <svg :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" :stroke-width="name === 'more' ? 3 : 1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="PATHS[name]" /></svg>
 </template>
