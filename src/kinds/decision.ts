@@ -15,9 +15,9 @@ export interface Decision {
 }
 
 export const decisionShape: ShapeBinding<Decision> = {
-  package: { slug: "board", version: "1.1.0" },
+  package: { slug: "board", version: "1.1.1" },
   name: "Decision",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.0#Decision",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.1#Decision",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Decision",
   properties: {
     text: {"iri":"https://schema.org/text","kind":"string","required":true,"minLength":1},

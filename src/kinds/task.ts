@@ -37,9 +37,9 @@ export interface Task {
 }
 
 export const taskShape: ShapeBinding<Task> = {
-  package: { slug: "board", version: "1.1.0" },
+  package: { slug: "board", version: "1.1.1" },
   name: "Task",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.0#Task",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.1#Task",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Task",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},

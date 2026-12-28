@@ -15,9 +15,9 @@ export interface Update {
 }
 
 export const updateShape: ShapeBinding<Update> = {
-  package: { slug: "board", version: "1.1.0" },
+  package: { slug: "board", version: "1.1.1" },
   name: "Update",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.0#Update",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.1#Update",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Update",
   properties: {
     text: {"iri":"https://schema.org/text","kind":"string","required":true,"minLength":1},

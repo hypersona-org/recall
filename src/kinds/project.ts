@@ -20,9 +20,9 @@ export interface Project {
 }
 
 export const projectShape: ShapeBinding<Project> = {
-  package: { slug: "board", version: "1.1.0" },
+  package: { slug: "board", version: "1.1.1" },
   name: "Project",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.0#Project",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.1#Project",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Project",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},
