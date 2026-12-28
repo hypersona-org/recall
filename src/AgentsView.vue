@@ -1,83 +1,160 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import PageBar from './PageBar.vue'
-import { agentsAtWork } from './places'
-import { ago, BASE, colour, type Board } from './store'
+// The agents of the board, by what they are doing now, and the page of one: what it has in hand, what waits for the
+// person, its numbers and what it did.
+import { computed, reactive, ref, watch } from 'vue'
+import AgentWork from './AgentWork.vue'
+import Icon from './Icon.vue'
+import RowList, { type Item } from './RowList.vue'
+import type { Making } from './Compose.vue'
+import { AGENT_GROUPS, agentInWords, agentsOf, deedsOf, lastWritten, numbersOf } from './agents'
+import { runsOn } from './foryou'
+import { taskNumber, type Kept } from './find'
+import { splitQuestion } from './questions'
+import { ago, CLIENT_ID, colour, moment, snapshot, type Board, type Task } from './store'
+import { appName } from './writers'
 
-const props = defineProps<{ board: Board }>()
-/** Everyone that left a trace on the board: claimed or was handed a task, posted an update, asked or saved a memory. */
-const agents = computed(() => {
-  const seen = new Map<string, { name: string, last: string, doing?: string, open: number, done: number, asks: number, memories: number, mentions: number }>()
-  const of = (name: string | undefined, when: string) => {
-    if (!name || name === 'you') return undefined
-    const a = seen.get(name) ?? { name, last: when, open: 0, done: 0, asks: 0, memories: 0, mentions: 0 }
-    if (a.last < when) a.last = when
-    seen.set(name, a)
-    return a
-  }
-  const b = props.board.rows
-  b.tasks.value.forEach((t) => {
-    const a = of(t.data.claimedBy ?? t.data.for, t.data.dateModified ?? t.data.dateCreated)
-    if (!a) return
-    if (t.data.status === 'Done') a.done++
-    else if (t.data.status !== 'Dropped') a.open++
-    if (t.data.status === 'Claimed') a.doing = t.data.name
-  })
-  b.updates.value.forEach((u) => { of(u.data.from, u.data.dateCreated); if (u.data.to && !u.data.readAt) { const a = of(u.data.to, ''); if (a) a.mentions++ } })
-  b.asks.value.forEach((q) => { const a = of(q.data.from, q.data.dateCreated); if (a && props.board.waiting.value.includes(q)) a.asks++ })
-  b.memories.value.forEach((m) => { const a = of(m.data.writer, m.data.learned ?? ''); if (a) a.memories++ })
-  return [...seen.values()].sort((x, y) => y.last.localeCompare(x.last))
+const props = defineProps<{ board: Board, agent?: string }>()
+defineEmits<{ make: [Making], task: [string] }>()
+const HOW_TO = 'https://developer.hypersona.org/agents/mcp/'
+const rows = computed(() => snapshot(props.board))
+const agents = computed(() => agentsOf(rows.value, props.board.waiting.value, props.board.toReview.value))
+const groups = computed(() => AGENT_GROUPS.map((name) => ({ name, agents: agents.value.filter((a) => a.group === name) })).filter((g) => g.agents.length))
+/** Without a name in the address, the first one of the list. */
+const now = computed(() => (props.agent === undefined ? groups.value[0]?.agents[0] : agents.value.find((a) => a.name === props.agent)))
+const link = (name: string) => `#/agents/${encodeURIComponent(name)}`
+
+const row = (task: Kept<Task>, side?: string, href?: string): Item => ({ key: task.key, name: task.data.name, number: taskNumber(task.data.number, props.board.prefix.value), task: { priority: task.data.priority }, side, href })
+const working = computed(() => (now.value?.working ?? []).map((task) => {
+  const run = runsOn(task.key, rows.value.runs).at(-1)
+  return row(task, run?.data.outcome === 'Running' ? `since ${moment(run.data.started)}` : undefined)
+}))
+const waits = computed((): Item[] => [
+  ...(now.value?.questions ?? []).map((q): Item => ({ key: q.key, name: splitQuestion(q.data.question).title, icon: 'chat', side: 'your answer', href: `#/you/${encodeURIComponent(q.key)}` })),
+  ...(now.value?.results ?? []).map((task) => row(task, 'to review', `#/review/${encodeURIComponent(task.key)}`)),
+])
+const numbers = computed(() => {
+  if (!now.value) return []
+  const n = numbersOf(now.value.name, rows.value, new Date())
+  return [
+    [String(n.finished), `task${n.finished === 1 ? '' : 's'} finished this month`], [n.reviewed ? `${n.approved} of ${n.reviewed}` : 'None', n.reviewed ? 'approved the first time' : 'reviewed yet'],
+    [String(n.questions), `question${n.questions === 1 ? '' : 's'} to you`], [String(n.memories), `memor${n.memories === 1 ? 'y' : 'ies'} saved`],
+  ]
 })
-const live = (last: string) => !!last && Date.now() - new Date(last).getTime() < 15 * 60000
-const ACCESS = `${BASE}/admin/apps`
-const working = computed(() => agentsAtWork(props.board.rows.tasks.value))
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+const FEW = 5
+const every = ref(false)
+watch(() => now.value?.name, () => { every.value = false })
+const deeds = computed(() => (now.value ? deedsOf(now.value.name, rows.value) : []))
+
+/** The app an agent comes in through, as Hypersona keeps it for the last thing the agent wrote. */
+const through = reactive(new Map<string, string | undefined>())
+watch(() => now.value?.name, async (name) => {
+  const resource = name && !through.has(name) ? lastWritten(name, rows.value) : undefined
+  if (!name || !resource) return
+  // Without a connection it stays unsaid, and is asked again the next time.
+  const app = await props.board.writers(resource).then(({ created }) => created?.app, () => undefined)
+  if (app && app !== CLIENT_ID) through.set(name, appName(app))
+}, { immediate: true })
 </script>
 
 <template>
-  <div>
-    <PageBar title="Agents"><span class="muted">{{ working }} working now</span></PageBar>
-    <div class="inner">
-    <p class="lede">Every agent that works on your board. They read the same tasks, asks and memories as this page. On Hypersona you decide what each one may see.</p>
-    <div class="grid">
-      <section v-for="a in agents" :key="a.name" class="card acard">
-        <header>
-          <span class="face big" :style="{ background: colour(a.name) }"></span>
-          <span class="grow"><span class="name">{{ a.name }}</span><small class="muted">{{ a.doing ? `Working on ${a.doing}` : a.last ? `Seen ${ago(a.last)}` : 'Not seen yet' }}</small></span>
-          <span class="badge" :class="live(a.last) ? 't-green' : 't-slate'">{{ live(a.last) ? 'Live' : 'Idle' }}</span>
-        </header>
-        <dl>
-          <div><dt>Open</dt><dd>{{ a.open }}</dd></div>
-          <div><dt>Done</dt><dd>{{ a.done }}</dd></div>
-          <div><dt>Asks you</dt><dd>{{ a.asks }}</dd></div>
-          <div><dt>Memories</dt><dd>{{ a.memories }}</dd></div>
-        </dl>
-        <small v-if="a.mentions" class="muted">{{ plural(a.mentions, 'mention') }} waiting until it next checks in</small>
-      </section>
-      <section class="card acard add">
-        <h2>Add an agent</h2>
-        <p class="muted">Connect Claude, ChatGPT, Cursor or another agent to Hypersona and let it use your board. Then ask it to claim a task on Recall.</p>
-        <a class="ghost pillbtn" href="https://developer.hypersona.org/agents/mcp/" target="_blank" rel="noopener">How to connect one</a>
-      </section>
-    </div>
-    <p class="muted note">To turn an agent off, disconnect it under <a :href="ACCESS" target="_blank" rel="noopener">Apps &amp; assistants</a> on Hypersona. Its past work stays on the board.</p>
-    </div>
+  <div class="desk" :class="{ named: agent !== undefined, clear: !agents.length, alone: !now }">
+    <section class="list" aria-label="All agents">
+      <h1 v-if="agents.length" class="sr-only on-phone">Agents</h1>
+      <header><h2 class="grow">Agents</h2><a class="ghost" :href="HOW_TO" target="_blank" rel="noopener"><Icon name="plus" :size="16" />Add</a></header>
+      <div class="scroll">
+        <template v-for="g in groups" :key="g.name">
+          <h3>{{ g.name }}</h3>
+          <a v-for="a in g.agents" :key="a.name" class="item" :href="link(a.name)" :aria-current="now?.name === a.name ? 'true' : undefined">
+            <span class="face" :style="{ background: colour(a.name) }"></span>
+            <span class="from"><b class="cut">{{ a.name }}</b><span class="small">{{ ago(a.last) }}</span></span>
+            <span class="small cut" :class="{ hot: a.group === 'Waiting on you' }">{{ agentInWords(a) }}</span>
+          </a>
+        </template>
+        <a v-if="agents.length" class="add on-phone" :href="HOW_TO" target="_blank" rel="noopener">How to connect another agent</a>
+      </div>
+    </section>
+
+    <section v-if="now" class="main" aria-label="Agent">
+      <header>
+        <span class="grow small">{{ now.group }}<template v-if="now.last"> · last seen {{ ago(now.last) }}</template></span>
+        <button class="ghost" type="button" @click="$emit('make', { for: now.name })">Give it a task</button>
+      </header>
+      <div class="scroll">
+        <div class="in">
+          <div class="head">
+            <span class="face big" :style="{ background: colour(now.name) }"></span>
+            <div><h1>{{ now.name }}</h1><p v-if="through.get(now.name)" class="small">Comes in through {{ through.get(now.name) }}</p></div>
+          </div>
+          <dl class="numbers"><div v-for="[n, what] in numbers" :key="what"><dt class="small">{{ what }}</dt><dd>{{ n }}</dd></div></dl>
+          <section v-if="working.length"><h2>Working on</h2><RowList :items="working" @open="$emit('task', $event)" /></section>
+          <section v-if="waits.length"><h2>Waits for you</h2><RowList :items="waits" /></section>
+          <section v-if="deeds.length">
+            <h2>What it did</h2>
+            <ol class="deeds">
+              <li v-for="d in every ? deeds : deeds.slice(0, FEW)" :key="d.key">
+                <span class="face" :style="{ background: colour(now.name) }"></span>
+                <div>
+                  <p class="small">{{ moment(d.at) }}</p>
+                  <p class="deed">{{ d.before }}<button v-if="d.task" type="button" @click="$emit('task', d.task)">{{ d.name }}</button><b v-else-if="d.name">{{ d.name }}</b>{{ d.after }}</p>
+                </div>
+              </li>
+            </ol>
+            <button v-if="!every && deeds.length > FEW" class="all" type="button" @click="every = true">Show all {{ deeds.length }}</button>
+          </section>
+          <section class="below" aria-label="What it works with"><AgentWork :board="board" :name="now.name" :through="through.get(now.name)" /></section>
+        </div>
+      </div>
+    </section>
+    <section v-else class="main nothing">
+      <p v-if="board.loaded.value === 'opening'" role="status">Opening your board…</p>
+      <div v-else-if="agents.length"><h1>No agent has this name</h1><p>{{ agent }} left nothing on your board.</p><a class="ghost" href="#/agents">See your agents</a></div>
+      <div v-else>
+        <h1>No agents yet</h1>
+        <p>Connect Claude, ChatGPT, Cursor or another agent to Hypersona, and ask it to claim a task on Recall. It stands here from the first thing it does.</p>
+        <a class="ghost" :href="HOW_TO" target="_blank" rel="noopener">How to connect one<Icon name="out" :size="16" /></a>
+      </div>
+    </section>
+
+    <aside v-if="now" aria-label="What it works with">
+      <header><h2>What it works with</h2></header>
+      <div class="scroll"><AgentWork class="about" :board="board" :name="now.name" :through="through.get(now.name)" /></div>
+    </aside>
   </div>
 </template>
 
 <style scoped>
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-.acard { padding: 18px; display: grid; gap: 14px; align-content: start; }
-.acard header { display: flex; gap: 12px; align-items: center; }
-.acard small { display: block; font-size: 13.5px; }
-.name { display: block; font-size: 15px; }
-.face.big { width: 36px; height: 36px; }
-.face.big::before, .face.big::after { width: 4px; height: 7px; }
-dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
-dt { color: var(--muted); font-size: 13.5px; }
-dd { margin: 0; font-size: 20px; font-weight: 500; }
-.add p { margin: 0; }
-.add a { justify-self: start; display: inline-flex; align-items: center; text-decoration: none; color: var(--fg); height: 34px; }
-.note { font-size: 13.5px; margin-top: 18px; }
-@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+.alone { grid-template-columns: 392px minmax(0, 1fr); }
+.hot { color: var(--amber); }
+.head { display: flex; gap: 18px; align-items: center; overflow-wrap: anywhere; }
+.head p { margin: 0; }
+.face.big { width: 48px; height: 48px; }
+.face.big::before, .face.big::after { width: 5px; height: 9px; }
+.numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 28px 0 0; border: 1px solid var(--line); border-radius: 12px; }
+.numbers div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 16px 20px; }
+.numbers div + div { border-left: 1px solid var(--line); }
+.numbers dd { margin: 0; font: 600 18px/26px var(--sans); }
+.in > section { margin-top: 36px; }
+.in > section > h2 { margin-bottom: 14px; }
+.deeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.deeds li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 12px; position: relative; }
+.deeds li:not(:last-child)::after { content: ''; position: absolute; left: 13.5px; top: 34px; bottom: -14px; border-left: 1px solid var(--line); }
+.deeds .face { width: 28px; height: 28px; }
+.deeds p { margin: 0; overflow-wrap: anywhere; }
+.deed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.deed button { display: inline; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.deed button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.all { margin-top: 16px; border: 0; padding: 8px 0; background: none; font-weight: 600; color: var(--primary); cursor: pointer; }
+.in > .below { display: none; padding-top: 32px; border-top: 1px solid var(--line); }
+
+@media (max-width: 1500px) { .alone { grid-template-columns: 320px minmax(0, 1fr); } .in > .below { display: block; } }
+@media (max-width: 1000px) { .alone { grid-template-columns: 260px minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .desk:not(.named):not(.clear) .main { display: none; }
+  .desk > .main > header { height: auto; padding: 14px 16px 0; border: 0; }
+  .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .numbers div { padding: 14px 16px; }
+  .numbers div:nth-child(3) { border-left: 0; }
+  .numbers div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .add { padding: 18px 16px; font-weight: 600; color: var(--primary); }
+}
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Says what an agent is about to get, for as long as the person can take it back. `open` says that a question or a result
+// Says what an agent is about to get, or which memory is forgotten, for as long as the person can take it back. `open` says that a question or a result
 // is open, which has its box at the bottom of a phone's screen.
 import { computed, onMounted, onUnmounted } from 'vue'
 import Icon from './Icon.vue'
@@ -15,7 +15,8 @@ const last = computed(() => props.board.answering.held.value.at(-1))
 const unsent = computed(() => props.board.answering.unsent.value.find((one) => one.unsent === 'new'))
 const says = computed(() => {
   if (!last.value) return ''
-  const { to, text, verdict } = last.value
+  const { to, text, verdict, forget } = last.value
+  if (forget) return `Forgotten: “${text}”`
   if (verdict === 'Approved') return `You approved “${text}”`
   return verdict ? `${to} gets it back: “${text}”` : `${to} gets “${text}”`
 })

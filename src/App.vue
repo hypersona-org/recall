@@ -34,7 +34,7 @@ addEventListener('hashchange', () => { route.value = location.hash || '#/today';
 onMounted(async () => { board.value = await open(() => { lost.value = true; note.value = 'Recall lost its connection. Connect again to carry on.' }, (text) => { note.value = text }); opening.value = false })
 
 const page = computed(() => (route.value.split('/')[1] ?? 'today').split('?')[0])
-/** What the address names after the page: a project, a question, a line or a memory. */
+/** What the address names after the page: a project, a question, a line, an agent or a memory. */
 const named = computed(() => decodeURIComponent(route.value.split('?')[0]!.split('/').slice(2).join('/')) || undefined)
 const keyOn = (wanted: string) => computed(() => (page.value === wanted ? named.value : undefined))
 const projectKey = keyOn('project')
@@ -42,13 +42,19 @@ const projectKey = keyOn('project')
 const itemKey = computed(() => (['you', 'review'].includes(page.value) ? named.value : undefined))
 const lineKey = keyOn('line')
 const memoryKey = keyOn('memory')
+const agentName = keyOn('agents')
+/** A line opens to read. Changing it has an address of its own, so the way back leads to the line. */
+const changing = computed(() => !!lineKey.value && route.value.endsWith('?change'))
 const newLine = computed(() => route.value.startsWith('#/lines/new'))
 const place = computed(() => placeOf(page.value))
 /** What the top row of a phone says, and where its arrow goes back to. */
 const NAMES: Record<string, string> = { today: 'Recall', you: 'For you', tasks: 'Tasks', agents: 'Agents', lines: 'Lines', memory: 'Memory', timeline: 'Timeline', more: 'More' }
 const heading = computed((): { title: string, back?: { to: string, label: string } } => {
   if (projectKey.value) return { title: board.value?.rows.projects.value.find((p) => p.key === board.value?.projects.currentKey(projectKey.value!))?.data.name ?? 'Project', back: { to: '#/projects', label: 'Back to projects' } }
+  if (changing.value) return { title: 'Change the line', back: { to: `#/line/${encodeURIComponent(lineKey.value!)}`, label: 'Back to the line' } }
   if (lineKey.value || newLine.value) return { title: lineKey.value ? 'Line' : 'New line', back: { to: '#/lines', label: 'Back to lines' } }
+  if (agentName.value) return { title: 'Agent', back: { to: '#/agents', label: 'Back to agents' } }
+  if (memoryKey.value) return { title: 'Memory', back: { to: '#/memory', label: 'Back to all memories' } }
   return { title: NAMES[place.value ?? 'today']! }
 })
 
@@ -67,7 +73,9 @@ async function close() {
 }
 const go = async (options: { persona?: 'ask', review?: boolean }) => { await board.value?.leave(); location.href = (await session.start(options)).href }
 /** What the person takes back opens again, where they answer them one by one. */
-const undone = ({ key, verdict }: Held) => { if (place.value === 'you') location.replace(`#/${verdict ? 'review' : 'you'}/${encodeURIComponent(key)}`) }
+const undone = ({ key, verdict, forget }: Held) => {
+  if (forget) { if (page.value === 'memory') location.replace(`#/memory/${encodeURIComponent(key)}`) } else if (place.value === 'you') location.replace(`#/${verdict ? 'review' : 'you'}/${encodeURIComponent(key)}`)
+}
 const disconnect = async () => {
   board.value?.answering.settle()
   await nextTick()
@@ -99,9 +107,9 @@ addEventListener('keydown', (event) => {
       <WorkView v-else-if="page === 'tasks' || page === 'board'" :board="board" :view="page" @make="make" @allow="go({ review: true })" />
       <ProjectView v-else-if="page === 'project' && projectKey" :key="projectKey" :board="board" :project-key="projectKey" />
       <LineEditor v-else-if="newLine" :key="route" :board="board" :example="route.includes('?example')" />
-      <LinesView v-else-if="page === 'lines'" :board="board" />
-      <LineEditor v-else-if="page === 'line' && lineKey" :key="lineKey" :board="board" :line-key="lineKey" />
-      <AgentsView v-else-if="page === 'agents'" :board="board" />
+      <LineEditor v-else-if="changing" :key="lineKey" :board="board" :line-key="lineKey" />
+      <LinesView v-else-if="page === 'lines' || page === 'line'" :board="board" :line-key="lineKey" @make="make" @task="opened = $event" />
+      <AgentsView v-else-if="page === 'agents'" :board="board" :agent="agentName" @make="make" @task="opened = $event" />
       <MemoryView v-else-if="page === 'memory'" :board="board" :memory-key="memoryKey" @make="make" />
       <TimelineView v-else-if="page === 'timeline'" :board="board" />
       <MoreView v-else-if="page === 'more'" :board="board" @persona="go({ persona: 'ask' })" @access="go({ review: true })" @disconnect="disconnect" />

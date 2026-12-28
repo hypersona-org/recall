@@ -20,6 +20,17 @@ const NAMES = Object.entries(memoryDetailsShape.properties.kind!.values!) as [Me
 export const kindShown = (held?: string): MemoryKind | undefined =>
   NAMES.find(([name, address]) => held === name || held === address)?.[0]
 
+/** What a kind is called on the screens, in the order they stand on the page. */
+export const KINDS: { kind: MemoryKind, name: string }[] = [
+  { kind: 'Preference', name: 'How you like things done' }, { kind: 'Person', name: 'People' }, { kind: 'Project', name: 'Projects' }, { kind: 'Fact', name: 'Facts' },
+]
+/** Memories under the name of their kind, the newest first. One without a kind stands last. */
+export function byKind<T extends { data: MemoryDetails }>(memories: T[]): { name: string, items: T[] }[] {
+  const sorted = [...memories].sort((a, b) => (b.data.learned ?? '').localeCompare(a.data.learned ?? ''))
+  return [...KINDS, { kind: undefined, name: 'Everything else' }]
+    .map(({ kind, name }) => ({ name, items: sorted.filter(({ data }) => kindShown(data.kind) === kind) })).filter(({ items }) => items.length)
+}
+
 /**
  * Keeps the kind picked here when the stored one did not change. A row from that older device copy has the address as
  * the value both started from, which the SDK would take for a change by someone else once it reads the name.

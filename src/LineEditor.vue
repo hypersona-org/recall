@@ -57,7 +57,6 @@ const REVIEWS: [LineReview, string, string][] = [
   ['FirstResults', 'First 5 results', 'Results go straight to done after you approved five'],
   ['NoReview', 'Never', 'Agents finish on their own'],
 ]
-const saved = ref(false)
 function save() {
   const now = new Date().toISOString()
   const data = {
@@ -74,14 +73,13 @@ function save() {
     const wants = used.value.includes(p.key)
     if (has !== wants) props.board.projects.update(p.key, { lines: wants ? [...(p.data.lines ?? []), key!] : (p.data.lines ?? []).filter((l) => l !== key), dateModified: now })
   }
-  saved.value = true
   location.hash = `#/line/${encodeURIComponent(key!)}`
 }
 </script>
 
 <template>
   <form class="editor" @submit.prevent="save">
-    <PageBar :title="line ? line.data.name : 'New line'" :back="{ to: '#/lines', label: 'Back to lines' }">
+    <PageBar :title="line ? line.data.name : 'New line'" :back="line ? { to: `#/line/${encodeURIComponent(line.key)}`, label: 'Back to the line' } : { to: '#/lines', label: 'Back to lines' }">
       <span class="muted small cut">{{ line ? `Version ${line.data.revision ?? 1} · a change makes version ${(line.data.revision ?? 1) + 1}` : example ? 'From the example. Change anything.' : '' }}</span>
       <span class="grow"></span>
       <button class="primary" type="submit">{{ line ? 'Save changes' : 'Start the line' }}</button>
@@ -91,7 +89,6 @@ function save() {
         <input v-model="name" class="title" required placeholder="Name the work, such as Fix reported bugs" aria-label="Name" />
         <textarea v-model="purpose" class="purpose" rows="1" placeholder="What it is for, in one sentence" aria-label="What it is for" @keydown.enter.prevent></textarea>
     </div>
-    <p v-if="saved && line" class="saved muted">Saved as version {{ line.data.revision }}.</p>
 
     <div class="split">
       <div class="main">
@@ -162,9 +159,8 @@ function save() {
 .small { font-size: 13.5px; }
 .title { display: block; width: 100%; border: 0; outline: 0; background: none; font: 600 28px/36px var(--sans); letter-spacing: -0.022em; padding: 4px 0; color: var(--fg); }
 .purpose { display: block; width: 100%; border: 0; outline: 0; background: none; font-size: 16px; color: var(--muted); padding: 2px 0; resize: none; field-sizing: content; overflow: hidden; }
-.saved { margin: -18px 0 24px; font-size: 13.5px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
-.main, aside { display: grid; gap: 24px; }
+.main, aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; overflow-wrap: anywhere; }
 .part { padding: 22px 24px; display: grid; gap: 14px; }
 .part h2 span { letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 13.5px; }
 .ref { display: flex; gap: 12px; align-items: center; }
@@ -186,7 +182,7 @@ function save() {
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.15s; box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }
 .switch:checked { background: var(--primary); }
 .switch:checked::after { left: 16px; }
-@media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .title { font-size: 24px; line-height: 32px; }
   .part { padding: 18px; }

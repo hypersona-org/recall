@@ -84,14 +84,14 @@ export interface Board {
   memories: Synced<Memory>
   rows: {
     projects: Rows<Project>, tasks: Rows<Task>, updates: Rows<Update>, asks: Rows<Ask>, answers: Rows<Answer>,
-    decisions: Rows<Decision>, lines: Rows<Line>, runs: Rows<Run>, reviews: Rows<Review>, memories: Rows<Memory>, events: Rows<Event>,
+    decisions: Rows<Decision>, lines: Rows<Line>, runs: Rows<Run>, reviews: Rows<Review>, memories: ComputedRef<Row<Memory>[]>, events: Rows<Event>,
     labels: Rows<Label>, cycles: Rows<Cycle>
   }
   /** Asks the person has not answered yet. */
   waiting: ComputedRef<Row<Ask>[]>
   /** Tasks whose result the person has not reviewed yet. */
   toReview: ComputedRef<Row<Task>[]>
-  /** How the person answers an ask or reviews a result. It is written after a few seconds, so they can take it back. */
+  /** How the person answers an ask, reviews a result or forgets a memory. It is written after a few seconds, so they can take it back. */
   answering: Answering
   pending: ShallowRef<number>
   live: ShallowRef<boolean>
@@ -238,7 +238,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const isAnswered = (ask: string) => rows.answers.value.some((a) => a.data.ask === ask)
   const notes = notesIn(localStorage, connection.storage)
   /** What an answer or a review is written to. */
-  const written = [answers, reviews, updates, tasks]
+  const written = [answers, reviews, updates, tasks, memories]
   /** Writes what is not there yet of a review, and says whether its words are safe. */
   const writeReview = (one: Held) => {
     const key = tasks.currentKey(one.key)
@@ -255,7 +255,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const write = (one: Held) => {
     notes.keep(one, true)
     // Another device can have answered in those seconds, or the agent can have sent a newer result.
-    if (one.verdict) { if (!writeReview(one)) return undefined } else if (!isAnswered(one.key)) answers.insert({ ask: one.key, text: one.text, dateCreated: one.at ?? new Date().toISOString() })
+    if (one.forget) { if (rows.memories.value.some((m) => m.key === memories.currentKey(one.key))) memories.remove(memories.currentKey(one.key)) } else if (one.verdict) { if (!writeReview(one)) return undefined } else if (!isAnswered(one.key)) answers.insert({ ask: one.key, text: one.text, dateCreated: one.at ?? new Date().toISOString() })
     // Stored, or refused and shown as such. The device has it a moment later, and the note is not needed any more.
     return Promise.all(written.map((s) => s.flush())).then(() => later(NOTE_MS))
   }
@@ -266,7 +266,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const adopt = async (one: Held, sent: boolean) => {
     if (one.unsent) { answered.leave(one); return }
     adopted.value = [...adopted.value, one]
-    const read = one.verdict ? [...written, runs] : [answers]
+    const read = one.verdict ? [...written, runs] : [one.forget ? memories : answers]
     await Promise.allSettled(read.map((s) => s.ready))
     if (sent) await later(TAKEN_OVER_MS)
     await Promise.race([Promise.allSettled(read.map((s) => s.refresh())), later(WAIT_MS)])
@@ -295,12 +295,18 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     return rows.tasks.value.filter((t) => t.data.status === 'Review' && !done.has(t.key))
   })
 
+  /** A memory is off the screens from the moment the person forgets it. */
+  const known = computed(() => {
+    const gone = new Set([...answered.held.value, ...adopted.value].filter((one) => one.forget).map((one) => memories.currentKey(one.key)))
+    return gone.size ? rows.memories.value.filter((m) => !gone.has(m.key)) : rows.memories.value
+  })
+
   const described = new Map<string, Promise<Attachment>>()
   const board: Board = {
     name: connection.name ?? 'Personal',
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
-    rows, waiting, toReview, answering: answered, pending, live, loaded, prefix, sortingRefused,
+    rows: { ...rows, memories: known }, waiting, toReview, answering: answered, pending, live, loaded, prefix, sortingRefused,
     addTask: (task) => numbering.give(tasks.insert(task).key),
     describe(iri) {
       let found = described.get(iri)
@@ -386,6 +392,11 @@ export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
 }
 
 // Lines, runs and reviews.
+
+/** What the board holds now, for the helpers that work on plain rows. */
+export const snapshot = ({ rows }: Board) => ({
+  tasks: rows.tasks.value, updates: rows.updates.value, asks: rows.asks.value, runs: rows.runs.value, reviews: rows.reviews.value, memories: rows.memories.value, lines: rows.lines.value,
+})
 
 /** A task's runs, oldest first. */
 export const runsOf = (board: Board, task: string) => runsOn(task, board.rows.runs.value) as Row<Run>[]

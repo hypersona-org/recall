@@ -8,7 +8,7 @@ import type { ReviewVerdict } from './kinds/review'
 export const UNDO_MS = 8000
 
 export interface Held {
-  /** The ask that is answered, or the task whose result is reviewed. */
+  /** The ask that is answered, the task whose result is reviewed, or the memory that is forgotten. */
   key: string
   /** The agent that gets it. */
   to: string
@@ -24,6 +24,8 @@ export interface Held {
   /** Its words could not be sent any more: the result was reviewed elsewhere, or the agent sent a newer one. `seen` says
    * that the person knows. */
   unsent?: 'new' | 'seen'
+  /** Only for a memory that is forgotten. Nobody gets it: it is deleted when the time is over, and `text` is its title. */
+  forget?: true
 }
 
 export interface Answering {
