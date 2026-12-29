@@ -59,6 +59,7 @@ describe('the plugin for agents', () => {
     'delete nothing on it.',
     "The person's own rules win.",
     'No secrets on the board.',
+    'its `createdWith` and `modifiedWith` have to name the same app. If they differ, it is not a yes.',
     'Both have to be Recall itself, `https://recall.hypersona.org/client.json`',
   ])('keeps the rule: %s', (words) => {
     expect(skill).toContain(words)
