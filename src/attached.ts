@@ -23,13 +23,17 @@ export interface Attached {
   again(): void
 }
 
+type Rows = Record<'tasks' | 'memories', { value: { key: string }[] }>
+/** An address in the person's Hypersona that has to be asked for. Recall has its tasks and memories on the device already. */
+export const toAsk = (rows: Rows, href: string) => own(href) && !(['tasks', 'memories'] as const).some((kind) => rows[kind].value.some((row) => row.key === href))
+
 /** `text` names the pictures in the order to show them. */
-export function useAttached(board: Pick<Board, 'describe' | 'picture' | 'picturesClosed'>, all: () => Named[], text: () => string): Attached {
+export function useAttached(board: Pick<Board, 'describe' | 'picture' | 'picturesClosed'> & { rows: Rows }, all: () => Named[], text: () => string): Attached {
   const known = shallowRef(new Map<string, Attachment>())
   const drawn = shallowRef(new Map<string, Drawn>())
   const failed = shallowRef(new Set<string>())
   const refused = shallowRef(false)
-  const mine = computed(() => [...new Set(all().map((link) => link.href).filter(own))])
+  const mine = computed(() => [...new Set(all().map((link) => link.href).filter((href) => toAsk(board.rows, href)))])
   let over = false
   onScopeDispose(() => { over = true })
   const draw = async (iri: string) => {

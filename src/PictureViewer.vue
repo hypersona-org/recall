@@ -112,13 +112,16 @@ aside h2 { margin: 0 0 20px; overflow-wrap: anywhere; } .brief { display: none; 
   .bar { padding: 0 12px; height: 38px; font-size: 13.5px; } .stage { padding: 4px 12px 14px; }
   nav { padding: 0 12px 14px; gap: 8px; } nav button { height: 46px; }
 }
-/* A phone held sideways: the picture gets the height, with the answer beside it. The arrows and a swipe turn to the others. */
-@media (max-height: 500px) and (min-width: 600px) {
-  .viewer:not(.alone) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 32vw, 376px); }
+/* A low window, such as a phone held sideways: the picture gets the height. The arrows and a swipe turn to the others. */
+@media (max-height: 500px) {
   header, header:has(.page) { flex-wrap: nowrap; height: 48px; gap: 8px; padding: 0 12px 0 calc(env(safe-area-inset-left) + 4px); } .title { flex-direction: row; gap: 8px; }
   .bar { height: 34px; padding: 0 10px; font-size: 13.5px; } .bar.page { order: 0; flex: 0 1 auto; max-width: 40%; margin: 0; }
   .stage { padding: 0 8px 8px calc(env(safe-area-inset-left) + 8px); } nav { display: none; }
   .side { display: grid; background: rgb(23 16 47 / 0.62); width: 44px; height: 44px; } .left { left: calc(env(safe-area-inset-left) + 14px); } .right { right: 14px; }
+}
+/* With the answer beside it. */
+@media (max-height: 500px) and (min-width: 480px) {
+  .viewer:not(.alone) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 32vw, 376px); }
   aside { max-height: none; border-radius: 0; padding: 0 env(safe-area-inset-right) 0 0; }
 }
 </style>

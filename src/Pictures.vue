@@ -76,5 +76,5 @@ figcaption a:hover { color: var(--fg); text-decoration: underline; text-underlin
   .group { flex: none; }
 }
 /* On a phone held sideways a picture leaves room for the words above it, and gets the whole height when it is opened. */
-@media (max-height: 500px) and (min-width: 600px) { .pictures .large figure { max-width: calc(60dvh * var(--r)); } }
+@media (max-height: 500px) and (min-width: 480px) { .pictures .large figure { max-width: calc(60dvh * var(--r)); } }
 </style>

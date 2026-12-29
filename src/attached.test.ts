@@ -19,6 +19,7 @@ const settled = async () => { for (let i = 0; i < 8; i++) await nextTick() }
 
 function board(kept: Record<string, Partial<Attachment>>, closed = false, drawn: () => Drawn = () => ({ url: 'blob:1', ratio: 2 })) {
   return {
+    rows: { tasks: ref<{ key: string }[]>([]), memories: ref<{ key: string }[]>([]) },
     describe: vi.fn(async (iri: string): Promise<Attachment> => ({ iri, title: 'x', ...(kept[iri.split('/').at(-1)!] ?? { gone: true }) })),
     picture: vi.fn(async () => drawn()),
     picturesClosed: vi.fn(async () => closed),
@@ -85,6 +86,20 @@ test('asks again by itself for what it could not even name, after a while and wh
   stop()
   await vi.advanceTimersByTimeAsync(60_000)
   expect(from.describe).toHaveBeenCalledTimes(6)
+})
+
+test('does not ask for a task or a memory it has on the device, also one that comes in later', async () => {
+  const from = board({})
+  from.describe.mockImplementation(async (iri) => ({ iri, title: 'x', untitled: true, later: true }))
+  from.rows.tasks.value = [{ key: mine('task') }]
+  const { links: rest, waiting, stop } = use(from, () => links('task', 'memory'))
+  await settled()
+  expect([rest.value, waiting.value]).toEqual([links('task'), 1])
+  from.rows.memories.value = [{ key: mine('memory') }]
+  await settled()
+  expect([rest.value, waiting.value]).toEqual([links('task', 'memory'), 0])
+  expect(from.describe.mock.calls).toEqual([[mine('memory')]])
+  stop()
 })
 
 test('changes nothing after its screen is closed', async () => {

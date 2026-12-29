@@ -226,8 +226,7 @@ function memory<T>(name: string): Synced<T> {
     refuse(how: 'conflict' | 'failure', data?: Partial<T>) { refusal = { how, data } },
     currentKey: (key: string) => moved.get(key) ?? key,
     /** For tests: the row was new until now, and gets the address it is stored under as its key. */
-    stored(key: string) {
-      const now = `${key}-stored`
+    stored(key: string, now = `${key}-stored`) {
       moved.set(key, now)
       const all = [...rows.values()]
       rows.clear()

@@ -114,6 +114,21 @@ test('knows what is attached once the connection is back, also when it was opene
   await expect(note).toHaveCount(0)
 })
 
+test('shows an attached task and memory it has on the device without a connection', async ({ page }) => {
+  await page.addInitScript(() => { window.unreachable = true })
+  await page.goto(ask(1))
+  await expect(question(page).getByText('can’t be loaded right now')).toBeVisible()
+  await page.evaluate(() => {
+    const own = (name: string) => `https://app.hypersona.org/p/sam/r/${name}`
+    const { Ask, Task, Memory } = (window as unknown as { board: Record<string, { insert(data: object): { key: string }, stored(key: string, now: string): void, update(key: string, data: object): void }> }).board
+    Task!.stored('https://pod.example/Task/2', own('task'))
+    Memory!.stored(Memory!.insert({ body: 'Mails go out at nine', metadata: {} }).key, own('memory'))
+    Ask!.update('https://pod.example/Ask/1', { attachments: [own('task'), own('memory')] })
+  })
+  await expect(question(page).locator('.links .where')).toHaveText([/^HYP-/, 'Memory', 'GitHub · invoices'])
+  await expect(question(page).getByText('can’t be loaded right now')).toHaveCount(0)
+})
+
 test('gives the place to answer back when the pictures go away while one is open', async ({ page }) => {
   await page.goto(ask(1))
   await large(page, 'The short one').tap()
@@ -151,7 +166,7 @@ test('says where a page elsewhere leads by the end of its name', async ({ page }
 })
 
 test('gives an opened picture the height of a phone held sideways, with the answer beside it', async ({ page }) => {
-  for (const [width, height] of [[844, 390], [740, 360], [667, 375]] as const) {
+  for (const [width, height] of [[844, 390], [740, 360], [667, 375], [568, 320]] as const) {
     await page.setViewportSize({ width, height })
     await page.goto(ask(1))
     const small = (await large(page, 'With the amount').boundingBox())!

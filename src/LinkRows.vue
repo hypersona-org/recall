@@ -4,6 +4,7 @@
 import { computed, shallowRef, watchEffect } from 'vue'
 import Icon from './Icon.vue'
 import { askAgain } from './again'
+import { toAsk } from './attached'
 import { own } from './base'
 import { taskNumber } from './find'
 import { shownLink, type LinkKind } from './links'
@@ -19,7 +20,7 @@ const round = shallowRef(0)
 const retry = askAgain(() => { round.value++ })
 watchEffect(async () => {
   void round.value
-  const found = await Promise.all(props.links.filter((l) => own(l.href) && !props.board.rows.memories.value.some((m) => m.key === l.href)).map((l) => props.board.describe(l.href)))
+  const found = await Promise.all(props.links.filter((l) => toAsk(props.board.rows, l.href)).map((l) => props.board.describe(l.href)))
   described.value = new Map(found.map((a) => [a.iri, a]))
   if (found.some((a) => a.later)) retry.later()
 })
