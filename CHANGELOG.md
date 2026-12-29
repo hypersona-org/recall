@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0](https://github.com/hypersona-org/recall/compare/v1.5.0...v1.6.0) (2026-12-29)
+
+
+### Features
+
+* **agents:** a skill, as a plugin, that teaches an agent to work on the board ([#95](https://github.com/hypersona-org/recall/issues/95)) ([0e8b85d](https://github.com/hypersona-org/recall/commit/0e8b85d6e60887ea45741e6ff1afac28117e3b37))
+* **pictures:** show attached screens in questions, results and tasks ([#96](https://github.com/hypersona-org/recall/issues/96)) ([5a0c410](https://github.com/hypersona-org/recall/commit/5a0c410c8145f2a991e1a7c213c3c6b62896deba))
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.18.1, so a save moves a document to the version it was written for ([#93](https://github.com/hypersona-org/recall/issues/93)) ([f211f1d](https://github.com/hypersona-org/recall/commit/f211f1dc7ca904a7e31d509edf31cd1f0e3f7abd))
+
 ## [1.5.0](https://github.com/hypersona-org/recall/compare/v1.4.0...v1.5.0) (2026-12-28)
 
 
