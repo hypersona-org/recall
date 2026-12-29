@@ -3,20 +3,26 @@
 // kept in the person's own Hypersona, which open in the app that reads them or are saved.
 import { computed, shallowRef, watchEffect } from 'vue'
 import Icon from './Icon.vue'
+import { askAgain } from './again'
+import { toAsk } from './attached'
+import { own } from './base'
 import { taskNumber } from './find'
 import { shownLink, type LinkKind } from './links'
 import type { Named } from './markdown'
-import { BASE, memoryText, openWith, type Attachment, type Board } from './store'
+import { memoryText, openWith, type Attachment, type Board } from './store'
 
 const props = defineProps<{ board: Board, links: Named[] }>()
 defineEmits<{ task: [string] }>()
 type Shown = { key: string, name: string, where: string, kind: LinkKind | 'task' | 'memory' | 'save', href?: string, attachment?: Attachment, gone?: true }
 
-const own = (href: string) => href.startsWith(`${BASE}/p/`)
 const described = shallowRef(new Map<string, Attachment>())
+const round = shallowRef(0)
+const retry = askAgain(() => { round.value++ })
 watchEffect(async () => {
-  const found = await Promise.all(props.links.filter((l) => own(l.href) && !props.board.rows.memories.value.some((m) => m.key === l.href)).map((l) => props.board.describe(l.href)))
+  void round.value
+  const found = await Promise.all(props.links.filter((l) => toAsk(props.board.rows, l.href)).map((l) => props.board.describe(l.href)))
   described.value = new Map(found.map((a) => [a.iri, a]))
+  if (found.some((a) => a.later)) retry.later()
 })
 const rows = computed(() => props.links.flatMap(({ href, name }): Shown[] => {
   const task = props.board.rows.tasks.value.find((t) => t.key === href)
@@ -27,6 +33,7 @@ const rows = computed(() => props.links.flatMap(({ href, name }): Shown[] => {
     const attachment = described.value.get(href)
     if (attachment?.gone) return [{ key: href, name: name ?? attachment.title, where: '', kind: 'page', gone: true }]
     const app = attachment && openWith(attachment)[0]
+    if (attachment?.later) return [{ key: href, name: name ?? 'Something attached', where: 'Can’t be loaded right now', kind: 'page', gone: true }]
     if (!attachment) return [{ key: href, name: name ?? '…', where: 'Hypersona', kind: 'page' }]
     return [{ key: href, name: name ?? attachment.title, where: app?.name ?? 'Save a copy', kind: app ? 'page' : 'save', href: app?.href, attachment }]
   }

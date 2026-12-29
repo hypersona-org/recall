@@ -26,6 +26,8 @@ const PATHS = {
   ask: 'M9 9.3a3 3 0 115.2 2c-1.1 1-2.2 1.5-2.2 3M12 18.2v.1',
   copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
   close: 'M6 6l12 12M18 6L6 18',
+  grow: 'M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6',
+  picture: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 3-3L20 17M15.5 9h.01',
 } as const
 export type IconName = keyof typeof PATHS
 withDefaults(defineProps<{ name: IconName, size?: number }>(), { size: 18 })

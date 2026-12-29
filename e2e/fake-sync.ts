@@ -5,7 +5,8 @@
 // `?board=crowded` one task with many labels and a long comment, `?board=asking` the sorted one with questions,
 // `?board=results` that one with a line, results to review and a day with events, and `?board=kept` the same one on a
 // device that keeps the answers and reviews for the next page, a moment after they are written. `?board=crew` has agents
-// that work, wait and are quiet, lines with results, and memories.
+// that work, wait and are quiet, lines with results, and memories. `?board=pictures` has questions and results with
+// pictures, and `?board=closed` is the same one under an approval that leaves pictures out.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
 
 const BOARD = new URLSearchParams(location.search).get('board')
@@ -82,6 +83,26 @@ const ASKING: Record<string, Record<string, unknown>[]> = {
     { text: 'Send it to every customer today.', task: address('Task/2'), dateCreated: ago(100), from: 'you' },
   ],
 }
+/** Questions with pictures: some to compare, many, and some that can't be shown. `closed` is the same board under an approval that leaves pictures out. */
+const mine = (name: string) => `https://app.hypersona.org/p/sam/r/${name}`
+const PICTURES: Record<string, Record<string, unknown>[]> = {
+  ...SORTED,
+  Ask: [
+    {
+      question: `Which reminder shall we send? Both go out at 9 in the morning. The [short one](${mine('mail-short')}) says only that it is late, and [the second](${mine('mail-amount')}) shows the amount. This is [the mail on a phone](${mine('mail-phone')}).`,
+      options: ['The short one', 'With the amount', 'Neither'], from: 'claude-code', task: address('Task/2'), dateCreated: ago(30),
+      attachments: [mine('mail-phone'), mine('mail-amount'), 'https://www.figma.com/design/KEY123/Reminder-mail?node-id=1-3', 'https://linear.app/example/issue/ABC-12/send-a-reminder', mine('mail-short')],
+    },
+    {
+      question: 'Do these three mails look right?', options: ['All good', 'Change something'], from: 'claude-code', dateCreated: ago(20),
+      attachments: ['phone-2', 'laptop-0', 'phone-1', 'laptop-2', 'phone-0', 'laptop-1'].map(mine),
+    },
+    { question: 'May this one stay?', from: 'codex', dateCreated: ago(10), attachments: [mine('no-picture'), mine('deleted')] },
+    { question: 'Is this page ours?', from: 'codex', dateCreated: ago(5), attachments: [mine('long')] },
+  ],
+  Task: SORTED.Task!.map((one, i) => (i === 3 ? { ...one, attachments: [mine('before'), mine('after')] } : i === 5 ? { ...one, attachments: [mine('mail-amount'), 'https://example.org/notes'] } : one)),
+  Run: [{ task: address('Task/4'), agent: 'claude-code', outcome: 'Delivered', started: ago(90), ended: ago(33), summary: `Amounts are rounded once now. Compare [before](${mine('before')}) and [after](${mine('after')}).` }],
+}
 /** Today at an hour of the clock, where the browser is. */
 const at = (hour: number, minute = 0) => { const time = new Date(); time.setHours(hour, minute, 0, 0); return time.toISOString() }
 const RESULTS: Record<string, Record<string, unknown>[]> = {
@@ -139,7 +160,7 @@ const CREW: Record<string, Record<string, unknown>[]> = {
     { body: 'An older memory without a kind.' },
   ],
 }
-const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, results: RESULTS, kept: RESULTS, crew: CREW }
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, results: RESULTS, kept: RESULTS, crew: CREW, pictures: PICTURES, closed: PICTURES }
 /** What Hypersona answers for a kind the approval leaves out. */
 const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 
@@ -205,8 +226,7 @@ function memory<T>(name: string): Synced<T> {
     refuse(how: 'conflict' | 'failure', data?: Partial<T>) { refusal = { how, data } },
     currentKey: (key: string) => moved.get(key) ?? key,
     /** For tests: the row was new until now, and gets the address it is stored under as its key. */
-    stored(key: string) {
-      const now = `${key}-stored`
+    stored(key: string, now = `${key}-stored`) {
       moved.set(key, now)
       const all = [...rows.values()]
       rows.clear()

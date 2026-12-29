@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// One result an agent made: who made it, what it did in its own words, the links to look at, the checks of the line as the
+// One result an agent made: who made it, what it did in its own words, the pictures and links to look at, the checks of the line as the
 // agent reports them, and the place to approve it or send it back.
 import type { Row } from '@hypersona-org/sdk/sync'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import Attachments from './Attachments.vue'
 import Icon from './Icon.vue'
-import LinkRows from './LinkRows.vue'
 import Markdown from './Markdown.vue'
 import Past from './Past.vue'
 import ReviewBox from './ReviewBox.vue'
@@ -15,6 +15,8 @@ import { colour, lineOf, runsOf, sayTime, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board, task: Row<Task>, keys?: boolean }>()
 const emit = defineEmits<{ give: [Held], task: [string] }>()
+const attachments = ref<InstanceType<typeof Attachments>>()
+const picture = ref<number>()
 const runs = computed(() => runsOf(props.board, props.task.key))
 const run = computed(() => runs.value.at(-1))
 const made = computed(() => madeBy(props.task, run.value))
@@ -39,16 +41,18 @@ function give(review: Held) {
   <article class="result">
     <p class="who"><span class="face" :style="{ background: colour(made.from) }"></span><b>{{ made.from }}</b><span class="small">finished {{ sayTime(made.at) }}{{ nth && ` · ${nth}` }}</span></p>
     <h1 tabindex="-1">{{ task.data.name }}</h1>
-    <Markdown v-if="run?.data.summary" class="body" :text="run.data.summary" />
+    <Markdown v-if="run?.data.summary" class="body" :text="run.data.summary" @click="attachments?.follow($event)" />
     <p v-else class="body small">{{ made.from }} left no words with it.</p>
-    <LinkRows class="links" :board="board" :links="links" @task="$emit('task', $event)" />
+    <Attachments ref="attachments" what="result" v-model:open="picture" class="links" :board="board" :links="links" :text="run?.data.summary ?? ''" :title="task.data.name" :from="made.from" @task="$emit('task', $event)">
+      <ReviewBox class="viewer-box" :task="task.key" :name="task.data.name" :agent="made.from" :run="run?.key" :checks="checks" keys @give="give" />
+    </Attachments>
     <section v-if="checks.length" class="checks">
       <h2>Checks <span class="small">as {{ made.from }} reports them</span></h2>
       <ul>
         <li v-for="c in checks" :key="c.text" :class="{ missing: !c.passed }"><span class="sign" aria-hidden="true"><Icon v-if="c.passed" name="check" :size="14" /><template v-else>?</template></span><span class="grow">{{ c.text }}</span><span v-if="!c.passed" class="small">Not done</span></li>
       </ul>
     </section>
-    <ReviewBox class="box" :task="task.key" :name="task.data.name" :agent="made.from" :run="run?.key" :checks="checks" :unsent="unsent" :keys="keys" @give="give" @seen="board.answering.see($event)" />
+    <ReviewBox v-if="picture === undefined" class="box" :task="task.key" :name="task.data.name" :agent="made.from" :run="run?.key" :checks="checks" :unsent="unsent" :keys="keys" @give="give" @seen="board.answering.see($event)" />
     <slot></slot>
     <Past :board="board" :task="task.key" :now="run?.key" />
   </article>

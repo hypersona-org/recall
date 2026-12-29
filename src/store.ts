@@ -1,10 +1,13 @@
 // Recall's data: the board kinds (projects, tasks, updates, asks, answers, decisions), memories and calendar events,
 // all in the person's own Hypersona. Agents write the same kinds over MCP, so the board is shared with them.
 // The asks and answers are separate kinds on purpose: agents may ask, and only this app, the person's, may answer.
+export { BASE, own } from './base'
+export { FILE_KINDS, type Attachment } from './things'
 export { memoryText, moment, safeLink, sayTime } from './text'
 import { answering, reviewLeft, type Answering, type Held } from './answering'
-import { linkTargets, safeLink } from './text'
-import { OAuthError, OAuthSession, bearerFetch, compatibleWith, createClient, type Authors } from '@hypersona-org/sdk'
+import { BASE } from './base'
+import { safeLink } from './text'
+import { OAuthError, OAuthSession, bearerFetch, createClient, kindOf, type Authors } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { answerShape, type Answer } from './kinds/answer'
@@ -24,23 +27,18 @@ import { updateShape, type Update } from './kinds/update'
 import { keptMemories } from './kept'
 import { memoryFile, pickedKind, saysTheSame } from './memories'
 import { runsOn } from './foryou'
-import { lastPart } from './links'
 import { notesIn } from './notes'
+import type { Drawn } from './pictures'
 import { numberer, numberingOf, takeNumber } from './numbers'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
+import { drafts } from './drafts'
 import { inUtc } from './text'
+import { FILE_KINDS, describe, drawn, type Attachment } from './things'
 
 export type { Answer, Ask, Cycle, Decision, Event, Label, Line, LineReview, Project, Review, Run, Task, Update }
 export type Memory = FileData<MemoryDetails>
 
-export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
-/** The kinds an attachment can be, so the Open with menu knows which apps read it. */
-export const FILE_KINDS = {
-  Deck: 'https://hypersona.org/shapehub/docs@1.0.0#Deck',
-  Document: 'https://hypersona.org/shapehub/docs@1.0.0#Document',
-  Photo: 'https://hypersona.org/shapehub/journal@1.0.0#Photo',
-}
-
+const CONFORMS_TO = 'http://purl.org/dc/terms/conformsTo'
 const CHANGE = ['read', 'create', 'modify', 'delete'] as const
 // Sign-in sends the person back to the app's root. The app's client ID is the address of the client ID document it
 // serves next to it (scripts/client-document.mjs), unless VITE_CLIENT_ID names another, such as a local registration.
@@ -65,9 +63,19 @@ export const session = new OAuthSession({
     { datatypes: [labelShape.iri, cycleShape.iri], actions: ['read'] },
     { datatypes: [numberingShape.iri], actions: ['read', 'modify'] },
     { datatypes: [memoryFile.iri, MEMORY_1_0], actions: [...CHANGE] },
+    // Pictures and documents that agents attach. An approval from before Recall asked for Image goes on without pictures.
     { datatypes: [eventShape.iri, ...Object.values(FILE_KINDS)], actions: ['read'] },
   ],
 })
+
+/** Where the person was and what they had typed when they went to Hypersona to allow more, so they come back to both. */
+const BACK = 'recall back'
+export async function allowMore(board: Pick<Board, 'leave'>) {
+  await board.leave()
+  const { href } = await session.start({ review: true })
+  sessionStorage.setItem(BACK, JSON.stringify({ hash: location.hash, typed: [...drafts] }))
+  location.href = href
+}
 
 type Rows<T> = ShallowRef<Row<T>[]>
 
@@ -107,6 +115,10 @@ export interface Board {
   addTask(task: Task): string
   /** Reads an attached thing's kind and title, for the Attached list. */
   describe(iri: string): Promise<Attachment>
+  /** Fetches an attached picture for the screens. It is only ever drawn, never opened as a page. */
+  picture(iri: string): Promise<Drawn>
+  /** Whether the person's approval leaves out pictures, as one from before Recall asked for them does. */
+  picturesClosed(): Promise<boolean>
   /** Which apps wrote and last changed a stored thing, as Hypersona keeps it. Rejects when it cannot be read now, so that nobody takes that for an answer. */
   writers(resource: string): Promise<Authors>
   /** Fetches an attached thing with this persona's access, to save it. */
@@ -120,15 +132,6 @@ export interface Board {
  * since `currentKey` alone does not tell Vue that its answer changed. */
 export const keyNow = (board: Board, kind: 'projects' | 'tasks', key: string) => (board.rows[kind].value ? board[kind].currentKey(key) : key)
 
-export interface Attachment {
-  iri: string
-  title: string
-  kind?: keyof typeof FILE_KINDS
-  mediaType?: string
-  /** It was deleted, or Recall may not read it. */
-  gone?: true
-}
-
 /** How long an answer's note stays after its write was sent or put in line. */
 const NOTE_MS = 1000
 /** The longest that an answer waits for Hypersona: before the page is left, and before a note of another page is written. */
@@ -140,11 +143,14 @@ const HIDDEN_MS = 500
 const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export async function open(onLost: () => void, say: (note: string) => void): Promise<Board | undefined> {
+  const back = JSON.parse(sessionStorage.getItem(BACK) ?? '{}') as { hash?: string, typed?: [string, string][] }
+  sessionStorage.removeItem(BACK)
+  back.typed?.forEach(([what, words]) => drafts.set(what, words))
   if (new URLSearchParams(location.search).has('state')) {
     await session.complete(location.href).catch((error: unknown) => say(error instanceof OAuthError && error.code === 'access_denied'
       ? 'Access wasn’t granted. Connect again when you’re ready.' // a "no" on the consent screen leaves us signed out
       : 'Connecting didn’t work. Try again.'))
-    history.replaceState(null, '', location.pathname)
+    history.replaceState(null, '', location.pathname + (back.hash ?? ''))
   }
   const connection = session.connection()
   const persona = connection && /\/p\/([^/]+)\/storage$/.exec(new URL(connection.storage).pathname)?.[1]
@@ -326,6 +332,8 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   })
 
   const described = new Map<string, Promise<Attachment>>()
+  const pictures = new Map<string, Promise<Drawn>>()
+  let closed: Promise<boolean> | undefined
   const board: Board = {
     name: connection.name ?? 'Personal',
     storage: connection.storage,
@@ -337,8 +345,29 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
       if (!found) {
         found = describe(authorized, iri)
         described.set(iri, found)
+        // Without a connection it says nothing about the thing, so the next one to ask reads it again.
+        void found.then((a) => { if (a.later) described.delete(iri) })
       }
       return found
+    },
+    picture(iri) {
+      let found = pictures.get(iri)
+      if (!found) {
+        found = drawn(authorized, iri)
+        pictures.set(iri, found)
+        void found.then((one) => { if ('lost' in one) pictures.delete(iri) })
+      }
+      return found
+    },
+    picturesClosed() {
+      // Hypersona answers a search for a kind that the approval leaves out as not found.
+      closed ??= client.lws.storage(BASE, client.persona)
+        .then(({ search }) => (search ? authorized(search, {
+          method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/lws-query+json' }, body: JSON.stringify({ [CONFORMS_TO]: [kindOf(FILE_KINDS.Image)] }),
+        }) : undefined))
+        .then((response) => response?.status === 404 || response?.status === 403)
+        .catch(() => { closed = undefined; return false })
+      return closed
     },
     writers: (resource) => client.authors(resource),
     async download(a) {
@@ -360,25 +389,6 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     },
   }
   return board
-}
-
-/** A HEAD request says what an attached thing is: its kind from the Link header, its title from its name. */
-async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment> {
-  const fallback = lastPart(iri)
-  if (!iri.startsWith(BASE)) return { iri, title: fallback }
-  try {
-    const response = await fetcher(iri, { method: 'HEAD', cache: 'no-store', credentials: 'omit' })
-    if (response.status === 404 || response.status === 410) return { iri, title: 'Not found, or not open to Recall', gone: true }
-    const link = response.headers.get('Link') ?? ''
-    // The server names a kind in either spelling, todo/1.0.0#Todo or todo@1.0.0#Todo (THU-782): compare as shapes.
-    const linked = linkTargets(link)
-    const kind = (Object.keys(FILE_KINDS) as (keyof typeof FILE_KINDS)[])
-      .find((k) => linked.some((target) => compatibleWith(target, FILE_KINDS[k])))
-    const title = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)/)?.[1] ?? fallback
-    return { iri, title: title.replace(/\.(md|markdown)$/, ''), kind, mediaType: response.headers.get('Content-Type') ?? undefined }
-  } catch {
-    return { iri, title: fallback }
-  }
 }
 
 // Words for the screens.

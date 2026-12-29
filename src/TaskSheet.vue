@@ -4,6 +4,7 @@
 // activity in order (runs, comments and reviews), and at the bottom a comment.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
+import Attachments from './Attachments.vue'
 import Icon from './Icon.vue'
 import Markdown from './Markdown.vue'
 import Pick, { type Option } from './Pick.vue'
@@ -15,6 +16,7 @@ import { choicesOf } from './choices'
 import { drafts } from './drafts'
 import { PRIORITIES, taskNumber, whoHas } from './find'
 import type { TaskPriority } from './kinds/task'
+import { linksIn, type Named } from './markdown'
 import { MOVES, canMoveTo, moved, type MoveTo } from './moves'
 import { splitQuestion } from './questions'
 import { plan } from './several'
@@ -113,8 +115,12 @@ watchEffect(async () => {
   const iris = [...new Set([project.value?.data.spec, ...(line.value?.data.context ?? [])].filter((i): i is string => !!i))]
   context.value = await Promise.all(iris.map((iri) => props.board.describe(iri)))
 })
-const attached = ref<Attachment[]>([])
-watchEffect(async () => { attached.value = await Promise.all((props.task.data.attachments ?? []).map((iri) => props.board.describe(iri))) })
+/** What is attached to the task, under the name its description gives it. */
+const attached = computed((): Named[] => {
+  const names = new Map(linksIn(props.task.data.description ?? '').map((l) => [l.href, l.name]))
+  return [...new Set(props.task.data.attachments ?? [])].map((href) => ({ href, name: names.get(href) }))
+})
+const picture = ref<number>()
 const memoryTitle = (a: Attachment) => {
   const m = props.board.rows.memories.value.find((r) => r.key === a.iri)
   return m ? memoryText(m.data.body).title.slice(0, 32) : a.title
@@ -271,7 +277,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
         <Markdown :text="line.data.instructions ?? 'No steps written yet.'" />
       </div>
       <div v-else class="how">
-        <p v-for="a in attached" :key="a.iri">{{ a.title }} <span class="muted">· {{ a.kind ?? 'File' }}</span></p>
+        <Attachments v-if="attached.length" what="task" v-model:open="picture" :board="board" :links="attached" :text="task.data.description ?? ''" :title="task.data.name" @task="emit('open', $event)" />
         <p v-if="!line && context.length" class="context"><span class="muted">Read first</span><span v-for="c in context" :key="c.iri" class="ref"><span aria-hidden="true">{{ KIND_ICON[c.kind ?? ''] ?? '◇' }}</span>{{ memoryTitle(c) }}</span></p>
         <p v-if="!attached.length" class="muted">Nothing attached to this task.</p>
       </div>
