@@ -1,0 +1,66 @@
+import { expect, test, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
+import { useAttached } from './attached'
+import type { Named } from './markdown'
+import type { Drawn } from './pictures'
+import type { Attachment } from './things'
+
+const mine = (name: string) => `https://app.hypersona.org/p/sam/r/${name}`
+const FRAME = 'https://www.figma.com/design/KEY123/Mail'
+const links = (...names: string[]): Named[] => names.map((name) => ({ href: name.includes(':') ? name : mine(name) }))
+const settled = async () => { for (let i = 0; i < 8; i++) await nextTick() }
+
+function board(kept: Record<string, Partial<Attachment>>, closed = false, drawn: () => Drawn = () => ({ url: 'blob:1', ratio: 2 })) {
+  return {
+    describe: vi.fn(async (iri: string): Promise<Attachment> => ({ iri, title: 'x', ...(kept[iri.split('/').at(-1)!] ?? { gone: true }) })),
+    picture: vi.fn(async () => drawn()),
+    picturesClosed: vi.fn(async () => closed),
+  }
+}
+const image = (title: string, more = {}): Partial<Attachment> => ({ title, kind: 'Image', mediaType: 'image/png', ...more })
+const use = (from: ReturnType<typeof board>, all: () => Named[], text = '') => { const scope = effectScope(); return { ...scope.run(() => useAttached(from, all, () => text))!, stop: () => scope.stop() } }
+
+test('takes the pictures out of the links, with the page each was made on', async () => {
+  const from = board({ a: image('Short', { source: FRAME }), b: image('Amount'), doc: { title: 'Notes', kind: 'Document', mediaType: 'text/markdown' }, bad: { kind: 'Image', mediaType: 'image/svg+xml' } })
+  const { pictures, links: rest, closed } = use(from, () => links('a', FRAME, 'doc', 'b', 'bad', 'https://example.org/x'), `[B](${mine('b')})`)
+  expect(rest.value).toHaveLength(6)
+  await settled()
+  expect(pictures.value.map((p) => [p.name, p.url, p.ratio])).toEqual([['Amount', 'blob:1', 2], ['Short', 'blob:1', 2]])
+  expect(rest.value).toEqual(links('doc', 'bad', 'https://example.org/x'))
+  expect(closed.value).toBe(0)
+  expect(from.describe).toHaveBeenCalledTimes(4)
+})
+
+test('counts what it cannot open only while pictures are not allowed', async () => {
+  const shut = use(board({}, true), () => links('a', 'b', 'https://example.org/x'))
+  await settled()
+  expect([shut.closed.value, shut.links.value]).toEqual([2, links('https://example.org/x')])
+  const allowed = use(board({}), () => links('a'))
+  await settled()
+  expect([allowed.closed.value, allowed.links.value]).toEqual([0, links('a')])
+})
+
+test('reads what is attached later, and tries again what could not be loaded', async () => {
+  let down = true
+  const from = board({ a: image('A'), b: image('B') }, false, () => (down ? { lost: 'later' } : { url: 'blob:2', ratio: 1 }))
+  const all = ref(links('a'))
+  const { pictures, again } = use(from, () => all.value)
+  await settled()
+  all.value = links('a', 'b')
+  await settled()
+  expect(pictures.value.map((p) => p.lost)).toEqual(['later', 'later'])
+  down = false
+  again()
+  expect(pictures.value.every((p) => !p.lost && !p.url)).toBe(true)
+  await settled()
+  expect(pictures.value.map((p) => p.url)).toEqual(['blob:2', 'blob:2'])
+})
+
+test('changes nothing after its screen is closed', async () => {
+  const from = board({ a: image('A') })
+  const { pictures, stop } = use(from, () => links('a'))
+  stop()
+  await settled()
+  expect(pictures.value).toEqual([])
+  expect(from.picture).not.toHaveBeenCalled()
+})

@@ -3,16 +3,16 @@
 // kept in the person's own Hypersona, which open in the app that reads them or are saved.
 import { computed, shallowRef, watchEffect } from 'vue'
 import Icon from './Icon.vue'
+import { own } from './base'
 import { taskNumber } from './find'
 import { shownLink, type LinkKind } from './links'
 import type { Named } from './markdown'
-import { BASE, memoryText, openWith, type Attachment, type Board } from './store'
+import { memoryText, openWith, type Attachment, type Board } from './store'
 
 const props = defineProps<{ board: Board, links: Named[] }>()
 defineEmits<{ task: [string] }>()
 type Shown = { key: string, name: string, where: string, kind: LinkKind | 'task' | 'memory' | 'save', href?: string, attachment?: Attachment, gone?: true }
 
-const own = (href: string) => href.startsWith(`${BASE}/p/`)
 const described = shallowRef(new Map<string, Attachment>())
 watchEffect(async () => {
   const found = await Promise.all(props.links.filter((l) => own(l.href) && !props.board.rows.memories.value.some((m) => m.key === l.href)).map((l) => props.board.describe(l.href)))

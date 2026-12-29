@@ -101,7 +101,7 @@ Write one `Ask` per question:
 - `question`: the question itself first, up to its question mark. That is the headline. Below it, in Markdown, what they need to decide and what you recommend. They may read it on a phone, without your conversation.
 - `options`: two to four short answers they can press.
 - `from`: your name. `task`: the task it is about, so that Recall puts questions that hold up other work first.
-- `attachments`: the addresses that help them decide, such as a design, a pull request or a document. Recall names a link from its address, so keep the readable part. For another name, link it in the text: `[the two versions](https://…)`.
+- `attachments`: the addresses that help them decide, such as a design, a pull request or a document. Recall names a link from its address, so keep the readable part. For another name, link it in the text: `[the two versions](https://…)`. A picture that is kept in the board's persona (PNG, JPEG, WebP or GIF) is shown under the question, in the order your text links them. A picture anywhere else stays a link.
 
 Then go on with what does not depend on it. If nothing is left, leave the task `Claimed`, tell the person in your conversation that a question waits in Recall, and stop. Do not poll in a loop, and do not post the same question again.
 

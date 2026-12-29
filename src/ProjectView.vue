@@ -51,7 +51,7 @@ watchEffect(async () => {
     ...decisions.value.flatMap((d) => d.data.attachments ?? [])])]
   attached.value = await Promise.all(iris.map((iri) => props.board.describe(iri)))
 })
-const KIND_TONE = { Deck: 'rose', Document: 'sky', Photo: 'amber' } as const
+const KIND_TONE = { Deck: 'rose', Document: 'sky', Photo: 'amber', Image: 'amber' } as const
 const menuFor = ref<string>()
 const attaching = ref(false)
 const link = ref('')

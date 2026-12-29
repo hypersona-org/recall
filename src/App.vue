@@ -33,7 +33,7 @@ const lost = ref(false)
 const note = ref('')
 const route = ref(location.hash || '#/today')
 addEventListener('hashchange', () => { route.value = location.hash || '#/today'; opened.value = undefined; scrollTo(0, 0) })
-onMounted(async () => { board.value = await open(() => { lost.value = true; note.value = 'Recall lost its connection. Connect again to carry on.' }, (text) => { note.value = text }); opening.value = false })
+onMounted(async () => { board.value = await open(() => { lost.value = true; note.value = 'Recall lost its connection. Connect again to carry on.' }, (text) => { note.value = text }); route.value = location.hash || '#/today'; opening.value = false })
 
 const page = computed(() => (route.value.split('/')[1] ?? 'today').split('?')[0])
 /** What the address names after the page: a project, a question, a line, an agent, a memory or a day. */
@@ -111,7 +111,7 @@ const disconnect = async () => {
 }
 /** / opens the search and N a new task, unless the person is writing or a dialog is open. */
 addEventListener('keydown', (event) => {
-  if (!board.value || lost.value || resuming.value || step.value || typing(event) || document.querySelector('dialog[open]')) return
+  if (!board.value || lost.value || resuming.value || step.value || typing(event) || document.querySelector('dialog[open], [aria-modal="true"]')) return
   if (event.key === '/') searching.value = true
   else if (event.key.toLowerCase() === 'n') make('task')
   else return
