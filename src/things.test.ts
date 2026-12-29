@@ -20,12 +20,17 @@ test('says what a thing is from its kind, and what it is called from its metadat
 
 test('calls a photo a photo, although it is an image too', async () => {
   const headers = link(FILE_KINDS.Image, `, <${FILE_KINDS.Photo}>; rel="type"`)
-  expect(await describe(answers({ [THING]: () => new Response(null, { headers }) }), THING)).toMatchObject({ kind: 'Photo', title: '1f', untitled: true })
+  expect(await describe(answers({ [THING]: () => new Response(null, { headers }), [META]: () => new Response(null, { status: 404 }) }), THING)).toMatchObject({ kind: 'Photo', title: '1f', untitled: true })
 })
 
 test('tells what is gone from what could not be read, and asks nobody else', async () => {
   expect(await describe(answers({ [THING]: () => new Response(null, { status: 404 }) }), THING)).toMatchObject({ gone: true })
-  for (const fetcher of [answers({}), answers({ [THING]: () => new Response(null, { status: 503 }) })]) expect(await describe(fetcher, THING)).toEqual({ iri: THING, title: '1f', untitled: true })
+  const there = () => new Response(null, { headers: link(FILE_KINDS.Image) })
+  // Without the metadata too: a picture must not lose its name for as long as the page is open.
+  for (const fetcher of [answers({}), answers({ [THING]: () => new Response(null, { status: 503 }) }), answers({ [THING]: there }), answers({ [THING]: there, [META]: () => new Response(null, { status: 502 }) })]) {
+    expect(await describe(fetcher, THING)).toEqual({ iri: THING, title: '1f', untitled: true, later: true })
+  }
+  expect(await describe(answers({ [THING]: () => new Response(null, { status: 403 }) }), THING)).toEqual({ iri: THING, title: '1f', untitled: true })
   const never = answers({})
   expect(await describe(never, 'https://example.org/a/page')).toEqual({ iri: 'https://example.org/a/page', title: 'page', untitled: true })
   expect(never).not.toHaveBeenCalled()

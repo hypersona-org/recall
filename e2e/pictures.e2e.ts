@@ -92,12 +92,81 @@ test('says so when a file is no picture, and keeps its name and description', as
 })
 
 test('loads a picture again when the connection was gone', async ({ page }) => {
-  await page.addInitScript(() => { window.unreachable = true })
+  await page.addInitScript(() => { window.unreachable = 'files' })
   await page.goto(ask(1))
   await expect(pictures(page).getByText('This picture can’t be loaded right now.').first()).toBeVisible()
   await page.evaluate(() => { window.unreachable = false })
   await pictures(page).getByRole('button', { name: 'Try again' }).first().tap()
   await expect(pictures(page).getByRole('img')).toHaveCount(3)
+})
+
+test('knows what is attached once the connection is back, also when it was opened without one', async ({ page }) => {
+  await page.addInitScript(() => { window.unreachable = true })
+  await page.goto(ask(1))
+  const note = question(page).getByText('What came with this question can’t be loaded right now')
+  await expect(note).toBeVisible()
+  await expect(question(page).locator('.links .link-rows > *')).toHaveCount(2)
+  await fits(page)
+  await question(page).getByRole('button', { name: 'Try again' }).tap()
+  await expect(note).toBeVisible()
+  await page.evaluate(() => { window.unreachable = false; dispatchEvent(new Event('online')) })
+  await expect(names(page)).toHaveText(['The short one', 'With the amount', 'The mail on a phone'])
+  await expect(note).toHaveCount(0)
+})
+
+test('gives the place to answer back when the pictures go away while one is open', async ({ page }) => {
+  await page.goto(ask(1))
+  await large(page, 'The short one').tap()
+  await viewer(page, 'The short one').getByRole('textbox').fill('at nine')
+  const detach = (kind: 'Ask' | 'Task', n: number) => page.evaluate(([kind, key]) => {
+    (window as unknown as { board: Record<string, { update(key: string, data: object): void }> }).board[kind!]!.update(key!, { attachments: [] })
+  }, [kind, `https://pod.example/${kind}/${n}`])
+  await detach('Ask', 1)
+  await expect(page.locator('.viewer')).toHaveCount(0)
+  await expect(question(page).getByRole('textbox')).toHaveValue('at nine')
+  await page.goto(`/?board=pictures#/review/${address('Task/4')}`)
+  await large(page, 'After').tap()
+  await detach('Task', 4)
+  await expect(page.locator('.viewer')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible()
+})
+
+test('says where a page elsewhere leads by the end of its name', async ({ page }) => {
+  await page.goto(ask(4))
+  const link = pictures(page).getByRole('link', { name: 'Open on figma.com.a-long-name.evil.example' })
+  const whole = () => page.locator('a.page bdi').last().evaluate((name) => {
+    const [cut, all] = [name.parentElement!.getBoundingClientRect(), name.getBoundingClientRect()]
+    return all.right <= cut.right + 1 && cut.width > 60
+  })
+  for (const width of [320, 412, 800, 1440]) {
+    await page.setViewportSize({ width, height: 860 })
+    await expect(link).toBeVisible()
+    expect(await whole(), `on the page at ${width}`).toBe(true)
+    expect((await link.locator('svg').boundingBox())!.width).toBe(16)
+    await large(page, 'A page elsewhere').tap()
+    expect(await whole(), `opened at ${width}`).toBe(true)
+    await fits(page)
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('gives an opened picture the height of a phone held sideways, with the answer beside it', async ({ page }) => {
+  for (const [width, height] of [[844, 390], [740, 360], [667, 375]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto(ask(1))
+    const small = (await large(page, 'With the amount').boundingBox())!
+    await large(page, 'With the amount').tap()
+    const open = viewer(page, 'With the amount')
+    const shown = (await open.locator('.stage img').boundingBox())!
+    expect(shown.width, `at ${width}`).toBeGreaterThan(small.width)
+    expect(shown.height, `at ${width}`).toBeGreaterThan(0.65 * height)
+    expect(shown.y + shown.height).toBeLessThanOrEqual(height)
+    await expect(open.getByRole('textbox')).toBeVisible()
+    await open.getByRole('button', { name: 'Next picture' }).tap()
+    await expect(viewer(page, 'The mail on a phone')).toBeVisible()
+    await fits(page)
+    await page.keyboard.press('Escape')
+  }
 })
 
 test('offers to let Recall see pictures, and comes back to the same question', async ({ page }) => {
@@ -106,10 +175,12 @@ test('offers to let Recall see pictures, and comes back to the same question', a
   await expect(question(page).getByText('Recall can’t open 3 of the things attached.')).toBeVisible()
   await expect(question(page).locator('.links .link-rows > *')).toHaveCount(2)
   await fits(page)
+  await question(page).getByRole('textbox').fill('at nine')
   await question(page).getByRole('button', { name: 'Let Recall see pictures' }).tap()
   // Hypersona's page is left out here: the stand-in comes straight back with an answer.
   await page.waitForURL(/state=x/)
   await expect(question(page).getByText('There may be pictures with this question')).toBeVisible()
+  await expect(question(page).getByRole('textbox')).toHaveValue('at nine')
   expect(await page.evaluate(() => sessionStorage.getItem('recall back'))).toBeNull()
 })
 

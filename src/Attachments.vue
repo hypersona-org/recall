@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What came with a question, a result or a task: its pictures, a way to let Recall see them when it may not yet, and its
 // other links as rows. The slot is the place to answer, which stands beside a picture that is open.
-import { ref } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import LinkRows from './LinkRows.vue'
 import PictureViewer from './PictureViewer.vue'
@@ -14,7 +14,10 @@ const props = defineProps<{ board: Board, links: Named[], text: string, title: s
 defineEmits<{ task: [string] }>()
 /** The picture that is open, by its place. */
 const open = defineModel<number | undefined>('open')
-const { pictures, links: rest, closed, again } = useAttached(props.board, () => props.links, () => props.text)
+const { pictures, links: rest, closed, waiting, again } = useAttached(props.board, () => props.links, () => props.text)
+// The page hides its own place to answer while a picture is open, so without pictures nothing is open.
+watch(() => pictures.value.length, (some) => { if (!some) open.value = undefined })
+onBeforeUnmount(() => { open.value = undefined })
 /** Opens the picture that a link in the text names. Its address leads to a file that only opens with access. */
 function follow(event: MouseEvent) {
   const href = (event.target as HTMLElement).closest('a')?.href
@@ -31,6 +34,11 @@ const allow = async () => { asking.value = true; await allowMore(props.board).ca
 <template>
   <div class="attachments">
     <Pictures v-if="pictures.length" :pictures="pictures" @open="open = $event" @again="again" />
+    <div v-if="waiting" class="closed" role="status">
+      <span class="tile"><Icon name="picture" :size="22" /></span>
+      <span class="grow"><b>What came with this {{ what }} can’t be loaded right now</b><span>Recall tries again when the connection is back.</span></span>
+      <button type="button" class="ghost" @click="again">Try again</button>
+    </div>
     <div v-if="closed" class="closed">
       <span class="tile"><Icon name="picture" :size="22" /></span>
       <span class="grow"><b>There may be pictures with this {{ what }}</b><span>Recall can’t open {{ closed === 1 ? 'one' : closed }} of the things attached. You have not let it see pictures yet.</span></span>

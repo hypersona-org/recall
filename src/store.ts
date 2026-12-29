@@ -5,7 +5,7 @@ export { BASE, own } from './base'
 export { FILE_KINDS, type Attachment } from './things'
 export { memoryText, moment, safeLink, sayTime } from './text'
 import { answering, reviewLeft, type Answering, type Held } from './answering'
-import { BASE, own } from './base'
+import { BASE } from './base'
 import { safeLink } from './text'
 import { OAuthError, OAuthSession, bearerFetch, createClient, kindOf, type Authors } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
@@ -31,6 +31,7 @@ import { notesIn } from './notes'
 import type { Drawn } from './pictures'
 import { numberer, numberingOf, takeNumber } from './numbers'
 import { MEMORY_1_0, clearOldMemories } from './old-memories'
+import { drafts } from './drafts'
 import { inUtc } from './text'
 import { FILE_KINDS, describe, drawn, type Attachment } from './things'
 
@@ -67,12 +68,12 @@ export const session = new OAuthSession({
   ],
 })
 
-/** Where the person was when they went to Hypersona to allow more, so they come back to the same question. */
+/** Where the person was and what they had typed when they went to Hypersona to allow more, so they come back to both. */
 const BACK = 'recall back'
 export async function allowMore(board: Pick<Board, 'leave'>) {
   await board.leave()
   const { href } = await session.start({ review: true })
-  sessionStorage.setItem(BACK, location.hash)
+  sessionStorage.setItem(BACK, JSON.stringify({ hash: location.hash, typed: [...drafts] }))
   location.href = href
 }
 
@@ -142,13 +143,14 @@ const HIDDEN_MS = 500
 const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export async function open(onLost: () => void, say: (note: string) => void): Promise<Board | undefined> {
-  const back = sessionStorage.getItem(BACK) ?? ''
+  const back = JSON.parse(sessionStorage.getItem(BACK) ?? '{}') as { hash?: string, typed?: [string, string][] }
   sessionStorage.removeItem(BACK)
+  back.typed?.forEach(([what, words]) => drafts.set(what, words))
   if (new URLSearchParams(location.search).has('state')) {
     await session.complete(location.href).catch((error: unknown) => say(error instanceof OAuthError && error.code === 'access_denied'
       ? 'Access wasn’t granted. Connect again when you’re ready.' // a "no" on the consent screen leaves us signed out
       : 'Connecting didn’t work. Try again.'))
-    history.replaceState(null, '', location.pathname + back)
+    history.replaceState(null, '', location.pathname + (back.hash ?? ''))
   }
   const connection = session.connection()
   const persona = connection && /\/p\/([^/]+)\/storage$/.exec(new URL(connection.storage).pathname)?.[1]
@@ -344,7 +346,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
         found = describe(authorized, iri)
         described.set(iri, found)
         // Without a connection it says nothing about the thing, so the next one to ask reads it again.
-        void found.then((a) => { if (!a.mediaType && !a.gone && own(iri)) described.delete(iri) })
+        void found.then((a) => { if (a.later) described.delete(iri) })
       }
       return found
     },

@@ -59,7 +59,7 @@ onUnmounted(() => {
           <button ref="closeButton" type="button" class="round" aria-label="Close" @click="emit('close')"><Icon name="close" :size="20" /></button>
           <span class="title"><b>{{ now.name }}</b><span v-if="pictures.length > 1">{{ place + 1 }} of {{ pictures.length }}</span></span>
           <button v-if="now.url" type="button" class="bar" @click="full = !full">{{ full ? 'Fit' : 'Full size' }}</button>
-          <a v-if="now.source" class="bar" :href="now.source.href" target="_blank" rel="noopener noreferrer" :aria-label="now.source.open"><Figma v-if="now.source.figma" /><Icon v-else name="out" :size="16" /><span class="long">{{ now.source.open }}</span><span v-if="now.source.figma" class="brief">Figma</span></a>
+          <a v-if="now.source" class="bar" :class="{ page: !now.source.figma }" :href="now.source.href" target="_blank" rel="noopener noreferrer" :aria-label="now.source.open"><Figma v-if="now.source.figma" /><Icon v-else name="out" :size="16" /><span class="long"><bdi>{{ now.source.open }}</bdi></span><span v-if="now.source.figma" class="brief">Figma</span></a>
         </header>
         <div class="stage" :class="{ full }" @touchstart.passive="touch" @touchend.passive="lift">
           <img v-if="now.url" :key="now.iri" :src="now.url" :alt="now.description ?? now.name" @click="full = !full" />
@@ -82,6 +82,9 @@ header { flex: none; display: flex; align-items: center; gap: 12px; height: 72px
 .title { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: baseline; font-size: 15px; line-height: 24px; }
 .title b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .title span { flex: none; font-size: 13.5px; color: #b9b3d0; }
 .bar { flex: none; display: inline-flex; gap: 6px; align-items: center; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid rgb(255 255 255 / 0.2); background: none; color: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.bar :deep(svg) { flex: none; }
+/* Cut at its start: the end of a host says whose site it is. */
+.bar.page { flex: 0 1 auto; min-width: 0; max-width: 45%; } .page .long { direction: rtl; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar:hover, .round:hover { background: rgb(255 255 255 / 0.12); }
 .round { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
 .stage { flex: 1; min-height: 0; padding: 8px 80px 24px; display: grid; place-items: center; }
@@ -104,8 +107,18 @@ aside h2 { margin: 0 0 20px; overflow-wrap: anywhere; } .brief { display: none; 
   aside :deep(.viewer-box) { border: 0; border-radius: 0; box-shadow: none; } .viewer { display: flex; flex-direction: column; } .stage-side { flex: 1; } aside { flex: none; padding: 0; border-radius: 18px 18px 0 0; max-height: 45dvh; } .stage { padding: 8px 64px 16px; } }
 @media (max-width: 760px) {
   header { height: calc(env(safe-area-inset-top) + 60px); padding: env(safe-area-inset-top) 12px 0 8px; gap: 6px; }
-  .title { flex-direction: column; gap: 0; } .title b { max-width: 100%; line-height: 20px; } .long, .side { display: none; } .brief { display: inline; }
+  .title { flex-direction: column; gap: 0; } .title b { max-width: 100%; line-height: 20px; } .bar:not(.page) .long, .side { display: none; } .brief { display: inline; }
+  header:has(.page) { flex-wrap: wrap; height: auto; padding-top: calc(env(safe-area-inset-top) + 10px); padding-bottom: 8px; } .bar.page { order: 1; flex: 1 0 100%; max-width: 100%; justify-content: center; margin-left: 4px; }
   .bar { padding: 0 12px; height: 38px; font-size: 13.5px; } .stage { padding: 4px 12px 14px; }
   nav { padding: 0 12px 14px; gap: 8px; } nav button { height: 46px; }
+}
+/* A phone held sideways: the picture gets the height, with the answer beside it. The arrows and a swipe turn to the others. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .viewer:not(.alone) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 32vw, 376px); }
+  header, header:has(.page) { flex-wrap: nowrap; height: 48px; gap: 8px; padding: 0 12px 0 calc(env(safe-area-inset-left) + 4px); } .title { flex-direction: row; gap: 8px; }
+  .bar { height: 34px; padding: 0 10px; font-size: 13.5px; } .bar.page { order: 0; flex: 0 1 auto; max-width: 40%; margin: 0; }
+  .stage { padding: 0 8px 8px calc(env(safe-area-inset-left) + 8px); } nav { display: none; }
+  .side { display: grid; background: rgb(23 16 47 / 0.62); width: 44px; height: 44px; } .left { left: calc(env(safe-area-inset-left) + 14px); } .right { right: 14px; }
+  aside { max-height: none; border-radius: 0; padding: 0 env(safe-area-inset-right) 0 0; }
 }
 </style>

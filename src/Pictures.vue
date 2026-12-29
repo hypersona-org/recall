@@ -25,7 +25,7 @@ const shape = (p: Picture) => ({ '--r': Math.min(3.2, Math.max(0.45, p.ratio)) }
       <figure v-for="p in large" :key="p.iri" :style="shape(p)">
         <div v-if="p.lost" class="shot lost"><Icon name="picture" :size="22" /><b>{{ p.name }}</b><span v-if="p.description">{{ p.description }}</span><small>{{ LOST[p.lost] }} <button v-if="p.lost === 'later'" type="button" class="link" @click="$emit('again')">Try again</button></small></div>
         <button v-else type="button" class="shot" :aria-label="`${p.name}, open large`" :aria-busy="!p.url || undefined" @click="$emit('open', p.index)"><img v-if="p.url" :src="p.url" :alt="p.description ?? p.name" /><span class="grow-sign"><Icon name="grow" :size="16" /></span></button>
-        <figcaption><span class="name">{{ p.name }}</span><a v-if="p.source" :href="p.source.href" target="_blank" rel="noopener noreferrer" :aria-label="`${p.name}, ${p.source.open}`" :title="p.source.open"><Figma v-if="p.source.figma" /><Icon v-else name="out" :size="16" /><span v-if="p.ratio > 1" class="word">{{ p.source.open }}</span></a></figcaption>
+        <figcaption><span class="name">{{ p.name }}</span><a v-if="p.source" :class="{ page: !p.source.figma }" :href="p.source.href" target="_blank" rel="noopener noreferrer" :aria-label="`${p.name}, ${p.source.open}`" :title="p.source.open"><Figma v-if="p.source.figma" /><Icon v-else name="out" :size="16" /><span v-if="p.ratio > 1 || !p.source.figma" class="word"><bdi>{{ p.source.open }}</bdi></span></a></figcaption>
       </figure>
     </div>
     <div v-if="small.length" class="small-ones">
@@ -51,7 +51,10 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; object-posit
 figcaption { display: flex; gap: 0 12px; justify-content: space-between; margin-top: 8px; font-size: 13.5px; line-height: 20px; }
 .name { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 figcaption a { display: inline-flex; flex: none; max-width: 60%; gap: 7px; align-items: center; align-self: start; min-height: 20px; color: var(--muted); text-decoration: none; }
+figcaption a :deep(svg) { flex: none; }
 .word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Cut at its start: the end of a host says whose site it is. */
+.page .word { direction: rtl; }
 figcaption a:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 .lost { height: auto; min-height: 160px; aspect-ratio: auto; display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; text-align: center; padding: 16px; font-size: 13.5px; line-height: 20px; overflow-wrap: anywhere; cursor: default; box-shadow: none; border-style: dashed; }
 .lost b { color: var(--fg); } .lost small { font-size: 13.5px; }
@@ -67,8 +70,11 @@ figcaption a:hover { color: var(--fg); text-decoration: underline; text-underlin
   .pictures:not(.wide, .one) .large { margin: 0 -16px; padding: 0 16px 6px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 16px; scrollbar-width: none; gap: 12px; }
   .pictures:not(.wide, .one) figure { flex: none; width: min(78vw, calc(300px * var(--r))); scroll-snap-align: start; }
   .one figure { width: min(100%, calc(420px * var(--r))); }
-  .grow-sign { opacity: 1; } figcaption a { padding: 0 4px; } .word { display: none; }
+  .grow-sign { opacity: 1; } figcaption a { padding: 0 4px; } a:not(.page) .word { display: none; }
+  figcaption:has(.page) { flex-direction: column; } figcaption .page { max-width: 100%; padding: 0; min-height: 28px; }
   .small-ones { flex-wrap: nowrap; overflow-x: auto; margin: 20px -16px 0; padding: 0 16px 4px; scrollbar-width: none; }
   .group { flex: none; }
 }
+/* On a phone held sideways a picture leaves room for the words above it, and gets the whole height when it is opened. */
+@media (max-height: 500px) and (min-width: 600px) { .pictures .large figure { max-width: calc(60dvh * var(--r)); } }
 </style>

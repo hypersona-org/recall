@@ -25,16 +25,19 @@ export interface Attachment {
   source?: string
   /** It was deleted, or Recall may not read it. */
   gone?: true
+  /** It could not be asked now, without a connection, so nothing is known about it yet. */
+  later?: true
 }
 
 /** A HEAD request says what an attached thing is, by its kind in the Link header. Its metadata says what it is called. */
 export async function describe(fetcher: typeof fetch, iri: string): Promise<Attachment> {
   const nameless: Attachment = { iri, title: lastPart(iri), untitled: true }
   if (!own(iri)) return nameless
+  const later: Attachment = { ...nameless, later: true }
   try {
     const response = await fetcher(iri, { method: 'HEAD', cache: 'no-store', credentials: 'omit' })
     if (response.status === 404 || response.status === 410) return { iri, title: 'Not found, or not open to Recall', untitled: true, gone: true }
-    if (!response.ok) return nameless
+    if (!response.ok) return response.status >= BUSY ? later : nameless
     // The server names a kind in either spelling, todo/1.0.0#Todo or todo@1.0.0#Todo: compare as shapes.
     const linked = linkTargets(response.headers.get('Link') ?? '')
     const kind = (Object.keys(FILE_KINDS) as (keyof typeof FILE_KINDS)[])
@@ -45,13 +48,16 @@ export async function describe(fetcher: typeof fetch, iri: string): Promise<Atta
       ...(about.title ? { title: about.title.replace(/\.(md|markdown)$/, '') } : { title: nameless.title, untitled: true }),
     }
   } catch {
-    return nameless
+    return later
   }
 }
+/** From here on a status is about Hypersona at this moment, not about the thing. */
+const BUSY = 500
 async function aboutThing(fetcher: typeof fetch, iri: string, metadata: string | undefined): Promise<About> {
   if (!metadata || !own(metadata)) return {}
-  const response = await fetcher(metadata, { cache: 'no-store', credentials: 'omit' }).catch(() => undefined)
-  return response?.ok ? aboutIn(await response.text(), metadata, iri) : {}
+  const response = await fetcher(metadata, { cache: 'no-store', credentials: 'omit' })
+  if (response.status >= BUSY) throw new Error('Hypersona could not answer now')
+  return response.ok ? aboutIn(await response.text(), metadata, iri) : {}
 }
 
 /** Fetches a picture and has the browser draw it once, which says how large it is, and whether it is a picture at all. */

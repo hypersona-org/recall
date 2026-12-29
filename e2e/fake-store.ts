@@ -12,8 +12,8 @@ const WRITTEN: Record<string, string> = { 'https://pod.example/Ask/3': 'https://
 const BOARD = new URLSearchParams(location.search).get('board')
 if (BOARD === 'asking') WRITTEN['https://pod.example/Update/2'] = 'https://claude.ai/oauth/client.json'
 
-/** Set by a test: Hypersona cannot be reached for who wrote something, or for a picture. */
-declare global { interface Window { unreachable?: boolean } }
+/** Set by a test: Hypersona cannot be reached for who wrote something or for what is attached, or only not for the `files`. */
+declare global { interface Window { unreachable?: boolean | 'files' } }
 
 const CLOSED = BOARD === 'closed'
 /** The person's pictures: what each is called, how large it is and a colour to draw it in. */
@@ -23,6 +23,7 @@ const KEPT: Record<string, { title?: string, description?: string, source?: stri
   'mail-short': { title: 'The short one', source: FRAME, size: [1440, 900], colour: '#3b6fe0' },
   'mail-phone': { source: 'javascript:alert(1)', size: [390, 844], colour: '#2f9a54' },
   'no-picture': { title: 'A page that calls itself a picture', description: 'Somebody saved a web page as a picture.' },
+  long: { title: 'A page elsewhere', source: 'https://www.figma.com.a-long-name.evil.example/x', size: [1440, 900], colour: '#3b6fe0' },
   before: { title: 'Before', size: [1280, 720], colour: '#8a84a3' },
   after: { title: 'After', source: 'https://example.org/changed', size: [1280, 720], colour: '#2f9a54' },
   ...Object.fromEntries(['Late', 'Very late', 'Paid'].flatMap((name, i) => [['Laptop', 1440, 900], ['Phone', 390, 844]]
@@ -33,6 +34,7 @@ if (CLOSED) session.start = async () => ({ href: '/?board=closed&state=x' }) as 
 const nameOf = (iri: string) => iri.split('/').at(-1)!
 const describe = async (iri: string): Promise<real.Attachment> => {
   if (!real.own(iri)) return { iri, title: nameOf(iri), untitled: true }
+  if (window.unreachable === true) return { iri, title: nameOf(iri), untitled: true, later: true }
   const kept = KEPT[nameOf(iri)]
   if (CLOSED || !kept) return { iri, title: 'Not found, or not open to Recall', untitled: true, gone: true }
   const { title, description, source } = kept
@@ -68,7 +70,7 @@ export const open: typeof real.open = async (...args) => {
     if (held) numberings.update(held.key, { next: held.data.next + 1 })
     return held?.data.next
   }, board.tasks)
-  return { ...board, describe, picture: (iri) => drawn(file, iri), picturesClosed: async () => CLOSED, addTask(task) { const { key } = board.tasks.insert(task); numbering.give(key); return key }, writers: (resource) => (window.unreachable
+  return { ...board, describe, picture: (iri) => drawn(file, iri), picturesClosed: async () => CLOSED, addTask(task) { const { key } = board.tasks.insert(task); numbering.give(key); return key }, writers: (resource) => (window.unreachable === true
     ? Promise.reject(new TypeError('Failed to fetch'))
     : Promise.resolve({ created: { person: 'https://hypersona.example/cid/o/1', app: WRITTEN[resource] ?? real.CLIENT_ID } })) }
 }

@@ -98,6 +98,7 @@ const PICTURES: Record<string, Record<string, unknown>[]> = {
       attachments: ['phone-2', 'laptop-0', 'phone-1', 'laptop-2', 'phone-0', 'laptop-1'].map(mine),
     },
     { question: 'May this one stay?', from: 'codex', dateCreated: ago(10), attachments: [mine('no-picture'), mine('deleted')] },
+    { question: 'Is this page ours?', from: 'codex', dateCreated: ago(5), attachments: [mine('long')] },
   ],
   Task: SORTED.Task!.map((one, i) => (i === 3 ? { ...one, attachments: [mine('before'), mine('after')] } : i === 5 ? { ...one, attachments: [mine('mail-amount'), 'https://example.org/notes'] } : one)),
   Run: [{ task: address('Task/4'), agent: 'claude-code', outcome: 'Delivered', started: ago(90), ended: ago(33), summary: `Amounts are rounded once now. Compare [before](${mine('before')}) and [after](${mine('after')}).` }],
