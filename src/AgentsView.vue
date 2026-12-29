@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // The agents of the board, by what they are doing now, and the page of one: what it has in hand, what waits for the
 // person, its numbers and what it did. Under + stands how to add one.
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import AgentWork from './AgentWork.vue'
 import Connect from './Connect.vue'
 import Icon from './Icon.vue'
 import RowList, { type Item } from './RowList.vue'
 import type { Making } from './Compose.vue'
-import { AGENT_GROUPS, agentInWords, agentsOf, deedsOf, lastWritten, numbersOf } from './agents'
+import { AGENT_GROUPS, agentInWords, agentsOf, deedsOf, lastWritten, numbersOf, whoCame } from './agents'
 import { ADD_AGENT, SENTENCE } from './first'
 import { runsOn } from './foryou'
 import { taskNumber, type Kept } from './find'
@@ -24,16 +24,26 @@ const groups = computed(() => AGENT_GROUPS.map((name) => ({ name, agents: agents
 const now = computed(() => (props.agent === undefined ? groups.value[0]?.agents[0] : agents.value.find((a) => a.name === props.agent)))
 const link = (name: string) => `#/agents/${encodeURIComponent(name)}`
 
+/** How often the steps look whether the board was read. */
+const LOOK_MS = 250
 const adding = computed(() => props.agent === '+')
 const to = ref<string>()
-/** Who was on the board when the steps opened. The first one after that is the new agent, and the page goes on to it. */
-let before: Set<string> | undefined
-watch([adding, () => props.board.loaded.value !== 'opening', agents], ([open, ready]) => {
-  if (!open || !ready) { before = undefined; return }
-  before ??= new Set(agents.value.map((a) => a.name))
-  const fresh = agents.value.find((a) => !before!.has(a.name))
-  if (fresh) location.replace(link(fresh.name))
+const came = computed(() => whoCame(rows.value))
+/** Who had come before the steps opened. The first one after that is the new agent, and the page goes on to it. A device
+ * opens with the board as it last had it, so this waits until what agents did since is read too. */
+const before = shallowRef<Set<string>>()
+watch(adding, (open, _, stop) => {
+  before.value = undefined
+  if (!open) return
+  const look = () => { if (props.board.caughtUp()) { before.value = came.value; clearInterval(timer) } }
+  const timer = setInterval(look, LOOK_MS)
+  stop(() => clearInterval(timer))
+  look()
 }, { immediate: true })
+watch(came, (names) => {
+  const agent = before.value && [...names].find((name) => !before.value!.has(name))
+  if (agent) location.replace(link(agent))
+})
 
 const row = (task: Kept<Task>, side?: string, href?: string): Item => ({ key: task.key, name: task.data.name, number: taskNumber(task.data.number, props.board.prefix.value), task: { priority: task.data.priority }, side, href })
 const working = computed(() => (now.value?.working ?? []).map((task) => {

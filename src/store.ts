@@ -107,6 +107,8 @@ export interface Board {
   live: ShallowRef<boolean>
   /** Whether the rows can be shown yet: `all` once every kind was read, `some` when a kind could not be read. */
   loaded: ShallowRef<'opening' | 'all' | 'some'>
+  /** Whether what agents did was read from Hypersona since the page opened, and not only from the copy on the device. */
+  caughtUp(): boolean
   /** What stands before a task's number, such as HYP in HYP-12. */
   prefix: ComputedRef<string | undefined>
   /** Whether the person's approval leaves out labels, cycles or numbers, as one from before Recall asked for them does. */
@@ -140,6 +142,8 @@ const WAIT_MS = 3000
 const TAKEN_OVER_MS = 15_000
 /** A page that is only hidden still runs this long after. One that is closed does not, and leaves its notes. */
 const HIDDEN_MS = 500
+/** Whether Hypersona refused a kind because the approval leaves it out. */
+const leftOut = (error: unknown) => [403, 404].includes((error as { status?: number }).status ?? 0)
 const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export async function open(onLost: () => void, say: (note: string) => void): Promise<Board | undefined> {
@@ -180,7 +184,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const sorting = [labels, cycles, numberings] as Synced<unknown>[]
   const sortingRefused = shallowRef(false)
   for (const { ready } of sorting) {
-    ready.catch((error: unknown) => { if ([403, 404].includes((error as { status?: number }).status ?? 0)) sortingRefused.value = true })
+    ready.catch((error: unknown) => { if (leftOut(error)) sortingRefused.value = true })
   }
 
   const all = [projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories, events] as Synced<unknown>[]
@@ -242,6 +246,9 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const live = shallowRef(false)
   const loaded = shallowRef<'opening' | 'all' | 'some'>('opening')
   void Promise.allSettled(all.map((s) => s.ready)).then((read) => { loaded.value = read.every((r) => r.status === 'fulfilled') ? 'all' : 'some' })
+  // A kind that the approval leaves out is never read, so nobody waits for it.
+  const byAgents = new Set([tasks, updates, asks, runs, memories] as Synced<unknown>[])
+  for (const kind of byAgents) kind.ready.catch((error: unknown) => { if (leftOut(error)) byAgents.delete(kind) })
   const status = () => {
     pending.value = [...all, oldMemories].reduce((n, s) => n + s.pending(), 0)
     live.value = tasks.live
@@ -338,7 +345,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
     name: connection.name ?? 'Personal',
     storage: connection.storage,
     projects, tasks, updates, asks, answers, decisions, lines, runs, reviews, memories,
-    rows: { ...rows, memories: known }, waiting, toReview, answering: answeringAll, pending, live, loaded, prefix, sortingRefused,
+    rows: { ...rows, memories: known }, waiting, toReview, answering: answeringAll, pending, live, loaded, caughtUp: () => [...byAgents].every((kind) => kind.fresh), prefix, sortingRefused,
     addTask(task) { const { key } = tasks.insert(task); numbering.give(key); return key },
     describe(iri) {
       let found = described.get(iri)

@@ -11,6 +11,9 @@ const MAIL = 'Start a mail with what the customer has to do.'
 type Kept = { rows: { toArray: { key: string, data: unknown }[] }, update(key: string, data: unknown): void, stored(key: string): void }
 /** Somebody else changes a row, such as an agent. */
 const change = (page: Page, kind: string, name: string, data: unknown) => page.evaluate(([kind, key, data]) => (window as unknown as { board: Record<string, Kept> }).board[kind as string]!.update(key as string, data), [kind, decodeURIComponent(address(name)), data])
+/** Something new comes on the board. */
+const put = (page: Page, kind: string, data: object) => page.evaluate(([kind, data]) => { (window as unknown as { board: Record<string, { insert(data: object): void }> }).board[kind as string]!.insert(data as object) }, [kind, data] as const)
+const now = () => new Date().toISOString()
 /** What the board holds of a kind. */
 const held = <T>(page: Page, kind: string) => page.evaluate((name) => (window as unknown as { board: Record<string, { rows: { toArray: { data: unknown }[] } }> }).board[name]!.rows.toArray.map((row) => row.data), kind) as Promise<T[]>
 
@@ -85,7 +88,44 @@ test.describe('on a computer', () => {
     await expect(page.getByText(/^Look at my Recall board in Hypersona/)).toBeVisible()
     await change(page, 'Task', 'Task/1', { claimedBy: 'claude-code' })
     await expect(page.getByText('Waiting for Cursor to come on your board')).toBeVisible()
-    await page.evaluate(() => (window as unknown as { board: { Update: { insert(data: object): void } } }).board.Update.insert({ text: 'Hello', from: 'cursor', dateCreated: new Date().toISOString() }))
+    await put(page, 'Update', { text: 'Hello', from: 'cursor', dateCreated: now() })
+    await expect(title(page)).toHaveText('cursor')
+  })
+
+  test('an agent that was given a task before comes when it does its first thing', async ({ page }) => {
+    await page.goto('/?board=crew#/agents')
+    await put(page, 'Task', { name: 'Tidy the photos', status: 'Open', from: 'you', for: 'newbie', dateCreated: now() })
+    await expect(page.getByRole('link', { name: /^newbie/ })).toBeVisible()
+    await page.getByRole('link', { name: 'Add', exact: true }).click()
+    await expect(title(page)).toHaveText('Which agent shall we add?')
+    await put(page, 'Update', { text: 'Hello', from: 'newbie', dateCreated: now() })
+    await expect(title(page)).toHaveText('newbie')
+  })
+
+  test('naming an agent while the steps are open does not mean that it came', async ({ page }) => {
+    await page.goto('/?board=crew#/agents/%2B')
+    await expect(title(page)).toHaveText('Which agent shall we add?')
+    await put(page, 'Task', { name: 'Tidy the photos', status: 'Open', from: 'you', for: 'asked', dateCreated: now() })
+    await put(page, 'Update', { text: 'Could you look?', from: 'you', to: 'told', dateCreated: now() })
+    await put(page, 'Line', { name: 'Sort the post', review: 'NoReview', from: 'you', agents: ['listed'], dateCreated: now() })
+    for (const name of ['asked', 'told', 'listed']) await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible()
+    await expect(title(page)).toHaveText('Which agent shall we add?')
+  })
+
+  test('what agents did before this device caught up does not count as a new one', async ({ page }) => {
+    /** Whether the updates were read since the page opened. */
+    const read = (fresh: boolean) => page.evaluate((fresh) => { (window as unknown as { board: { Update: { fresh: boolean } } }).board.Update.fresh = fresh }, fresh)
+    await page.goto('/?board=crew#/agents')
+    await expect(page.getByRole('link', { name: /^claude-code/ })).toBeVisible()
+    await read(false)
+    await page.getByRole('link', { name: 'Add', exact: true }).click()
+    await expect(title(page)).toHaveText('Which agent shall we add?')
+    await put(page, 'Update', { text: 'From yesterday', from: 'older', dateCreated: new Date(Date.now() - 86_400_000).toISOString() })
+    await expect(page.getByRole('link', { name: /^older/ })).toBeVisible()
+    await read(true)
+    await page.waitForTimeout(600) // The steps look every quarter of a second.
+    await expect(title(page)).toHaveText('Which agent shall we add?')
+    await put(page, 'Update', { text: 'Hello', from: 'cursor', dateCreated: now() })
     await expect(title(page)).toHaveText('cursor')
   })
 

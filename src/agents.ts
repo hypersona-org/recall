@@ -59,6 +59,12 @@ export function agentsOf(rows: Traces, waiting: Kept<Ask>[], toReview: Kept<Task
   }).sort((a, b) => b.last.localeCompare(a.last) || a.name.localeCompare(b.name))
 }
 
+/** The agents that did something themselves. Whom the person only named, for a task, a comment or a line, is not among them. */
+export function whoCame({ tasks, updates, asks, runs, memories }: Traces): Set<string> {
+  const names = [tasks.map((t) => t.data.claimedBy), updates.map((u) => u.data.from), asks.map((a) => a.data.from), runs.map((r) => r.data.agent), memories.map((m) => m.data.writer)]
+  return new Set(names.flat().filter((name): name is string => !!name && name !== 'you'))
+}
+
 /** Who made a task's result: the agent of its last run, or the one that has it. */
 const makerOf = (task: Kept<Task>, runs: Kept<Run>[]) => runsOn(task.key, runs).at(-1)?.data.agent ?? task.data.claimedBy
 

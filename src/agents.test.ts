@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentInWords, agentsOf, deedsOf, lastWritten, linesOf, numbersOf, type Traces } from './agents'
+import { agentInWords, agentsOf, deedsOf, lastWritten, linesOf, numbersOf, whoCame, type Traces } from './agents'
 import type { Kept } from './find'
 import type { Ask } from './kinds/ask'
 import type { Line } from './kinds/line'
@@ -31,6 +31,12 @@ describe('the agents of the board', () => {
     expect(agentsOf(rows, [], []).map(({ name, last }) => [name, last])).toEqual([
       ['poet', day(5)], ['cursor', day(3)], ['claude', day(2)], ['night', day(1)], ['chatgpt', ''], ['codex', ''], ['tester', ''],
     ])
+  })
+  it('came once they did something themselves, not when the person only named them', () => {
+    const named: Traces = { ...none, tasks: [task('1', { for: 'codex' }), task('2', { claimedBy: 'you' })], updates: [update('v', 'you', day(4), { to: 'chatgpt' })], memories: [{ key: 'n', data: { writer: 'you' } }, { key: 'o', data: {} }], lines: [line('l', ['tester'])] }
+    expect([...whoCame(named)]).toEqual([])
+    const did: Traces = { ...none, tasks: [task('1', { claimedBy: 'claude', status: 'Done' })], updates: [update('u', 'cursor', day(3))], asks: [ask('a', 'codex', day(2))], runs: [run('r', '1', 'night', day(1))], memories: [{ key: 'm', data: { writer: 'poet' } }] }
+    expect([...whoCame(did)]).toEqual(['claude', 'cursor', 'codex', 'night', 'poet'])
   })
   it('stand under what they do now, with a word on what that is', () => {
     const tasks = [
