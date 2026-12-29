@@ -2,7 +2,7 @@
 
 The short terms, privacy notice and list of providers of Recall. The build writes each as a plain page at `/legal/<file name without .md>` on the app's own address ([`scripts/legal.mjs`](../scripts/legal.mjs)), and the app's client ID document links the terms and the privacy notice.
 
-**All three are published and in force since 4 December 2026, version 1.0.**
+**All three are published and in force since 4 December 2026. The terms and the providers are at version 1.0, the privacy notice at 1.1 (29 December 2026).**
 
 | File | Document | Page |
 | --- | --- | --- |

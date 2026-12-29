@@ -44,7 +44,8 @@ test('the build writes one page per document, with no script and nothing from an
   assert.deepEqual(emitted.map((file) => file.fileName), ['legal/terms.html', 'legal/privacy.html', 'legal/providers.html'])
   for (const file of emitted) {
     assert.doesNotMatch(file.source, /<script|<link|src="http/)
-    assert.match(file.source, /Version 1\.0 · 4 December 2026/)
+    const version = file.fileName === 'legal/privacy.html' ? 'Version 1.1 · 29 December 2026' : 'Version 1.0 · 4 December 2026'
+    assert.ok(file.source.includes(version), file.fileName)
     assert.doesNotMatch(file.source, /Draft\./)
   }
 })

@@ -2,8 +2,8 @@
 title: "Recall: Privacy Notice"
 nav: "Privacy Notice"
 order: 2
-version: "1.0"
-date: 2026-12-04
+version: "1.1"
+date: 2026-12-29
 status: published
 ---
 
@@ -26,7 +26,7 @@ Thundr CommV, Sint-Lievenslaan 254/103, 9000 Gent, Belgium, company number 0778.
 
 | What | Where it is kept | Why |
 | --- | --- | --- |
-| What you and your agents make: projects, tasks, lines, asks and answers, decisions, updates, runs, reviews, events and memories | In your Hypersona store, and a working copy on your device | To give you the app you asked for (contract, Article 6(1)(b) GDPR) |
+| What you and your agents make: projects, tasks, lines, asks and answers, decisions, updates, runs, reviews, events and memories, and the pictures and documents attached to them | In your Hypersona store, and a working copy on your device | To give you the app you asked for (contract, Article 6(1)(b) GDPR) |
 | The app's sign-in and which persona you connected | On your device | So you do not sign in on every visit |
 
 That is all. Recall collects no usage statistics and builds no profile of you.
