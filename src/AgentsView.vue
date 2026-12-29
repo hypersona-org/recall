@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // The agents of the board, by what they are doing now, and the page of one: what it has in hand, what waits for the
-// person, its numbers and what it did.
+// person, its numbers and what it did. Under + stands how to add one.
 import { computed, reactive, ref, watch } from 'vue'
 import AgentWork from './AgentWork.vue'
+import Connect from './Connect.vue'
 import Icon from './Icon.vue'
 import RowList, { type Item } from './RowList.vue'
 import type { Making } from './Compose.vue'
 import { AGENT_GROUPS, agentInWords, agentsOf, deedsOf, lastWritten, numbersOf } from './agents'
+import { ADD_AGENT, SENTENCE } from './first'
 import { runsOn } from './foryou'
 import { taskNumber, type Kept } from './find'
 import { splitQuestion } from './questions'
@@ -15,13 +17,23 @@ import { appName } from './writers'
 
 const props = defineProps<{ board: Board, agent?: string }>()
 defineEmits<{ make: [Making], task: [string] }>()
-const HOW_TO = 'https://developer.hypersona.org/agents/mcp/'
 const rows = computed(() => snapshot(props.board))
 const agents = computed(() => agentsOf(rows.value, props.board.waiting.value, props.board.toReview.value))
 const groups = computed(() => AGENT_GROUPS.map((name) => ({ name, agents: agents.value.filter((a) => a.group === name) })).filter((g) => g.agents.length))
 /** Without a name in the address, the first one of the list. */
 const now = computed(() => (props.agent === undefined ? groups.value[0]?.agents[0] : agents.value.find((a) => a.name === props.agent)))
 const link = (name: string) => `#/agents/${encodeURIComponent(name)}`
+
+const adding = computed(() => props.agent === '+')
+const to = ref<string>()
+/** Who was on the board when the steps opened. The first one after that is the new agent, and the page goes on to it. */
+let before: Set<string> | undefined
+watch([adding, () => props.board.loaded.value !== 'opening', agents], ([open, ready]) => {
+  if (!open || !ready) { before = undefined; return }
+  before ??= new Set(agents.value.map((a) => a.name))
+  const fresh = agents.value.find((a) => !before!.has(a.name))
+  if (fresh) location.replace(link(fresh.name))
+}, { immediate: true })
 
 const row = (task: Kept<Task>, side?: string, href?: string): Item => ({ key: task.key, name: task.data.name, number: taskNumber(task.data.number, props.board.prefix.value), task: { priority: task.data.priority }, side, href })
 const working = computed(() => (now.value?.working ?? []).map((task) => {
@@ -60,7 +72,7 @@ watch(() => now.value?.name, async (name) => {
   <div class="desk" :class="{ named: agent !== undefined, clear: !agents.length, alone: !now }">
     <section class="list" aria-label="All agents">
       <h1 v-if="agents.length" class="sr-only on-phone">Agents</h1>
-      <header><h2 class="grow">Agents</h2><a class="ghost" :href="HOW_TO" target="_blank" rel="noopener"><Icon name="plus" :size="16" />Add</a></header>
+      <header><h2 class="grow">Agents</h2><a class="ghost" :href="ADD_AGENT" :aria-current="adding ? 'page' : undefined"><Icon name="plus" :size="16" />Add</a></header>
       <div class="scroll">
         <template v-for="g in groups" :key="g.name">
           <h3>{{ g.name }}</h3>
@@ -70,11 +82,21 @@ watch(() => now.value?.name, async (name) => {
             <span class="small cut" :class="{ hot: a.group === 'Waiting on you' }">{{ agentInWords(a) }}</span>
           </a>
         </template>
-        <a v-if="agents.length" class="add on-phone" :href="HOW_TO" target="_blank" rel="noopener">How to connect another agent</a>
+        <a v-if="agents.length" class="add on-phone" :href="ADD_AGENT">How to connect another agent</a>
       </div>
     </section>
 
-    <section v-if="now" class="main" aria-label="Agent">
+    <section v-if="adding" class="main adding" aria-label="New agent">
+      <header><span class="grow small">New agent</span></header>
+      <div class="scroll">
+        <div class="in new">
+          <h1>Which agent shall we add?</h1>
+          <p class="muted">It gets the board through Hypersona, and stands in this list from the first thing it does.</p>
+          <Connect :to="to" :words="SENTENCE" waits="to come on your board" @pick="to = $event" />
+        </div>
+      </div>
+    </section>
+    <section v-else-if="now" class="main" aria-label="Agent">
       <header>
         <span class="grow small">{{ now.group }}<template v-if="now.last"> · last seen {{ ago(now.last) }}</template></span>
         <button class="ghost" type="button" @click="$emit('make', { for: now.name })">Give it a task</button>
@@ -111,7 +133,7 @@ watch(() => now.value?.name, async (name) => {
       <div v-else>
         <h1>No agents yet</h1>
         <p>Connect Claude, ChatGPT, Cursor or another agent to Hypersona, and ask it to claim a task on Recall. It stands here from the first thing it does.</p>
-        <a class="ghost" :href="HOW_TO" target="_blank" rel="noopener">How to connect one<Icon name="out" :size="16" /></a>
+        <a class="ghost" :href="ADD_AGENT">How to connect one</a>
       </div>
     </section>
 
@@ -125,6 +147,8 @@ watch(() => now.value?.name, async (name) => {
 <style scoped>
 .alone { grid-template-columns: 392px minmax(0, 1fr); }
 .hot { color: var(--amber); }
+.new { max-width: 760px; }
+.new > p { margin: 6px 0 0; }
 .head { display: flex; gap: 18px; align-items: center; overflow-wrap: anywhere; }
 .head p { margin: 0; }
 .face.big { width: 48px; height: 48px; }
@@ -151,6 +175,7 @@ watch(() => now.value?.name, async (name) => {
 @media (max-width: 760px) {
   .desk:not(.named):not(.clear) .main { display: none; }
   .desk > .main > header { height: auto; padding: 14px 16px 0; border: 0; }
+  .desk > .adding > header { display: none; }
   .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .numbers div { padding: 14px 16px; }
   .numbers div:nth-child(3) { border-left: 0; }

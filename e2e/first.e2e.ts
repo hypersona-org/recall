@@ -42,6 +42,13 @@ for (const [where, use] of [['on a computer', { viewport: { width: 1440, height:
       await page.getByRole('button', { name: 'Copy', exact: true }).click()
       await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
       expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`^Take the task “${TASK}” from my Recall board`))
+      // What teaches it the board is open on a computer. On a phone it opens when asked for, as the line is for a computer.
+      const extra = page.getByRole('heading', { name: 'In Codex, add the Recall plugin' })
+      const line = page.getByText('codex plugin add recall@hypersona')
+      if (where === 'on a phone') { await expect(line).toBeHidden(); await extra.click() }
+      await expect(line).toBeVisible()
+      await page.getByRole('button', { name: 'Copy the line' }).click()
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('codex plugin marketplace add hypersona-org/plugins ; codex plugin add recall@hypersona')
       expect(await fits(page)).toBe(0)
       await agent(page, { claims: true })
       await expect(title(page)).toHaveText('Claude has your task.')
@@ -64,6 +71,7 @@ for (const [where, use] of [['on a computer', { viewport: { width: 1440, height:
       await page.addStyleTag({ content: ':root { --sans: monospace !important; }' })
       for (const who of ['Claude', 'ChatGPT', 'Cursor', 'Another']) {
         await page.getByRole('button', { name: who, exact: true }).click()
+        await page.locator('details').evaluate((extra: HTMLDetailsElement) => { extra.open = true })
         expect(await fits(page), who).toBe(0)
       }
     })

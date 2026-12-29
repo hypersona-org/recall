@@ -76,6 +76,19 @@ test.describe('on a computer', () => {
     await expect(title(page)).toHaveText('Late invoices: may the reminder go out after seven days?')
   })
 
+  test('adding an agent goes on to its page when it does its first thing', async ({ page }) => {
+    await page.goto('/?board=crew#/agents')
+    await page.getByRole('link', { name: 'Add', exact: true }).click()
+    await expect(title(page)).toHaveText('Which agent shall we add?')
+    await page.getByRole('button', { name: 'Cursor', exact: true }).click()
+    await expect(page.getByText('npx skills add hypersona-org/recall')).toBeVisible()
+    await expect(page.getByText(/^Look at my Recall board in Hypersona/)).toBeVisible()
+    await change(page, 'Task', 'Task/1', { claimedBy: 'claude-code' })
+    await expect(page.getByText('Waiting for Cursor to come on your board')).toBeVisible()
+    await page.evaluate(() => (window as unknown as { board: { Update: { insert(data: object): void } } }).board.Update.insert({ text: 'Hello', from: 'cursor', dateCreated: new Date().toISOString() }))
+    await expect(title(page)).toHaveText('cursor')
+  })
+
   test('an address with a name or a line nobody has says so', async ({ page }) => {
     await page.goto('/?board=crew#/agents/nobody')
     await expect(title(page)).toHaveText('No agent has this name')
@@ -241,7 +254,7 @@ test.describe('on a computer', () => {
     test(`fits a window of ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/?board=crew#/today')
-      for (const hash of ['lines', `line/${address('Line/1')}`, `line/${address('Line/1')}?change`, 'agents', 'agents/claude-code', 'memory', `memory/${address('Memory/2')}`]) {
+      for (const hash of ['lines', `line/${address('Line/1')}`, `line/${address('Line/1')}?change`, 'agents', 'agents/%2B', 'agents/claude-code', 'memory', `memory/${address('Memory/2')}`]) {
         await page.evaluate((to) => { location.hash = to }, `#/${hash}`)
         await expect(title(page), hash).toHaveCount(1)
         expect(await page.evaluate((wide) => document.documentElement.scrollWidth - wide, page.viewportSize()!.width), hash).toBeLessThanOrEqual(0)
@@ -260,7 +273,9 @@ test.describe('on a phone', () => {
     await page.getByRole('link', { name: 'Back to lines' }).tap()
     await expect(title(page)).toHaveText('Lines')
     await page.goto('/?board=crew#/agents')
-    await expect(page.getByRole('link', { name: 'How to connect another agent' })).toBeVisible()
+    await page.getByRole('link', { name: 'How to connect another agent' }).tap()
+    await expect(title(page)).toHaveText('Which agent shall we add?')
+    await page.getByRole('link', { name: 'Back to agents' }).tap()
     await page.getByRole('link', { name: /^codex/ }).tap()
     await expect(title(page)).toHaveText('codex')
     await page.getByRole('link', { name: 'Back to agents' }).tap()
