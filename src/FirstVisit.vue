@@ -2,10 +2,12 @@
 // The first visit, a page of its own: what the person wants done, which agent does it, and the first thing it asks.
 // The page moves on by itself when the agent takes the task and when it asks.
 import { computed, nextTick, ref, watch } from 'vue'
+import Connect from './Connect.vue'
 import Icon from './Icon.vue'
 import Question from './Question.vue'
+import Waits from './Waits.vue'
 import type { Held } from './answering'
-import { firstAsk, HELPERS, sentence, stepNumber, STEPS, whoTook, type Step, type Visit } from './first'
+import { firstAsk, sentence, stepNumber, STEPS, whoTook, type Step, type Visit } from './first'
 import mark from './mark.svg'
 import type { Board } from './store'
 
@@ -25,7 +27,6 @@ function add() {
 const enter = (event: KeyboardEvent) => { if (!event.isComposing) { event.preventDefault(); add() } }
 
 const task = computed(() => props.board.rows.tasks.value.find(({ key }) => key === props.visit.task))
-const helper = computed(() => HELPERS.find((one) => one.name === props.visit.to) ?? HELPERS[0]!)
 const ask = computed(() => firstAsk(props.visit.task, props.board.waiting.value))
 /** The agent under its own name, at the start of a sentence. */
 const agent = computed(() => {
@@ -34,13 +35,7 @@ const agent = computed(() => {
 })
 const title = computed(() => ({ task: 'What would you like off your plate?', agent: 'Who should do it?', taken: `${agent.value} has your task.`, question: `${agent.value} is on it, and has a question.`, result: `${agent.value} is done.` })[props.step])
 const words = computed(() => sentence(task.value?.data.name ?? ''))
-const thing = computed(() => (helper.value.name === 'Another' ? 'your agent' : helper.value.name))
 
-const copied = ref('')
-async function copy(text: string, what: string) {
-  copied.value = await navigator.clipboard.writeText(text).then(() => what, () => 'failed')
-  if (copied.value !== 'failed') setTimeout(() => { copied.value = '' }, 2500)
-}
 function give(answer: Held) {
   props.board.answering.give(answer)
   emit('over', '#/today')
@@ -74,36 +69,12 @@ watch(() => props.step, async () => { await nextTick(); scrollTo(0, 0); heading.
       </template>
 
       <template v-else-if="step === 'agent'">
-        <div class="picks" role="group" aria-label="Who should do it?"><button v-for="h in HELPERS" :key="h.name" type="button" :aria-pressed="helper.name === h.name" @click="$emit('keep', { ...visit, to: h.name })">{{ h.name }}</button></div>
-        <ol class="card do">
-          <li>
-            <i aria-hidden="true">1</i>
-            <div>
-              <h2>Add Hypersona to {{ thing }}</h2>
-              <p class="muted">{{ helper.how }}</p>
-              <p v-if="helper.setting" class="setting"><code>{{ helper.setting }}</code></p>
-              <div class="buttons">
-                <a class="primary" :href="helper.href" target="_blank" rel="noopener">{{ helper.button }}<Icon name="out" :size="16" /></a>
-                <button v-if="helper.setting" class="ghost" type="button" @click="copy(helper.setting, 'setting')"><Icon :name="copied === 'setting' ? 'check' : 'copy'" :size="16" />{{ copied === 'setting' ? 'Copied' : helper.name === 'Cursor' ? 'Copy the lines' : 'Copy the address' }}</button>
-              </div>
-            </div>
-          </li>
-          <li>
-            <i aria-hidden="true">2</i>
-            <div>
-              <h2>Say this to {{ thing }}</h2>
-              <p class="setting">{{ words }}</p>
-              <div class="buttons"><button class="ghost" type="button" @click="copy(words, 'words')"><Icon :name="copied === 'words' ? 'check' : 'copy'" :size="16" />{{ copied === 'words' ? 'Copied' : 'Copy' }}</button></div>
-              <p v-if="copied === 'failed'" class="muted" role="status">Your browser does not let Recall copy. Select the text instead.</p>
-            </div>
-          </li>
-          <li class="waits"><span class="pulse" aria-hidden="true"></span><div><h2>Waiting for {{ thing }} to take the task</h2><p class="muted">This page moves on by itself.</p></div></li>
-        </ol>
+        <Connect :to="visit.to" :words="words" waits="to take the task" @pick="$emit('keep', { ...visit, to: $event })" />
       </template>
 
       <template v-else-if="step === 'taken'">
         <p class="muted lead">You hear from it here when it has a question or a result. You can leave this page open, or look at your board meanwhile.</p>
-        <div class="card do"><div class="waits"><span class="pulse" aria-hidden="true"></span><div><h2>{{ task?.data.name }}</h2><p class="muted">Being worked on</p></div></div></div>
+        <Waits class="card" :title="task?.data.name" note="Being worked on" />
         <button class="primary on" type="button" @click="$emit('over', '#/tasks')">Go to my board</button>
       </template>
 
@@ -141,7 +112,6 @@ header { position: relative; display: grid; grid-template-columns: 1fr auto 1fr;
 
 main { position: relative; max-width: 760px; margin: 0 auto; padding: 72px 0 64px; }
 h1 { font: 400 64px/68px var(--serif); letter-spacing: -0.015em; outline: 0; overflow-wrap: anywhere; }
-h2 { font: 600 15px/24px var(--sans); letter-spacing: 0; overflow-wrap: anywhere; }
 p { margin: 0; }
 .lead { margin: 12px 0 28px; }
 .put { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 10px 10px 20px; border: 1.5px solid var(--primary); border-radius: 14px; background: var(--card); box-shadow: 0 20px 50px -24px rgb(42 30 97 / 0.4); }
@@ -150,32 +120,11 @@ p { margin: 0; }
 .put textarea::placeholder { color: var(--muted); opacity: 1; }
 .ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
-.picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 24px 0 16px; }
-.picks button { height: 56px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-weight: 600; cursor: pointer; }
-.picks button:hover { background: var(--wash); }
-.picks [aria-pressed=true] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: var(--card); }
-.do { margin: 0; padding: 0; list-style: none; border-radius: 16px; }
-.do > * { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 14px; padding: 20px 22px; }
-.do > * + * { border-top: 1px solid var(--line); }
-.do i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--tint); color: var(--primary); font: 600 13.5px/1 var(--sans); }
-.setting { margin-top: 12px; padding: 14px 16px; border-radius: 10px; background: var(--wash); overflow-wrap: anywhere; user-select: text; }
-code { font: 13.5px/20px var(--mono); }
-.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-/* A name that is too long for a small phone goes on a second line. */
-.buttons > * { max-width: 100%; height: auto; min-height: 40px; padding-block: 8px; line-height: 20px; white-space: normal; }
-.buttons svg { flex: none; }
-.buttons + p { margin-top: 8px; }
-.primary { text-decoration: none; }
-.waits { align-items: center; }
-.pulse { width: 10px; height: 10px; margin-left: 9px; border-radius: 50%; background: var(--violet); box-shadow: 0 0 0 5px rgb(100 64 214 / 0.18); }
+.waits { border-radius: 16px; }
 .on { margin-top: 24px; }
 .lead + .on { margin-top: 0; }
 .asks { padding: 28px; border-radius: 16px; }
 
-@media (prefers-reduced-motion: no-preference) {
-  .pulse { animation: breathe 2.4s ease-in-out infinite; }
-  @keyframes breathe { 50% { box-shadow: 0 0 0 9px rgb(100 64 214 / 0.08); } }
-}
 @media (max-width: 1500px) { main { padding-top: 44px; } h1 { font-size: 52px; line-height: 56px; } }
 @media (max-width: 1000px) { .steps li + li::before { width: 16px; } header { padding: 0 24px; } main { padding-inline: 24px; } }
 @media (max-width: 760px) {
@@ -189,9 +138,6 @@ code { font: 13.5px/20px var(--mono); }
   .put { display: block; padding: 12px; }
   .put textarea { display: block; width: 100%; padding: 4px; }
   .put .primary { width: 100%; margin-top: 10px; }
-  .picks { grid-template-columns: 1fr 1fr; }
-  .do > * { padding: 18px 16px; }
   .asks { padding: 18px; }
 }
-@media (max-width: 360px) { .do > * { gap: 0 10px; padding-inline: 12px; } }
 </style>

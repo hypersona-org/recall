@@ -56,7 +56,7 @@ const heading = computed((): { title: string, back?: { to: string, label: string
   if (projectKey.value) return { title: board.value?.rows.projects.value.find((p) => p.key === board.value?.projects.currentKey(projectKey.value!))?.data.name ?? 'Project', back: { to: '#/projects', label: 'Back to projects' } }
   if (changing.value) return { title: 'Change the line', back: { to: `#/line/${encodeURIComponent(lineKey.value!)}`, label: 'Back to the line' } }
   if (lineKey.value || newLine.value) return { title: lineKey.value ? 'Line' : 'New line', back: { to: '#/lines', label: 'Back to lines' } }
-  if (agentName.value) return { title: 'Agent', back: { to: '#/agents', label: 'Back to agents' } }
+  if (agentName.value) return { title: agentName.value === '+' ? 'New agent' : 'Agent', back: { to: '#/agents', label: 'Back to agents' } }
   if (memoryKey.value) return { title: 'Memory', back: { to: '#/memory', label: 'Back to all memories' } }
   return { title: NAMES[place.value ?? 'today']!, ...(['agents', 'lines', 'timeline'].includes(place.value ?? '') ? { back: { to: '#/more', label: 'Back to More' } } : {}) }
 })
