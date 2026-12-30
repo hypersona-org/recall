@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/hypersona-org/recall/compare/v1.6.1...v1.7.0) (2026-12-30)
+
+
+### Features
+
+* **kinds:** find a task by its name, number or status (board 1.2.0) ([#99](https://github.com/hypersona-org/recall/issues/99)) ([8ff6f64](https://github.com/hypersona-org/recall/commit/8ff6f64f21fd2d543ab38b03cc4e6f4d3308138f))
+
 ## [1.6.1](https://github.com/hypersona-org/recall/compare/v1.6.0...v1.6.1) (2026-12-30)
 
 
