@@ -11,9 +11,9 @@ export interface Cycle {
 }
 
 export const cycleShape: ShapeBinding<Cycle> = {
-  package: { slug: "board", version: "1.1.1" },
+  package: { slug: "board", version: "1.2.0" },
   name: "Cycle",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.1#Cycle",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.2.0#Cycle",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Cycle",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},

@@ -38,6 +38,9 @@
 # Labels, cycles, numbers and the Task fields around them are new in 1.1.0. All are optional. TaskStatus did not grow:
 # an app that knows board 1.0.0 cannot read a task whose status it has no name for. 1.1.1 changes only the descriptions of
 # Update and Decision, which agents read with get_shape: they say who can write one.
+# 1.2.0 marks what a Task is searched by, and changes nothing else: its name by words, and its status, readiness, number,
+# externalId, claimedBy and cycle by value. Six value marks is the most a kind may have. Tasks saved with an earlier
+# version are searched the same way.
 #
 # Projects, tasks, updates (which double as comments) and decisions can attach anything else in the persona by its
 # address: a document, a deck, a photo, a file. The attached resource keeps its own kind and access, so a member that
@@ -185,7 +188,8 @@ board:Task-name a hsd:Property ;
     hsd:datatype xsd:string ;
     hsd:minCount 1 ;
     hsd:maxCount 1 ;
-    hsd:minLength 1 .
+    hsd:minLength 1 ;
+    hsd:searchable "text" .
 
 board:Task-description a hsd:Property ;
     rdfs:label "description" ;
@@ -198,7 +202,8 @@ board:Task-status a hsd:Property ;
     hsd:path bd:status ;
     hsd:enumeration board:TaskStatus ;
     hsd:minCount 1 ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 # Who posted it.
 board:Task-from a hsd:Property ;
@@ -222,7 +227,8 @@ board:Task-claimedBy a hsd:Property ;
     hsd:path bd:claimedBy ;
     hsd:datatype xsd:string ;
     hsd:maxCount 1 ;
-    hsd:minLength 1 .
+    hsd:minLength 1 ;
+    hsd:searchable "value" .
 
 # The Project it belongs to, by address.
 board:Task-project a hsd:Property ;
@@ -291,7 +297,8 @@ board:Task-number a hsd:Property ;
     rdfs:comment "Its short number, taken from the board's Numbering. It never changes and is never used again." ;
     hsd:path bd:number ;
     hsd:datatype xsd:integer ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Task-externalId a hsd:Property ;
     rdfs:label "externalId" ;
@@ -299,14 +306,16 @@ board:Task-externalId a hsd:Property ;
     hsd:path schema:identifier ;
     hsd:datatype xsd:string ;
     hsd:maxCount 1 ;
-    hsd:minLength 1 .
+    hsd:minLength 1 ;
+    hsd:searchable "value" .
 
 board:Task-readiness a hsd:Property ;
     rdfs:label "readiness" ;
     rdfs:comment "Whether an agent may claim an open task: Backlog is an idea for later, Waiting needs someone or something outside the board first, Ready may be claimed. Left out, it counts as Ready." ;
     hsd:path bd:readiness ;
     hsd:enumeration board:TaskReadiness ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Task-priority a hsd:Property ;
     rdfs:label "priority" ;
@@ -326,7 +335,8 @@ board:Task-cycle a hsd:Property ;
     rdfs:comment "The Cycle it is planned in, by address." ;
     hsd:path bd:cycle ;
     hsd:uri true ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Task-parent a hsd:Property ;
     rdfs:label "parent" ;
