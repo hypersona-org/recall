@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/hypersona-org/recall/compare/v1.6.0...v1.6.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.18.2, so connecting again works the first time ([#100](https://github.com/hypersona-org/recall/issues/100)) ([16f04cf](https://github.com/hypersona-org/recall/commit/16f04cf3f92b28127d17b1a821d9e6089f3a7cf6))
+
 ## [1.6.0](https://github.com/hypersona-org/recall/compare/v1.5.0...v1.6.0) (2026-12-29)
 
 
