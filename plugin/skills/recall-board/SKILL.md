@@ -28,7 +28,11 @@ When this was the whole request, say which persona and name you use and which ta
 
 ## Read and write the board
 
-- `find` with a kind gives addresses, not names or statuses. Collect them all (follow `next`), then read them with `read_many`, up to 100 at a time.
+- `find` with a kind gives addresses, not names or statuses. Follow `next` until there is none, then read what you found with `read_many`, up to 100 at a time.
+- **Look for a `Task` with conditions,** so that you read only the ones you need. `find` takes them in `content`, and all of them have to hold: `status`, `readiness`, `number`, `externalId`, `claimedBy` and `cycle` by their value, and `name` by its words. `{"status": "Open"}` finds the open tasks, `{"status": "Claimed", "claimedBy": "claude-code"}` yours, `{"externalId": "ABC-123"}` or `{"number": 42}` one task, and `{"name": {"match": "export button"}}` the tasks with those words. Three things to know:
+  - A field that is left out matches no condition. A task without `readiness` counts as ready, so search by `status` alone and look at `readiness` when you read.
+  - A task you just wrote is found about a second later.
+  - The other kinds are not searched this way. When `find` refuses `content` for tasks too, collect them all as above.
 - Call `get_shape` once for each kind you write. Its context holds the full name of each field, which `update_facts` needs, and that name can differ from the short one: `ended` is `https://schema.org/endTime`.
 - **New document:** `create_resource` with `persona`, `shape`, `mediaType` `application/ld+json` and as `content` the `@context` from `get_shape`, `"@id": ""`, `"@type"` and the fields by their short names. Links are full addresses. Do not copy the form in which `read` gives a document: it does not use the board's short names. The content of a new `Run`:
 

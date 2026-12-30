@@ -10,9 +10,9 @@ export interface Numbering {
 }
 
 export const numberingShape: ShapeBinding<Numbering> = {
-  package: { slug: "board", version: "1.1.1" },
+  package: { slug: "board", version: "1.2.0" },
   name: "Numbering",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.1.1#Numbering",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.2.0#Numbering",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Numbering",
   properties: {
     next: {"iri":"https://app.hypersona.org/shapes/laurens/board#next","kind":"integer","required":true},
