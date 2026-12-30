@@ -45,11 +45,12 @@ const SKILL = 'npx skills add hypersona-org/recall'
 const ADDRESS = 'https://app.hypersona.org/mcp'
 const ALLOW = 'Hypersona then asks what it may see. Allow your board.'
 const HOW_TO = 'https://developer.hypersona.org/agents/mcp/'
+// The middle command of the two plugin lines reads our marketplace again: who added it earlier has a list without Recall.
 export const HELPERS: Helper[] = [
   { name: 'Claude', how: `Press Connect and sign in. ${ALLOW}`, button: 'Open Hypersona in Claude', href: 'https://claude.ai/directory/hypersona',
-    extra: { title: 'In Claude Code, add the Recall plugin', about: `${LEARNS} The Claude app does not need it. Run this in a terminal:`, line: 'claude plugin marketplace add hypersona-org/plugins ; claude plugin install recall@hypersona' } },
+    extra: { title: 'In Claude Code, add the Recall plugin', about: `${LEARNS} The Claude app does not need it. Run this in a terminal:`, line: 'claude plugin marketplace add hypersona-org/plugins ; claude plugin marketplace update hypersona ; claude plugin install recall@hypersona' } },
   { name: 'ChatGPT', how: `Press the plus button and add a custom MCP server with this address. ChatGPT offers this in Business, Enterprise and Edu workspaces. ${ALLOW}`, button: 'Open Plugins in ChatGPT', href: 'https://chatgpt.com/plugins', setting: ADDRESS,
-    extra: { title: 'In Codex, add the Recall plugin', about: `${LEARNS} ChatGPT itself does not need it. Run this in a terminal:`, line: 'codex plugin marketplace add hypersona-org/plugins ; codex plugin add recall@hypersona' } },
+    extra: { title: 'In Codex, add the Recall plugin', about: `${LEARNS} ChatGPT itself does not need it. Run this in a terminal:`, line: 'codex plugin marketplace add hypersona-org/plugins ; codex plugin marketplace upgrade hypersona ; codex plugin add recall@hypersona' } },
   { name: 'Cursor', how: `Put this in ~/.cursor/mcp.json, and sign in when Cursor asks. ${ALLOW}`, button: 'How Cursor connects', href: HOW_TO,
     setting: JSON.stringify({ mcpServers: { hypersona: { url: ADDRESS, auth: { CLIENT_ID: 'https://cursor.com/oauth/mcp-client.json' } } } }),
     extra: { title: 'Add the Recall skill to Cursor', about: `${LEARNS} Run this in a terminal:`, line: SKILL } },

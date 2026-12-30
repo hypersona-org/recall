@@ -48,7 +48,7 @@ for (const [where, use] of [['on a computer', { viewport: { width: 1440, height:
       if (where === 'on a phone') { await expect(line).toBeHidden(); await extra.click() }
       await expect(line).toBeVisible()
       await page.getByRole('button', { name: 'Copy the line' }).click()
-      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('codex plugin marketplace add hypersona-org/plugins ; codex plugin add recall@hypersona')
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('codex plugin marketplace add hypersona-org/plugins ; codex plugin marketplace upgrade hypersona ; codex plugin add recall@hypersona')
       expect(await fits(page)).toBe(0)
       await agent(page, { claims: true })
       await expect(title(page)).toHaveText('Claude has your task.')
