@@ -11,7 +11,7 @@ import Markdown from './Markdown.vue'
 import Past from './Past.vue'
 import Priority from './Priority.vue'
 import type { Held } from './answering'
-import { KINDS, holdsInWords, pressing, untilDay } from './foryou'
+import { KINDS, answerKindOf, dayIn, holdsInWords, pressing, priorityOf, untilDay } from './foryou'
 import { linksIn, type Named } from './markdown'
 import { splitQuestion } from './questions'
 import { colour, sayTime, type Ask, type Board } from './store'
@@ -20,11 +20,12 @@ const props = defineProps<{ board: Board, ask: Row<Ask>, keys?: boolean, history
 defineEmits<{ give: [Held], task: [string], later: [] }>()
 const attachments = ref<InstanceType<typeof Attachments>>()
 const picture = ref<number>()
-const kind = computed(() => props.ask.data.answerKind && KINDS[props.ask.data.answerKind])
-const day = computed(() => props.ask.data.neededBy)
+const kind = computed(() => { const kind = answerKindOf(props.ask.data); return kind && KINDS[kind] })
+const day = computed(() => dayIn(props.ask.data.neededBy))
+const priority = computed(() => priorityOf(props.ask.data))
 /** The question that has to be answered before this one, as long as it waits. */
 const before = computed(() => props.board.waiting.value.find((a) => a.key === props.ask.data.after))
-const facts = computed(() => !!(props.ask.data.priority || day.value || kind.value || before.value || props.holds?.length))
+const facts = computed(() => !!(priority.value || day.value || kind.value || before.value || props.holds?.length))
 const parts = computed(() => splitQuestion(props.ask.data.question))
 /** What the agent attached, under the name the question gives the same address, and the links in the headline. */
 const links = computed((): Named[] => {
@@ -38,7 +39,7 @@ const links = computed((): Named[] => {
   <article class="question">
     <p v-if="!named" class="who"><span class="face" :style="{ background: colour(ask.data.from) }"></span><b>{{ ask.data.from }}</b><span class="small">asked {{ sayTime(ask.data.dateCreated) }}</span></p>
     <div v-if="facts" class="facts">
-      <span v-if="ask.data.priority" class="fact"><Priority :priority="ask.data.priority" aria-hidden="true" />{{ ask.data.priority }}</span>
+      <span v-if="priority" class="fact"><Priority :priority="priority" aria-hidden="true" />{{ priority }}</span>
       <span v-if="day" class="fact" :class="{ 't-rose': pressing(day, new Date()) }"><Icon name="today" :size="15" />{{ untilDay(day) }}</span>
       <span v-if="kind" class="fact" :class="`t-${kind.tone}`"><Icon :name="kind.icon" :size="15" />{{ kind.name }}</span>
       <span v-if="holds?.length" class="fact"><Icon name="wait" :size="15" />{{ holdsInWords(holds) }}</span>

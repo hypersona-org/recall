@@ -28,6 +28,21 @@ export interface Item {
   checks?: string
 }
 
+/** The day in a date as an agent wrote it. A date may also carry a time zone, or a year of five digits, which is no day to plan by. */
+export function dayIn(date: string | undefined): string | undefined {
+  const day = /^\d{4}-\d{2}-\d{2}(?!\d)/.exec(date ?? '')?.[0]
+  return day && !Number.isNaN(Date.parse(day)) ? day : undefined
+}
+/** What an ask says of itself, as far as this version of Recall knows it: a later board can have more kinds and priorities. */
+export const answerKindOf = ({ answerKind }: Ask) => (answerKind && Object.hasOwn(KINDS, answerKind) ? answerKind : undefined)
+export const priorityOf = ({ priority }: Ask) => (priority && PRIORITIES.includes(priority) ? priority : undefined)
+
+/** The questions that needed no answer any more, closed after `since`, the last one first. A time that has yet to come counts
+ * as now, so that no question leaves the list without a trace. */
+export const closedSince = (asks: Kept<Ask>[], answered: Set<string>, since: Date): Kept<Ask>[] => asks
+  .filter(({ key, data }) => data.closed && new Date(data.closed) > since && !answered.has(key))
+  .sort((a, b) => Date.parse(b.data.closed!) - Date.parse(a.data.closed!))
+
 /** Work that others wait for comes first; each part keeps its order. */
 const holdingFirst = (items: Item[]) => [...items.filter((one) => one.holds.length), ...items.filter((one) => !one.holds.length)]
 
@@ -41,7 +56,7 @@ export function questionItems(asks: Kept<Ask>[], tasks: Kept<Task>[]): Item[] {
     return {
       key, kind: 'question', title: splitQuestion(data.question).title, from: data.from, at: data.dateCreated, task: data.task,
       holds: [...new Set([...(about ? [about] : []), ...(named.get(key) ?? []), ...(waits.get(data.task ?? '') ?? [])])],
-      number: data.number, priority: data.priority, neededBy: data.neededBy, answerKind: data.answerKind,
+      number: data.number, priority: priorityOf(data), neededBy: dayIn(data.neededBy), answerKind: answerKindOf(data),
     }
   })
   return items.sort(ORDERS.needed)
@@ -50,8 +65,10 @@ export function questionItems(asks: Kept<Ask>[], tasks: Kept<Task>[]): Item[] {
 /** The orders the person can pick. Each settles what is equal with the one before it, so the list never jumps. */
 export type Order = 'needed' | 'priority' | 'waits' | 'newest'
 const rank = (item: Item) => (item.priority ? PRIORITIES.indexOf(item.priority) : PRIORITIES.length)
+/** After every day there is. */
+const NEVER = '9999-99'
 const newest = (a: Item, b: Item) => b.at.localeCompare(a.at)
-const needed = (a: Item, b: Item) => (a.neededBy ?? '9').localeCompare(b.neededBy ?? '9') || b.holds.length - a.holds.length || rank(a) - rank(b) || newest(a, b)
+const needed = (a: Item, b: Item) => (a.neededBy ?? NEVER).localeCompare(b.neededBy ?? NEVER) || b.holds.length - a.holds.length || rank(a) - rank(b) || newest(a, b)
 export const ORDERS: Record<Order, (a: Item, b: Item) => number> = {
   needed, newest,
   priority: (a, b) => rank(a) - rank(b) || needed(a, b),
@@ -79,8 +96,8 @@ export const pressing = (day: string, now: Date) => day <= plus(now, beforeWeeke
 
 /** The first step of a project that takes several days, such as a launch week, that starts after a day. */
 function nextStretch(projects: Kept<Project>[], after: string) {
-  return projects.flatMap(({ data }) => data.milestones ?? []).filter((one) => !one.reached && one.starts !== undefined && one.starts > after)
-    .sort((a, b) => a.starts!.localeCompare(b.starts!))[0]
+  return projects.flatMap(({ data }) => data.milestones ?? []).flatMap((one) => { const starts = dayIn(one.starts); return !one.reached && starts && starts > after ? [{ name: one.name, starts }] : [] })
+    .sort((a, b) => a.starts.localeCompare(b.starts))[0]
 }
 function byDate(items: Item[], projects: Kept<Project>[], now: Date): Shelf[] {
   const sunday = plus(now, 6 - weekday(now))
@@ -91,7 +108,7 @@ function byDate(items: Item[], projects: Kept<Project>[], now: Date): Shelf[] {
     beforeWeekend(now) ? ['By Monday', plus(now, 7 - weekday(now))] : ['This week', sunday],
     ['Next week', nextSunday],
     ...(stretch ? [[`Before ${stretch.name}`, plus(new Date(`${stretch.starts}T12:00`), -1)] as [string, string]] : []),
-    ['Later', '9'],
+    ['Later', NEVER],
   ]
   const shelves = until.map(([name]): Shelf => ({ name, items: [] }))
   for (const item of items) if (item.neededBy) shelves[until.findIndex(([, last]) => item.neededBy! <= last)]!.items.push(item)

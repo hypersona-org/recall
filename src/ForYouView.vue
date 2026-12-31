@@ -15,11 +15,12 @@ import TaskFacts from './TaskFacts.vue'
 import type { Held } from './answering'
 import { drafts, joined } from './drafts'
 import { taskNumber, whoHas } from './find'
-import { KINDS, holdsInWords, pressing, questionItems, resultItems, shelvesOf, shortDay, type Group, type Item, type Order, type Shelf } from './foryou'
+import { KINDS, closedSince, holdsInWords, pressing, questionItems, resultItems, shelvesOf, shortDay, type Group, type Item, type Order, type Shelf } from './foryou'
 import type { AskAnswerKind } from './kinds/ask'
 import { splitQuestion } from './questions'
 import { sorterIn } from './sorting'
-import { clock, colour, column, isToday, keyNow, moment, sayTime, type Board } from './store'
+import { colour, column, isToday, keyNow, moment, sayTime, type Board } from './store'
+import { yesterdayEvening } from './today'
 
 const props = defineProps<{ board: Board, tab: 'you' | 'review', itemKey?: string }>()
 const emit = defineEmits<{ task: [string] }>()
@@ -75,13 +76,15 @@ watch(items, ([first]) => { shown[props.tab] ??= first?.key }, { immediate: true
 const ask = computed(() => (props.tab === 'you' ? props.board.waiting.value.find((a) => a.key === now.value?.key) : undefined))
 /** A phone shows what the address names, and otherwise the list. */
 const named = computed(() => !!props.itemKey)
+/** When a question closed, in words. A time that has yet to come is a mistake, so it is left out. */
+const closedAt = (iso: string) => (new Date(iso) > new Date() ? '' : ` ${sayTime(iso)}`)
 /** What was open and does not wait any more: a question with the answer it got, or a result. */
 const gone = computed((): { heading: string, title?: string, answer?: string, why?: string } | undefined => {
   if (now.value || !open.value || props.board.loaded.value === 'opening') return undefined
   if (props.tab === 'review') return { heading: 'This result does not wait any more', title: rows.tasks.value.find((t) => t.key === open.value)?.data.name }
   const answer = [...rows.answers.value.map(({ data }) => ({ key: data.ask, text: data.text })), ...props.board.answering.held.value].find((a) => a.key === open.value)?.text
   const asked = rows.asks.value.find((a) => a.key === open.value)
-  if (answer === undefined && asked?.data.closed) return { heading: 'This question needs no answer any more', title: splitQuestion(asked.data.question).title, why: `Closed ${sayTime(asked.data.closed)}${asked.data.closedBecause ? `: ${asked.data.closedBecause}` : ''}` }
+  if (answer === undefined && asked?.data.closed) return { heading: 'This question needs no answer any more', title: splitQuestion(asked.data.question).title, why: `Closed${closedAt(asked.data.closed)}${asked.data.closedBecause ? `: ${asked.data.closedBecause}` : ''}` }
   return { heading: answer === undefined ? 'This question does not wait any more' : 'This question has its answer', title: asked && splitQuestion(asked.data.question).title, answer }
 })
 /** What the person wrote with a review that could not be sent any more. */
@@ -92,6 +95,17 @@ function comment({ key, typed }: Held) {
   const about = props.board.tasks.currentKey(key)
   drafts.set(about, joined(typed, drafts.get(about)))
   props.board.answering.forget(unsent.value!)
+  emit('task', about)
+}
+/** What the person was writing on a question when it closed or got its answer elsewhere. */
+const left = ref('')
+watch(() => (gone.value && props.tab === 'you' ? open.value : undefined), (key) => { left.value = (key && drafts.get(key)?.trim()) ?? '' }, { immediate: true })
+const leftTask = computed(() => rows.tasks.value.find(({ key }) => key === rows.asks.value.find((a) => a.key === open.value)?.data.task)?.key)
+/** Opens the task of that question with those words as a comment. */
+function commentLeft(about: string) {
+  drafts.set(about, joined(left.value, drafts.get(about)))
+  drafts.delete(open.value!)
+  left.value = ''
   emit('task', about)
 }
 const link = (key?: string) => (key ? `#/${props.tab}/${encodeURIComponent(key)}` : `#/${props.tab}`)
@@ -149,11 +163,8 @@ const today = computed(() => rows.answers.value.filter((a) => isToday(a.data.dat
   .sort((a, b) => b.data.dateCreated.localeCompare(a.data.dateCreated))
   .flatMap((a) => { const asked = rows.asks.value.find((q) => q.key === a.data.ask); return asked ? [{ key: a.key, from: asked.data.from, at: a.data.dateCreated, title: splitQuestion(asked.data.question).title, said: `You: ${a.data.text}` }] : [] }))
 /** The questions that needed no answer any more, with why, the last one first. */
-const closed = computed(() => {
-  const answered = new Set(rows.answers.value.map((a) => a.data.ask))
-  return rows.asks.value.filter(({ key, data }) => isToday(data.closed) && !answered.has(key)).sort((a, b) => b.data.closed!.localeCompare(a.data.closed!))
-    .map(({ key, data }) => ({ key, title: splitQuestion(data.question).title.replace(/[?.!]$/, ''), why: `${data.closedBecause ?? 'closed'} at ${clock(data.closed!)}` }))
-})
+const closed = computed(() => closedSince(rows.asks.value, new Set(rows.answers.value.map((a) => a.data.ask)), yesterdayEvening(new Date()))
+  .map(({ key, data }) => ({ key, title: splitQuestion(data.question).title.replace(/[?.!]$/, ''), why: `${data.closedBecause ?? 'closed'}${closedAt(data.closed!)}` })))
 const everyClosed = ref(false)
 const reviewed = computed(() => rows.reviews.value.filter((r) => isToday(r.data.dateCreated))
   .sort((a, b) => b.data.dateCreated.localeCompare(a.data.dateCreated))
@@ -207,9 +218,9 @@ const other = computed(() => TABS.value.find((t) => t.id !== props.tab && t.coun
             <span class="small">{{ a.said }}</span>
           </div>
         </template>
-        <section v-if="tab === 'you' && closed.length" class="closed" aria-label="Closed by itself today">
-          <h3><button type="button" :aria-expanded="everyClosed || closed.length === 1" @click="everyClosed = !everyClosed"><Icon name="check" :size="15" />Closed by itself today</button><span>{{ closed.length }}</span></h3>
-          <p v-for="c in everyClosed ? closed : closed.slice(0, 1)" :key="c.key" class="small">{{ c.title }}, {{ c.why }}</p>
+        <section v-if="tab === 'you' && closed.length" class="closed" aria-label="Closed by itself">
+          <h3><button type="button" :aria-expanded="everyClosed || closed.length === 1" @click="everyClosed = !everyClosed"><Icon name="check" :size="15" />Closed by itself</button><span>{{ closed.length }}</span></h3>
+          <p v-for="c in everyClosed ? closed : closed.slice(0, 1)" :key="c.key" class="small"><a :href="link(c.key)">{{ c.title }}</a>, {{ c.why }}</p>
         </section>
       </div>
     </section>
@@ -220,7 +231,7 @@ const other = computed(() => TABS.value.find((t) => t.id !== props.tab && t.coun
         <span class="small wide">{{ at + 1 }} of {{ items.length }}</span>
         <a class="step wide" :href="beside(-1) && link(beside(-1))" :aria-disabled="!beside(-1) || undefined" :aria-label="`Previous ${word}`"><Icon name="back" /></a>
         <a class="step wide" :href="beside(1) && link(beside(1))" :aria-disabled="!beside(1) || undefined" :aria-label="`Next ${word}`"><Icon name="next" /></a>
-        <Acts label="More" :acts="acts" @act="act"><p>{{ now.from }} {{ tab === 'you' ? 'asked' : 'handed it in' }} {{ sayTime(now.at) }}</p></Acts>
+        <Acts label="More" :acts="acts" @act="act">{{ now.from }} {{ tab === 'you' ? 'asked' : 'handed it in' }} {{ sayTime(now.at) }}</Acts>
       </header>
       <div class="scroll">
         <Question v-if="ask" :key="ask.key" class="in" :board="board" :ask="ask" :holds="now.holds" keys history named later @give="give" @later="later" @task="$emit('task', $event)">
@@ -257,6 +268,10 @@ const other = computed(() => TABS.value.find((t) => t.id !== props.tab && t.coun
         <template v-if="unsent">
           <p class="unsent">Your words were not sent to {{ unsent.to }}: “{{ unsent.typed.trim() }}”</p>
           <button v-if="gone.title" type="button" class="primary" @click="comment(unsent)">Write them as a comment</button>
+        </template>
+        <template v-if="left">
+          <p class="unsent">Your words were not sent: “{{ left }}”</p>
+          <button v-if="leftTask" type="button" class="primary" @click="commentLeft(leftTask)">Write them as a comment</button>
         </template>
         <a class="ghost" :href="link(items[0]?.key)" @click.prevent="show(items[0]?.key)">{{ items.length ? `Go to the next ${word}` : 'Back to For you' }}</a>
       </div>
@@ -296,6 +311,8 @@ const other = computed(() => TABS.value.find((t) => t.id !== props.tab && t.coun
 .asks .list .closed h3 { border-bottom: 0; color: var(--green); }
 .closed h3 span { color: var(--muted); }
 .closed p { margin: 0; padding: 0 20px 6px 42px; overflow-wrap: anywhere; }
+.closed a { color: inherit; text-decoration: none; }
+.closed a:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 .closed p:last-child { padding-bottom: 18px; }
 .item.question { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 10px; padding: 13px 20px; }
 .item.question > * { grid-column: auto; }

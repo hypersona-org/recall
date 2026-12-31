@@ -325,7 +325,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   void Promise.allSettled([answers.ready]).then(() => { answersRead.value = true })
   const waiting = computed(() => {
     if (!answersRead.value) return []
-    // Only an Answer clears an ask, or its own `closed`, which the person sees under Closed by itself today. Agents may
+    // Only an Answer clears an ask, or its own `closed`, which the person sees under Closed by itself. Agents may
     // write a Decision that names an ask it settles, and decidedBy is a name the client writes, so a Decision alone must
     // not take an ask off the person's list.
     const done = new Set([...rows.answers.value.map((a) => a.data.ask), ...[...answered.held.value, ...adopted.value].map((a) => a.key)])

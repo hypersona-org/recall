@@ -13,7 +13,7 @@ const question = (page: Page) => page.getByRole('region', { name: 'Question', ex
 const names = (page: Page) => list(page).getByRole('heading', { level: 3 })
 const items = (page: Page) => list(page).locator('.item .what')
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
-const all = [/^Late\s*1$/, /^By Monday\s*1$/, /^Next week\s*2$/, /^Before Opening week\s*1$/, /^No date\s*1$/, /^Closed by itself today\s*2$/]
+const all = [/^Late\s*1$/, /^By Monday\s*1$/, /^Next week\s*2$/, /^Before Opening week\s*1$/, /^No date\s*1$/, /^Closed by itself\s*2$/]
 
 test('puts the questions under the day they are needed, with what they matter for', async ({ page }) => {
   await page.goto('/?board=ordered#/you')
@@ -87,6 +87,45 @@ test('takes a question off the list as soon as its agent closes it', async ({ pa
   await page.evaluate(() => (window as unknown as { board: { Ask: { update(key: string, patch: object): void } } }).board.Ask.update('https://pod.example/Ask/2', { closed: '2027-01-07T10:00:00.000Z', closedBecause: 'seen as merged' }))
   await expect(page.getByRole('heading', { name: 'This question needs no answer any more' })).toBeVisible()
   await expect(page.getByText(/seen as merged/).filter({ visible: true })).toBeVisible()
+})
+
+test('keeps the words that were being written when a question closes', async ({ page }) => {
+  await page.goto('/?board=ordered#/you')
+  await list(page).getByRole('link', { name: /Put the new reminder/ }).tap()
+  await page.getByRole('textbox', { name: 'Your note or answer' }).fill('Only after the weekend')
+  await page.evaluate(() => (window as unknown as { board: { Ask: { update(key: string, patch: object): void } } }).board.Ask.update('https://pod.example/Ask/2', { closed: '2027-01-07T10:00:00.000Z', closedBecause: 'seen as merged' }))
+  await expect(page.getByText('Your words were not sent: “Only after the weekend”')).toBeVisible()
+  await page.getByRole('button', { name: 'Write them as a comment' }).tap()
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Comment' })).toHaveValue('Only after the weekend')
+})
+
+test('keeps them as a comment when the question closes in the open task', async ({ page }) => {
+  await page.goto('/?board=ordered#/tasks')
+  await page.locator('.line .name', { hasText: 'Send a reminder' }).tap()
+  const task = page.getByRole('dialog')
+  await task.getByRole('textbox', { name: 'Your note or answer' }).fill('Only after the weekend')
+  await page.evaluate(() => {
+    const { Ask } = (window as unknown as { board: { Ask: { update(key: string, patch: object): void } } }).board
+    for (const n of [1, 2, 3]) Ask.update(`https://pod.example/Ask/${n}`, { closed: '2027-01-07T10:00:00.000Z' })
+  })
+  await expect(task.getByRole('textbox', { name: 'Comment' })).toHaveValue('Only after the weekend')
+  await expect(task.getByText('your words were not sent')).toBeVisible()
+})
+
+test('shows every question when one has a date or a kind this version cannot place', async ({ page }) => {
+  await page.goto('/?board=ordered#/you')
+  await expect(page.getByRole('link', { name: /^Questions\s*6$/ })).toBeVisible()
+  await page.evaluate(() => {
+    const { Ask } = (window as unknown as { board: { Ask: { update(key: string, patch: object): void } } }).board
+    Ask.update('https://pod.example/Ask/1', { neededBy: '2027-01-15+01:00' })
+    Ask.update('https://pod.example/Ask/2', { neededBy: '99999-01-01', answerKind: 'https://example.org/board#Vote' })
+  })
+  await expect(list(page).getByRole('link', { name: /Read the words.*Fri 15 Jan/ })).toBeVisible()
+  await list(page).getByRole('button', { name: /^No date/ }).tap()
+  await list(page).getByRole('link', { name: /Put the new reminder/ }).tap()
+  await expect(page.getByRole('heading', { level: 1, name: /Put the new reminder/ })).toBeVisible()
+  await page.goto('/?board=ordered#/today')
+  await expect(page.getByRole('region', { name: 'Waiting on you' }).locator('.line').first()).toBeVisible()
 })
 
 test.describe('on a wide screen', () => {

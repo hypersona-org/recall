@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Kept } from './find'
 import {
-  ORDERS, byDay, checksInWords, checksOf, everyItem, holdsInWords, madeBy, pressing, questionItems, resultItems, runsOn, shelvesOf, shortDay, tryInWords, untilDay, waitingInWords,
+  ORDERS, answerKindOf, byDay, closedSince, dayIn, priorityOf, checksInWords, checksOf, everyItem, holdsInWords, madeBy, pressing, questionItems, resultItems, runsOn, shelvesOf, shortDay, tryInWords, untilDay, waitingInWords,
   type Group, type Item, type Order,
 } from './foryou'
 import type { Ask } from './kinds/ask'
@@ -22,6 +22,30 @@ describe('questions', () => {
     expect(items.map((item) => item.key)).toEqual(['two', 'three', 'four', 'one'])
     expect(items[0]).toMatchObject({ kind: 'question', title: 'two?', from: 'codex', task: 'a', holds: [{ key: 'a' }, { key: 'd' }, { key: 'c' }] })
     expect(items[2]!.holds.map(({ key }) => key)).toEqual(['c'])
+  })
+})
+
+describe('a question as an agent can write it', () => {
+  it('has a day only when its date is one of the calendar', () => {
+    expect(['2027-01-15', '2027-01-15+01:00', '2027-01-15Z', '99999-01-01', '-0044-03-15', '2027-13-01', 'soon', undefined].map(dayIn)).toEqual(['2027-01-15', '2027-01-15', '2027-01-15', undefined, undefined, undefined, undefined, undefined])
+  })
+  it('stands in the list whatever its dates, kind and priority are', () => {
+    const odd = (key: string, more: object): Kept<Ask> => ({ key, data: { ...ask(key).data, ...more } })
+    const items = questionItems([odd('zone', { neededBy: '2027-01-15+01:00' }), odd('far', { neededBy: '99999-01-01' }), odd('last', { neededBy: '9999-12-31' }), odd('new', { answerKind: 'https://example.org/board#Vote', priority: 'https://example.org/board#Someday' }), odd('own', { answerKind: 'toString' })], [])
+    const milestones = [{ key: 'm', name: 'Opening', starts: '2027-02-01+01:00' }, { key: 'n', name: 'Never', starts: '99999-02-01' }]
+    const projects: Kept<Project>[] = [{ key: 'p', data: { name: 'Shop', dateCreated, milestones } as Project }]
+    for (const group of ['date', 'kind'] as const) {
+      const shelves = shelvesOf(items, { order: 'needed', group }, new Set(), { projects, tasks: [] }, new Date(2027, 0, 4, 9))
+      expect(shelves.flatMap((shelf) => shelf.items.map(({ key }) => key)).sort()).toEqual(['far', 'last', 'new', 'own', 'zone'])
+    }
+    expect(items.map(({ neededBy }) => neededBy)).toEqual(['2027-01-15', '9999-12-31', undefined, undefined, undefined])
+    expect([answerKindOf({ answerKind: 'Look' } as Ask), priorityOf({ priority: 'Low' } as Ask), answerKindOf({} as Ask)]).toEqual(['Look', 'Low', undefined])
+    expect(items.filter(({ answerKind, priority }) => answerKind || priority)).toEqual([])
+  })
+  it('leaves a trace when it closed since yesterday evening, also at night, with an offset or with a time that is yet to come', () => {
+    const shut = (key: string, closed?: string): Kept<Ask> => ({ key, data: { ...ask(key).data, closed } })
+    const asks = [shut('open'), shut('before', '2027-01-06T16:59:00Z'), shut('night', '2027-01-07T00:30:00+01:00'), shut('today', '2027-01-07T08:00:00Z'), shut('ahead', '2027-03-01T08:00:00Z'), shut('answered', '2027-01-07T08:30:00Z')]
+    expect(closedSince(asks, new Set(['answered']), new Date('2027-01-06T17:00:00Z')).map(({ key }) => key)).toEqual(['ahead', 'today', 'night'])
   })
 })
 
