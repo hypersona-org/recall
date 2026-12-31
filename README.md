@@ -88,7 +88,7 @@ npm run kinds   # hypersona shapes pull
 
 - `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). Recall asks to keep the board kinds, lines, reviews and your answers, only to read asks, runs, labels, cycles, events and attached files such as pictures, to read the numbering and take the next number from it, and to keep memories. Without the right to change the numbering, tasks made in Recall stay without a number. The person decides, kind by kind, and can switch persona or change Recall's access from the persona menu at the bottom of the side navigation, or under More on a phone.
 - **Install it.** It is a PWA: add it to your home screen or install it from the browser's address bar, and the app opens offline too. `vite-plugin-pwa` writes the manifest and a service worker that caches only the app's own files and its fonts; your data syncs through `openSync`, never through that cache.
-- `openSync` keeps a copy of each kind on the device, shows each change at once and stores it in the background, also offline. A live stream shows what agents change within a moment.
+- `openSync` keeps a copy of each kind on the device, shows each change at once and stores it in the background, also offline. A live stream shows what agents change within a moment. On a device without a copy yet, rows show as they arrive, in the order in which [`src/store.ts`](src/store.ts) opens the kinds: answers, tasks and asks first. Questions show once all answers were read, so none that has its answer seems to wait.
 
 ## Make your own
 

@@ -6,7 +6,8 @@
 // `?board=results` that one with a line, results to review and a day with events, and `?board=kept` the same one on a
 // device that keeps the answers and reviews for the next page, a moment after they are written. `?board=crew` has agents
 // that work, wait and are quiet, lines with results, and memories. `?board=pictures` has questions and results with
-// pictures, and `?board=closed` is the same one under an approval that leaves pictures out.
+// pictures, and `?board=closed` is the same one under an approval that leaves pictures out. `?board=half` is the one with
+// questions while it is still being read: all rows came except the answers.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
 
 const BOARD = new URLSearchParams(location.search).get('board')
@@ -160,7 +161,7 @@ const CREW: Record<string, Record<string, unknown>[]> = {
     { body: 'An older memory without a kind.' },
   ],
 }
-const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, results: RESULTS, kept: RESULTS, crew: CREW, pictures: PICTURES, closed: PICTURES }
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, half: ASKING, results: RESULTS, kept: RESULTS, crew: CREW, pictures: PICTURES, closed: PICTURES }
 /** What Hypersona answers for a kind the approval leaves out. */
 const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 
@@ -180,7 +181,11 @@ function memory<T>(name: string): Synced<T> {
     queueMicrotask(changed)
     return row
   }
-  if (!refused(name)) BOARDS[BOARD ?? '']?.[name]?.forEach((data) => add(data as T))
+  const fill = () => BOARDS[BOARD ?? '']?.[name]?.forEach((data) => add(data as T))
+  const later = BOARD === 'half' && name === 'Answer'
+  let arrive = () => {}
+  const arrived = new Promise<void>((resolve) => { arrive = resolve })
+  if (!refused(name) && !later) fill()
   const keeps = BOARD === 'kept' && ['Answer', 'Review', 'Update'].includes(name)
   const kept = keeps ? JSON.parse(localStorage.getItem(`kept ${name}`) ?? '[]') as T[] : []
   kept.forEach(add)
@@ -190,7 +195,7 @@ function memory<T>(name: string): Synced<T> {
       get: (key: string) => rows.get(key),
       subscribeChanges: (listener: () => void) => ({ unsubscribe: listen(listener) }),
     },
-    ready: BOARD === 'slow' ? new Promise(() => {}) : refused(name) ? Promise.reject(Object.assign(new Error('Not found'), { status: 404 })) : Promise.resolve(),
+    ready: BOARD === 'slow' ? new Promise(() => {}) : later ? arrived : refused(name) ? Promise.reject(Object.assign(new Error('Not found'), { status: 404 })) : Promise.resolve(),
     fresh: true,
     live: true,
     insert(data: T) {
@@ -233,6 +238,8 @@ function memory<T>(name: string): Synced<T> {
       all.forEach((row) => { const next = row.key === key ? { ...row, key: now, resource: now } : row; rows.set(next.key, next) })
       queueMicrotask(changed)
     },
+    /** For tests: the rows that were still being read are here now. */
+    arrive() { fill(); arrive() },
     status: () => 'synced',
     pending: () => 0,
     onStatus: listen,
