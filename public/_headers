@@ -10,11 +10,6 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
 
-# These files have the hash of what is in them in their name.
-/assets/*
-  ! Cache-Control
-  Cache-Control: public, max-age=31536000, immutable
-
 # Hypersona and other tools read the client ID document from their own address.
 /client.json
   Access-Control-Allow-Origin: *
