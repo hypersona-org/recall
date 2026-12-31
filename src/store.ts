@@ -164,23 +164,25 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const authorized = bearerFetch(session, BASE)
   const common = { onAuthRequired: onLost }
   // Each kind has the plural home the server keeps for it, and the sync also finds the ones agents put elsewhere.
-  const projects = openSync(client, projectShape, { container: 'Projects', ...common })
-  const tasks = openSync(client, taskShape, { container: 'Tasks', references: ['project'], ...common })
-  const updates = openSync(client, updateShape, { container: 'Updates', references: ['task', 'project'], ...common })
-  const asks = openSync(client, askShape, { anywhere: true, ...common })
+  // On a device without a copy they are read in this order, two at a time: first what tells whether something waits for
+  // the person, then what a list of tasks shows. The answers go before the asks, which wait for them in `waiting`.
   const answers = openSync(client, answerShape, { container: 'Answers', references: ['ask'], ...common })
-  const decisions = openSync(client, decisionShape, { container: 'Decisions', references: ['project', 'task', 'ask'], ...common })
-  const lines = openSync(client, lineShape, { container: 'Lines', ...common })
-  const runs = openSync(client, runShape, { anywhere: true, ...common })
-  const reviews = openSync(client, reviewShape, { container: 'Reviews', references: ['run', 'task', 'comment'], ...common })
-  const memories = openFileSync(client, memoryFile, { container: 'Memories', onConflict: pickedKind, ...common })
-  const events = openSync(client, eventShape, { anywhere: true, ...common })
-
+  const tasks = openSync(client, taskShape, { container: 'Tasks', references: ['project'], ...common })
+  const asks = openSync(client, askShape, { anywhere: true, ...common })
+  const projects = openSync(client, projectShape, { container: 'Projects', ...common })
   // An approval from before Recall asked for these three does not give them. The board works without them, so they stay
   // out of `loaded`, and the task list offers to allow them.
+  const numberings = openSync(client, numberingShape, { anywhere: true, ...common })
   const labels = openSync(client, labelShape, { anywhere: true, ...common })
   const cycles = openSync(client, cycleShape, { anywhere: true, ...common })
-  const numberings = openSync(client, numberingShape, { anywhere: true, ...common })
+  const lines = openSync(client, lineShape, { container: 'Lines', ...common })
+  const runs = openSync(client, runShape, { anywhere: true, ...common })
+  const updates = openSync(client, updateShape, { container: 'Updates', references: ['task', 'project'], ...common })
+  const reviews = openSync(client, reviewShape, { container: 'Reviews', references: ['run', 'task', 'comment'], ...common })
+  const events = openSync(client, eventShape, { anywhere: true, ...common })
+  const decisions = openSync(client, decisionShape, { container: 'Decisions', references: ['project', 'task', 'ask'], ...common })
+  const memories = openFileSync(client, memoryFile, { container: 'Memories', onConflict: pickedKind, ...common })
+
   const sorting = [labels, cycles, numberings] as Synced<unknown>[]
   const sortingRefused = shallowRef(false)
   for (const { ready } of sorting) {
@@ -318,7 +320,11 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   // write it can't finish: its notes are enough.
   document.addEventListener('visibilitychange', () => { setTimeout(() => { if (document.hidden) answered.settle() }, HIDDEN_MS) })
 
+  // Until every answer was read, an ask that has one would stand on the person's list as if it waits.
+  const answersRead = shallowRef(false)
+  void Promise.allSettled([answers.ready]).then(() => { answersRead.value = true })
   const waiting = computed(() => {
+    if (!answersRead.value) return []
     // Only an Answer clears an ask. Agents may write a Decision that names an ask it settles, and decidedBy is a name
     // the client writes, so a Decision alone must not take an ask off the person's list.
     const done = new Set([...rows.answers.value.map((a) => a.data.ask), ...[...answered.held.value, ...adopted.value].map((a) => a.key)])
