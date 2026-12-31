@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.9.0](https://github.com/hypersona-org/recall/compare/v1.8.0...v1.9.0) (2026-12-31)
+
+
+### Features
+
+* **sync:** read the questions and tasks first on a new device (HYP-31) ([#107](https://github.com/hypersona-org/recall/issues/107)) ([efd6901](https://github.com/hypersona-org/recall/commit/efd69015dede5808aa22f394970563cf702cd5f2))
+
+
+### Bug Fixes
+
+* **today:** say that the board is opening until it was read (HYP-31) ([#109](https://github.com/hypersona-org/recall/issues/109)) ([ac03d34](https://github.com/hypersona-org/recall/commit/ac03d346fc05d15ad17d565f97ac486253900e20))
+
 ## [1.8.0](https://github.com/hypersona-org/recall/compare/v1.7.0...v1.8.0) (2026-12-30)
 
 
