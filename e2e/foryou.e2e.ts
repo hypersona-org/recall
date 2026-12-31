@@ -40,6 +40,18 @@ test.describe('For you', () => {
     await expect(list).toBeVisible()
   })
 
+  test('says nothing waits or not only once the answers were read, and reads them first', async ({ page }) => {
+    await page.goto('/?board=half#/you')
+    const list = page.getByRole('region', { name: 'Questions' })
+    // Another kind has its rows on the screen already.
+    await expect(page.getByRole('link', { name: 'Reviews 2' })).toBeVisible()
+    await expect(list.locator('.item')).toHaveCount(0)
+    expect(await page.evaluate(() => Object.keys((window as unknown as { board: object }).board).slice(0, 3))).toEqual(['Answer', 'Task', 'Ask'])
+    await page.evaluate(() => (window as unknown as { board: { Answer: { arrive(): void } } }).board.Answer.arrive())
+    await expect(list.locator('.item .what')).toHaveCount(4)
+    await expect(list).not.toContainText('Is a shorter first line better?')
+  })
+
   test('names its links, opens a task of the board here, and leaves out an address it may not open', async ({ page }) => {
     await page.goto(LATE)
     const links = question(page).locator('.links').first()

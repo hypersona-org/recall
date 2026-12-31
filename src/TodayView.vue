@@ -43,8 +43,9 @@ const working = computed(() => rows.tasks.value
 /** Nothing on the board: a new person's first steps, or nothing to say yet while the board is still being read. */
 const bare = computed(() => props.board.loaded.value !== 'some' && Object.values(rows).every((kind) => !kind.value.length))
 const lede = computed(() => {
-  if (!bare.value) return waitingInWords(items.value)
-  return props.board.loaded.value === 'all' ? 'Your board is empty. Here is where to start.' : 'Opening your board…'
+  // Until everything was read, an empty list says nothing yet about what waits.
+  if (!items.value.length && props.board.loaded.value === 'opening') return 'Opening your board…'
+  return bare.value ? 'Your board is empty. Here is where to start.' : waitingInWords(items.value)
 })
 </script>
 
@@ -63,7 +64,7 @@ const lede = computed(() => {
             <span class="grow"><span class="name">{{ i.title }}</span><small>{{ under(i) }}</small></span>
             <span class="ghost" aria-hidden="true">{{ i.kind === 'question' ? 'Answer' : 'Review' }}</span><Icon class="next" name="next" :size="18" />
           </a>
-          <p v-if="!items.length" class="none">You hear from an agent here when it needs you.</p>
+          <p v-if="!items.length && board.loaded.value !== 'opening'" class="none">You hear from an agent here when it needs you.</p>
         </section>
 
         <section class="card day" aria-labelledby="day">
