@@ -49,7 +49,9 @@
 # - Task: milestone, onHold, and what it waits for besides other tasks: answers, something outside the board, or a day.
 #   A task that is on hold also has the readiness Backlog, so that an app on an earlier version offers it to nobody.
 # - Ask: number, priority, neededBy, answerKind, after, closesWith, closed and closedBecause, and it is searched by the
-#   words of its question and by its number and task. Without closed and without an Answer, an Ask waits.
+#   words of its question and by its number, task and dateCreated. Without closed and without an Answer, an Ask waits.
+# - Answer: searched by its ask and dateCreated. Update: searched by to, task and dateCreated. So an agent finds what is
+#   new since it last looked without reading everything.
 #
 # Projects, tasks, updates (which double as comments) and decisions can attach anything else in the persona by its
 # address: a document, a deck, a photo, a file. The attached resource keeps its own kind and access, so a member that
@@ -518,13 +520,15 @@ board:Update-to a hsd:Property ;
     hsd:path bd:to ;
     hsd:datatype xsd:string ;
     hsd:maxCount 1 ;
-    hsd:minLength 1 .
+    hsd:minLength 1 ;
+    hsd:searchable "value" .
 
 board:Update-task a hsd:Property ;
     rdfs:label "task" ;
     hsd:path bd:task ;
     hsd:uri true ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Update-project a hsd:Property ;
     rdfs:label "project" ;
@@ -548,7 +552,8 @@ board:Update-dateCreated a hsd:Property ;
     hsd:path schema:dateCreated ;
     hsd:datatype xsd:dateTime ;
     hsd:minCount 1 ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Ask a hsd:Shape ;
     hsd:name "Ask" ;
@@ -601,7 +606,8 @@ board:Ask-dateCreated a hsd:Property ;
     hsd:path schema:dateCreated ;
     hsd:datatype xsd:dateTime ;
     hsd:minCount 1 ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:AnswerKind a hsd:Enumeration ;
     rdfs:label "AnswerKind" ;
@@ -684,7 +690,8 @@ board:Answer-ask a hsd:Property ;
     hsd:path bd:answers ;
     hsd:uri true ;
     hsd:minCount 1 ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Answer-text a hsd:Property ;
     rdfs:label "text" ;
@@ -699,7 +706,8 @@ board:Answer-dateCreated a hsd:Property ;
     hsd:path schema:dateCreated ;
     hsd:datatype xsd:dateTime ;
     hsd:minCount 1 ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Decision a hsd:Shape ;
     hsd:name "Decision" ;

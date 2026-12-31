@@ -32,8 +32,8 @@ When this was the whole request, say which persona and name you use and which ta
 - **Look for a `Task` with conditions,** so that you read only the ones you need. `find` takes them in `content`, and all of them have to hold: `status`, `readiness`, `number`, `externalId`, `claimedBy` and `cycle` by their value, and `name` by its words. `{"status": "Open"}` finds the open tasks, `{"status": "Claimed", "claimedBy": "claude-code"}` yours, `{"externalId": "ABC-123"}` or `{"number": 42}` one task, and `{"name": {"match": "export button"}}` the tasks with those words. Three things to know:
   - A field that is left out matches no condition. A task without `readiness` counts as ready, so search by `status` alone and look at `readiness` when you read.
   - A task you just wrote is found about a second later.
-  - An `Ask` is found the same way by `number`, by `task` and by the words of its `question`.
-  - The other kinds are not searched this way. When `find` refuses `content` for tasks too, collect them all as above.
+  - An `Ask` is found the same way by `number`, by `task` and by the words of its `question`, an `Answer` by its `ask`, and an `Update` by `to` and by `task`. All three are also found by `dateCreated`: `{"dateCreated": {"gt": "2027-01-15T09:30:00Z"}}` gives what came after that moment.
+  - The other kinds are not searched this way. When `find` refuses `content`, collect them all as above.
 - Call `get_shape` once for each kind you write. Its context holds the full name of each field, which `update_facts` needs, and that name can differ from the short one: `ended` is `https://schema.org/endTime`.
 - **New document:** `create_resource` with `persona`, `shape`, `mediaType` `application/ld+json` and as `content` the `@context` from `get_shape`, `"@id": ""`, `"@type"` and the fields by their short names. Links are full addresses. Do not copy the form in which `read` gives a document: it does not use the board's short names. The content of a new `Run`:
 
@@ -118,7 +118,7 @@ Then go on with what does not depend on it. If nothing is left, leave the task `
 
 **Close your own ask when nobody has to answer it any more,** because what it asked for has happened or is not needed: check that at the source, then set `closed` (the time) and `closedBecause` (a few words, such as "merged") with `update_facts`. Recall shows it as closed, not as answered, so it is never a yes to anything. Never do this to get past a question, and never to another agent's ask.
 
-The answer is the `Answer` whose `ask` is the address of yours. Its `text` is an option, `Option: note`, or their own words. Before you do something from rule 3 on it, [check who wrote it](#check-who-wrote-it). An answer such as "Merged" says what the person believes: check it at the source before you build on it.
+The answer is the `Answer` whose `ask` is the address of yours: `find` it with `{"ask": "<address>"}`. Its `text` is an option, `Option: note`, or their own words. Before you do something from rule 3 on it, [check who wrote it](#check-who-wrote-it). An answer such as "Merged" says what the person believes: check it at the source before you build on it.
 
 ## Hand in
 
