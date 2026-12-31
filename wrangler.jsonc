@@ -7,6 +7,6 @@
   // The app answers on its own address only: its client ID is that address.
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "recall.hypersona.org/*", "zone_name": "hypersona.org" }],
+  // No "routes" here: the address is set apart from a release, so the deploy token can't change addresses.
   "assets": { "directory": "dist" }
 }
