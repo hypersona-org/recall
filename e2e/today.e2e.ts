@@ -30,6 +30,25 @@ test.describe('Today', () => {
     await expect(page.getByText('A free day')).toHaveCount(0)
   })
 
+  test('does not say that nothing waits before the answers were read', async ({ page }) => {
+    await page.goto('/?board=half#/today')
+    const waits = page.getByRole('region', { name: 'Waiting on you' })
+    await expect(waits.locator('.line')).toHaveCount(2)
+    // No result to review is left, and which questions are open is not known yet.
+    await page.evaluate(() => {
+      type Kept = { rows: { toArray: { key: string, data: { status: string } }[] }, update(key: string, patch: object): void }
+      const tasks = (window as unknown as { board: { Task: Kept } }).board.Task
+      tasks.rows.toArray.filter((row) => row.data.status === 'Review').forEach((row) => tasks.update(row.key, { status: 'Done' }))
+    })
+    await expect(waits.locator('.line')).toHaveCount(0)
+    await expect(page.getByText('Opening your board…')).toBeVisible()
+    await expect(page.getByText('Nothing waits for you.')).toHaveCount(0)
+    await expect(page.getByText('You hear from an agent here when it needs you.')).toHaveCount(0)
+    await page.evaluate(() => (window as unknown as { board: { Answer: { arrive(): void } } }).board.Answer.arrive())
+    await expect(waits.locator('.line')).toHaveCount(4)
+    await expect(page.getByText(/^Four things wait for you\./)).toBeVisible()
+  })
+
   test('shows what waits, the day by the hour and what the agents did', async ({ page }) => {
     await page.clock.setFixedTime(new Date(new Date().setHours(11, 57, 0, 0)))
     await page.goto('/?board=results#/today')
