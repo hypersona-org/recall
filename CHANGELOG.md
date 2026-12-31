@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/hypersona-org/recall/compare/v1.7.0...v1.8.0) (2026-12-30)
+
+
+### Features
+
+* **agents:** show how to add an agent, with the Recall plugin or skill ([#98](https://github.com/hypersona-org/recall/issues/98)) ([20a748b](https://github.com/hypersona-org/recall/commit/20a748bb630b09cd608c979e058600274c5101d3))
+
 ## [1.7.0](https://github.com/hypersona-org/recall/compare/v1.6.1...v1.7.0) (2026-12-30)
 
 
