@@ -10,6 +10,8 @@ const question = (page: Page) => page.getByRole('region', { name: 'Question', ex
 const title = (page: Page) => question(page).locator('.question h1')
 const note = (page: Page) => page.getByRole('textbox', { name: 'Your note or answer' })
 const press = (page: Page, option: string) => question(page).getByRole('button', { name: option }).click()
+/** What stands under the three dots. */
+const more = async (page: Page, name: string) => { await question(page).getByRole('button', { name: 'More' }).click(); await page.getByRole('menuitem', { name }).click() }
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' })
 /** The answers written to Hypersona since the page opened. */
 const written = (page: Page) => page.evaluate(() => (window as unknown as { board: { Answer: { rows: { toArray: { data: { ask: string, text: string } }[] } } } }).board.Answer.rows.toArray.slice(1).map(({ data }) => [data.ask, data.text]))
@@ -21,21 +23,22 @@ const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Recall' }).
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 
 test.describe('For you', () => {
-  test('lists what holds up other work first, and opens a question on a page of its own', async ({ page }) => {
+  test('lists what most work waits for first, and opens a question on a page of its own', async ({ page }) => {
     await page.goto('/?board=asking#/today')
     await page.getByRole('link', { name: /^For you/ }).filter({ visible: true }).tap()
     const list = page.getByRole('region', { name: 'Questions' })
-    await expect(list.getByRole('heading', { level: 3 })).toHaveText(['Other work waits for these', 'The rest'])
-    await expect(list.locator('.item .what')).toHaveText(['Late invoices: may the reminder go out after seven days?', 'May the shop name two example customers?', 'Have you called the accountant?', 'Studio move: which floor plan do you want?'])
-    await expect(list.locator('.item').first()).toContainText('Invoices app · 1 task waits')
+    // No question names a day, so there is nothing to group.
+    await expect(list.getByRole('heading', { level: 3 })).toHaveCount(0)
+    await expect(list.locator('.item .what')).toHaveText(['Late invoices: may the reminder go out after seven days?', 'Have you called the accountant?', 'Studio move: which floor plan do you want?', 'May the shop name two example customers?'])
+    await expect(list.locator('.item').first()).toContainText('claude-code · 2 tasks wait')
     await fits(page)
     await list.locator('.item').first().tap()
     await expect(list).toBeHidden()
     await expect(title(page)).toHaveText('Late invoices: may the reminder go out after seven days?')
-    await expect(page.getByText('Question 1 of 4')).toBeVisible()
+    await expect(page.getByText('1 of 4').filter({ visible: true })).toBeVisible()
     await fits(page)
-    await page.getByRole('link', { name: 'Next question' }).tap()
-    await expect(title(page)).toHaveText('May the shop name two example customers?')
+    await more(page, 'Next question')
+    await expect(title(page)).toHaveText('Have you called the accountant?')
     await page.getByRole('link', { name: 'All questions' }).tap()
     await expect(list).toBeVisible()
   })
@@ -86,9 +89,9 @@ test.describe('For you', () => {
     await page.goto(LATE)
     await note(page).fill('and at nine')
     await press(page, 'Seven days is good')
-    await expect(title(page)).toHaveText('May the shop name two example customers?')
+    await expect(title(page)).toHaveText('Have you called the accountant?')
     await expect(page.getByRole('status').filter({ hasText: 'claude-code gets “Seven days is good: and at nine”' })).toBeVisible()
-    await expect(page.getByText('Question 1 of 3')).toBeVisible()
+    await expect(page.getByText('1 of 3').filter({ visible: true })).toBeVisible()
     // The bar never covers the answer box, on a phone too.
     const [bar, box] = [(await page.locator('.toast').boundingBox())!, (await question(page).locator('form').boundingBox())!]
     expect(bar.y + bar.height).toBeLessThanOrEqual(box.y)
@@ -176,11 +179,11 @@ test.describe('For you', () => {
       await expect(undo(page)).toBeVisible()
       await page.reload()
       const wanted = [[address('Ask/3'), 'Seven days is good: and at nine']]
-      await expect(page.getByText('Question 1 of 3')).toBeVisible()
+      await expect(page.getByText('1 of 3').filter({ visible: true })).toBeVisible()
       await expect.poll(() => written(page)).toEqual(wanted)
       await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('recall.held')))).toEqual([])
       await page.reload()
-      await expect(page.getByText('Question 1 of 3')).toBeVisible()
+      await expect(page.getByText('1 of 3').filter({ visible: true })).toBeVisible()
       expect(await written(page)).toEqual(wanted)
     })
 
@@ -195,7 +198,7 @@ test.describe('For you', () => {
         await press(page, 'Not now')
         await page.clock.runFor(stored ? 8100 : 8010)
         await page.reload()
-        await expect(page.getByText('Question 1 of 3')).toBeVisible()
+        await expect(page.getByText('1 of 3').filter({ visible: true })).toBeVisible()
         expect(await written(page)).toHaveLength(stored ? 1 : 0)
         await page.clock.runFor(20_000)
         await expect.poll(() => written(page)).toEqual([[address('Ask/3'), 'Not now']])
@@ -247,7 +250,7 @@ test.describe('For you', () => {
       await page.evaluate((task) => (window as unknown as { board: { Ask: { insert(data: object): void } } }).board.Ask.insert({
         question: 'A brand new question?', options: ['Delete everything', 'Keep it'], from: 'codex', dateCreated: new Date().toISOString(), ...(task ? { task } : {}),
       }), holds ? address('Task/9') : '')
-      await expect(page.getByText(/^Question \d of 5$/)).toBeVisible()
+      await expect(page.getByText(/\d of 5$/).filter({ visible: true })).toBeVisible()
       await page.keyboard.type('ght 2 of 1')
       await expect(title(page)).toHaveText(open)
       await expect(note(page)).toHaveValue('half a thought 2 of 1')
@@ -270,7 +273,7 @@ test.describe('For you', () => {
       // The tab bar makes room for a question, and comes back with the list.
       if (where === 'a phone') await expect(tabBar(page)).not.toBeInViewport()
       await page.getByRole('link', { name: 'Go to the next question' }).tap()
-      await expect(title(page)).toHaveText('May the shop name two example customers?')
+      await expect(title(page)).toHaveText('Have you called the accountant?')
       if (where !== 'a phone') return
       const all = page.getByRole('link', { name: 'All questions' })
       await all.tap()
@@ -300,7 +303,7 @@ test.describe('For you', () => {
       await page.clock.fastForward(600)
       await page.keyboard.press('2')
       await page.keyboard.press('2')
-      await expect(title(page)).toHaveText('May the shop name two example customers?')
+      await expect(title(page)).toHaveText('Have you called the accountant?')
       await expect(page.getByText('claude-code gets “Make it fourteen”')).toBeVisible()
       await page.keyboard.press('z')
       await expect(title(page)).toHaveText('Late invoices: may the reminder go out after seven days?')
@@ -313,12 +316,12 @@ test.describe('For you', () => {
     })
 
     for (const width of [770, 820, 1024, 1180, 1440, 1920]) {
-      test(`shows the list, the question and its task inside a window of ${width} pixels`, async ({ page }) => {
+      test(`shows the list, the question and what waits for it inside a window of ${width} pixels`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto(LATE)
         await expect(page.getByRole('region', { name: 'Questions' })).toBeVisible()
         await expect(title(page)).toBeVisible()
-        await expect(page.getByText('Invoices app').filter({ visible: true }).last()).toBeVisible()
+        await expect(page.getByRole('region', { name: 'What waits for this' })).toContainText('Send a reminder when an invoice is a week late')
         await fits(page)
         await expect(note(page)).toBeInViewport()
       })

@@ -7,7 +7,8 @@
 // device that keeps the answers and reviews for the next page, a moment after they are written. `?board=crew` has agents
 // that work, wait and are quiet, lines with results, and memories. `?board=pictures` has questions and results with
 // pictures, and `?board=closed` is the same one under an approval that leaves pictures out. `?board=half` is the one with
-// questions while it is still being read: all rows came except the answers.
+// questions while it is still being read: all rows came except the answers. `?board=ordered` has questions with a priority, a
+// day and a kind of answer, some that wait for another one and some that closed by themselves; it is made for Thursday 7 January 2027.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
 
 const BOARD = new URLSearchParams(location.search).get('board')
@@ -161,7 +162,25 @@ const CREW: Record<string, Record<string, unknown>[]> = {
     { body: 'An older memory without a kind.' },
   ],
 }
-const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, half: ASKING, results: RESULTS, kept: RESULTS, crew: CREW, pictures: PICTURES, closed: PICTURES }
+/** Questions that say how much they matter, by when and what to do. The days are around Thursday 7 January 2027. */
+const asked = (number: number, question: string, more: Record<string, unknown> = {}) => ({ question, number, from: 'claude-code', options: ['Yes', 'Not like this'], dateCreated: `2027-01-0${1 + number % 6}T10:00:00.000Z`, ...more })
+const ORDERED: Record<string, Record<string, unknown>[]> = {
+  ...SORTED,
+  Project: SORTED.Project!.map((one, i) => (i === 1 ? { ...one, due: '2027-02-05', milestones: [{ key: 'ready', name: 'Ready', due: '2027-01-25' }, { key: 'opening', name: 'Opening week', starts: '2027-02-01', due: '2027-02-05' }] } : one)),
+  Task: SORTED.Task!.map((one, i) => (i === 6 ? { ...one, waitsForAnswers: [address('Ask/1')] } : one)),
+  Ask: [
+    asked(41, 'Read the words about late invoices. They go in every reminder.\n\n- [The words](https://claude.ai/artifact/abc123)', { priority: 'High', neededBy: '2027-01-11', answerKind: 'Look', task: address('Task/2') }),
+    asked(42, 'Put the new reminder live?', { priority: 'High', neededBy: '2027-01-12', answerKind: 'MergeOrRelease', task: address('Task/4'), after: address('Ask/1'), closesWith: ['https://github.com/example/invoices/pull/51'] }),
+    asked(43, 'Two rooms or one?', { priority: 'Medium', neededBy: '2027-01-29', answerKind: 'Decide', task: address('Task/8'), from: 'codex' }),
+    asked(44, 'Try the payment page with your own bank', { priority: 'Urgent', neededBy: '2027-01-15', answerKind: 'OnlyYou', task: address('Task/6') }),
+    asked(45, 'Is a second picture on the delivery page worth it?', { answerKind: 'Decide', from: 'codex' }),
+    asked(46, 'Send the numbers to the bookkeeper', { priority: 'Low', neededBy: '2027-01-05', answerKind: 'OnlyYou' }),
+    { ...asked(47, 'Merge the fix for rounding?', { priority: 'High', answerKind: 'MergeOrRelease' }), closed: '2027-01-07T08:51:00.000Z', closedBecause: 'seen as merged' },
+    { ...asked(48, 'Which month first?', {}), closed: '2027-01-07T07:10:00.000Z', closedBecause: 'not needed any more' },
+    { ...asked(49, 'Older and closed?', {}), closed: '2027-01-03T07:10:00.000Z', closedBecause: 'merged' },
+  ],
+}
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, half: ASKING, results: RESULTS, kept: RESULTS, crew: CREW, pictures: PICTURES, closed: PICTURES, ordered: ORDERED }
 /** What Hypersona answers for a kind the approval leaves out. */
 const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 

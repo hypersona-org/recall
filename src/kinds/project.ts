@@ -5,6 +5,14 @@ import type { ShapeBinding } from '@hypersona-org/sdk'
 
 export type ProjectStage = "Idea" | "Planning" | "Building" | "Finished"
 
+export interface Milestone {
+  key: string
+  name: string
+  starts?: string
+  due?: string
+  reached?: string
+}
+
 export interface Project {
   name: string
   description?: string
@@ -17,12 +25,16 @@ export interface Project {
   from: string
   dateCreated: string
   dateModified?: string
+  ongoing?: boolean
+  area?: string
+  starts?: string
+  milestones?: Milestone[]
 }
 
 export const projectShape: ShapeBinding<Project> = {
-  package: { slug: "board", version: "1.2.0" },
+  package: { slug: "board", version: "1.3.0" },
   name: "Project",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.2.0#Project",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.3.0#Project",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Project",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},
@@ -36,5 +48,9 @@ export const projectShape: ShapeBinding<Project> = {
     from: {"iri":"https://app.hypersona.org/shapes/laurens/board#from","kind":"string","required":true,"minLength":1},
     dateCreated: {"iri":"https://schema.org/dateCreated","kind":"dateTime","required":true},
     dateModified: {"iri":"https://schema.org/dateModified","kind":"dateTime","required":false},
+    ongoing: {"iri":"https://app.hypersona.org/shapes/laurens/board#ongoing","kind":"boolean","required":false},
+    area: {"iri":"https://app.hypersona.org/shapes/laurens/board#area","kind":"iri","required":false},
+    starts: {"iri":"https://schema.org/startDate","kind":"date","required":false},
+    milestones: {"iri":"https://app.hypersona.org/shapes/laurens/board#milestone","kind":"node","required":false,"many":true,"properties":{"key":{"iri":"https://app.hypersona.org/shapes/laurens/board#key","kind":"string","required":true,"minLength":1},"name":{"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},"starts":{"iri":"https://schema.org/startDate","kind":"date","required":false},"due":{"iri":"https://schema.org/endDate","kind":"date","required":false},"reached":{"iri":"https://app.hypersona.org/shapes/laurens/board#reached","kind":"date","required":false}},"node":{"name":"Milestone","targetClass":"https://app.hypersona.org/shapes/laurens/board#Milestone"}},
   },
 }

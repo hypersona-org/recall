@@ -105,6 +105,15 @@ h2 { font: 600 18px/26px var(--sans); letter-spacing: -0.012em; margin: 0; }
 .menu b { display: block; font-weight: 500; }
 .menu small { display: block; color: var(--muted); font-size: 13.5px; line-height: 20px; }
 .menu .label { margin: 0; padding: 6px 10px; color: var(--muted); font-size: 13.5px; line-height: 20px; }
+.menu.left { left: 0; right: auto; }
+/* A menu that comes up from the bottom of a phone, over a veil that takes a tap beside it. */
+.veil { display: none; }
+@media (max-width: 760px) {
+  .veil { display: block; position: fixed; z-index: 44; inset: 0; background: rgb(23 16 47 / 0.32); }
+  .menu.rises { position: fixed; z-index: 45; inset: auto 0 0; width: auto; max-height: 80dvh; overflow-y: auto; border: 0; border-radius: 20px 20px 0 0; padding: 10px 6px calc(env(safe-area-inset-bottom) + 16px); }
+  .menu.rises::before { content: ''; display: block; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 9px; background: #d8d3e4; }
+  .menu.rises button, .menu.rises a { align-items: center; min-height: 50px; }
+}
 .icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; font-weight: 600; }
 
 input.field, textarea.field, select.field { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 12px; outline: none; }

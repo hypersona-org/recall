@@ -1,8 +1,9 @@
-// Everything that waits for the person, in one shape: questions to answer and results to review. For you lists them and
-// Today shows the first. No browser or SDK here.
-import type { Kept } from './find'
-import type { Ask } from './kinds/ask'
+// Everything that waits for the person, in one shape: questions to answer and results to review. For you lists them, in
+// the order and the groups the person picked, and Today shows the first. No browser or SDK here.
+import { PRIORITIES, type Kept } from './find'
+import type { Ask, AskAnswerKind, AskPriority } from './kinds/ask'
 import type { Line } from './kinds/line'
+import type { Project } from './kinds/project'
 import type { Run } from './kinds/run'
 import type { Task } from './kinds/task'
 import { behind, splitQuestion } from './questions'
@@ -16,8 +17,13 @@ export interface Item {
   at: string
   /** The task it is about. */
   task?: string
-  /** The open tasks that wait for it. */
+  /** The open tasks that wait for it: for a question also the task it is about. */
   holds: Kept<Task>[]
+  /** What a question says of itself: its number, how much it matters, the last day an answer helps and what to do. */
+  number?: number
+  priority?: AskPriority
+  neededBy?: string
+  answerKind?: AskAnswerKind
   /** How the checks of a result stand, in words. */
   checks?: string
 }
@@ -27,9 +33,90 @@ const holdingFirst = (items: Item[]) => [...items.filter((one) => one.holds.leng
 
 export function questionItems(asks: Kept<Ask>[], tasks: Kept<Task>[]): Item[] {
   const waits = behind(tasks)
-  return holdingFirst(asks.map(({ key, data }) => ({
-    key, kind: 'question', title: splitQuestion(data.question).title, from: data.from, at: data.dateCreated, task: data.task, holds: waits.get(data.task ?? '') ?? [],
-  })))
+  const open = new Map(tasks.filter(({ data }) => data.status !== 'Done' && data.status !== 'Dropped').map((task) => [task.key, task]))
+  const named = new Map<string, Kept<Task>[]>()
+  for (const task of open.values()) for (const ask of task.data.waitsForAnswers ?? []) named.set(ask, [...(named.get(ask) ?? []), task])
+  const items = asks.map(({ key, data }): Item => {
+    const about = open.get(data.task ?? '')
+    return {
+      key, kind: 'question', title: splitQuestion(data.question).title, from: data.from, at: data.dateCreated, task: data.task,
+      holds: [...new Set([...(about ? [about] : []), ...(named.get(key) ?? []), ...(waits.get(data.task ?? '') ?? [])])],
+      number: data.number, priority: data.priority, neededBy: data.neededBy, answerKind: data.answerKind,
+    }
+  })
+  return items.sort(ORDERS.needed)
+}
+
+/** The orders the person can pick. Each settles what is equal with the one before it, so the list never jumps. */
+export type Order = 'needed' | 'priority' | 'waits' | 'newest'
+const rank = (item: Item) => (item.priority ? PRIORITIES.indexOf(item.priority) : PRIORITIES.length)
+const newest = (a: Item, b: Item) => b.at.localeCompare(a.at)
+const needed = (a: Item, b: Item) => (a.neededBy ?? '9').localeCompare(b.neededBy ?? '9') || b.holds.length - a.holds.length || rank(a) - rank(b) || newest(a, b)
+export const ORDERS: Record<Order, (a: Item, b: Item) => number> = {
+  needed, newest,
+  priority: (a, b) => rank(a) - rank(b) || needed(a, b),
+  waits: (a, b) => b.holds.length - a.holds.length || needed(a, b),
+}
+
+export type Group = 'date' | 'project' | 'kind'
+/** A part of the list under a name. A folded one shows its name and how many it holds. */
+export interface Shelf { name: string, items: Item[], folded?: boolean }
+export const KINDS: Record<AskAnswerKind, { name: string, icon: 'decide' | 'eye' | 'go' | 'key', tone: 'violet' | 'sky' | 'green' | 'amber' }> = {
+  Decide: { name: 'Decide', icon: 'decide', tone: 'violet' },
+  Look: { name: 'Look', icon: 'eye', tone: 'sky' },
+  MergeOrRelease: { name: 'Merge or release', icon: 'go', tone: 'green' },
+  OnlyYou: { name: 'Only you can do this', icon: 'key', tone: 'amber' },
+}
+
+const dayOf = (at: Date) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
+const plus = (now: Date, days: number) => dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days))
+/** The day of the week, with Monday as the first. */
+const weekday = (now: Date) => (now.getDay() + 6) % 7
+/** From Thursday on, what is needed by Monday is the first to look at: a weekend comes in between. */
+const beforeWeekend = (now: Date) => weekday(now) >= 3
+/** Whether there is hardly any time left: today or tomorrow, or by Monday when the weekend comes first. */
+export const pressing = (day: string, now: Date) => day <= plus(now, beforeWeekend(now) ? 7 - weekday(now) : 1)
+
+/** The first step of a project that takes several days, such as a launch week, that starts after a day. */
+function nextStretch(projects: Kept<Project>[], after: string) {
+  return projects.flatMap(({ data }) => data.milestones ?? []).filter((one) => !one.reached && one.starts !== undefined && one.starts > after)
+    .sort((a, b) => a.starts!.localeCompare(b.starts!))[0]
+}
+function byDate(items: Item[], projects: Kept<Project>[], now: Date): Shelf[] {
+  const sunday = plus(now, 6 - weekday(now))
+  const nextSunday = plus(now, 13 - weekday(now))
+  const stretch = nextStretch(projects, nextSunday)
+  const until: [string, string][] = [
+    ['Late', plus(now, -1)],
+    beforeWeekend(now) ? ['By Monday', plus(now, 7 - weekday(now))] : ['This week', sunday],
+    ['Next week', nextSunday],
+    ...(stretch ? [[`Before ${stretch.name}`, plus(new Date(`${stretch.starts}T12:00`), -1)] as [string, string]] : []),
+    ['Later', '9'],
+  ]
+  const shelves = until.map(([name]): Shelf => ({ name, items: [] }))
+  for (const item of items) if (item.neededBy) shelves[until.findIndex(([, last]) => item.neededBy! <= last)]!.items.push(item)
+  return [...shelves, { name: 'No date', items: items.filter((one) => !one.neededBy), folded: items.some((one) => one.neededBy) }]
+}
+function byName(items: Item[], nameOf: (item: Item) => string | undefined, none: string): Shelf[] {
+  const shelves = new Map<string | undefined, Item[]>()
+  for (const item of items) shelves.set(nameOf(item), [...(shelves.get(nameOf(item)) ?? []), item])
+  const last = shelves.get(undefined)
+  shelves.delete(undefined)
+  return [...[...shelves].map(([name, some]) => ({ name: name!, items: some })), ...(last ? [{ name: none, items: last }] : [])]
+}
+
+export interface Sorting { order: Order, group: Group }
+/** The questions as the list shows them. What the person set aside stands at the end, whatever the order. */
+export function shelvesOf(items: Item[], { order, group }: Sorting, aside: Set<string>, { projects, tasks }: { projects: Kept<Project>[], tasks: Kept<Task>[] }, now = new Date()): Shelf[] {
+  const sorted = [...items].sort(ORDERS[order])
+  const here = sorted.filter((one) => !aside.has(one.key))
+  const projectOf = (item: Item) => projects.find(({ key }) => key === tasks.find((task) => task.key === item.task)?.data.project)?.data.name
+  const shelves = (group === 'date' ? byDate(here, projects, now)
+    : group === 'project' ? byName(here, projectOf, 'No project')
+      : byName(here, (item) => item.answerKind && KINDS[item.answerKind].name, 'Any answer')).filter((shelf) => shelf.items.length)
+  // One group without a name of use is just the list.
+  if (shelves.length === 1 && ['No date', 'No project', 'Any answer'].includes(shelves[0]!.name)) shelves[0]!.name = ''
+  return [...shelves, { name: 'Set aside until tomorrow', items: sorted.filter((one) => aside.has(one.key)), folded: true }].filter((shelf) => shelf.items.length)
 }
 
 export interface Check { text: string, passed: boolean }
@@ -63,8 +150,10 @@ export function resultItems(results: Kept<Task>[], tasks: Kept<Task>[], runs: Ke
   }).sort((a, b) => b.at.localeCompare(a.at)))
 }
 
-/** Questions and results together, for Today. */
-export const everyItem = (questions: Item[], results: Item[]) => holdingFirst([...questions, ...results])
+/** Questions and results together, for Today: what is needed by a day, then what others wait for. */
+export const everyItem = (questions: Item[], results: Item[]) => [
+  ...questions.filter((one) => one.neededBy), ...holdingFirst([...questions.filter((one) => !one.neededBy), ...results]),
+]
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
 /** A small number as the first word of a sentence. */
@@ -75,8 +164,26 @@ export function waitingInWords(items: Item[]): string {
   const holding = items.filter((one) => one.holds.length).length
   const all = `${inNumber(items.length)} ${items.length === 1 ? 'thing waits' : 'things wait'} for you.`
   if (!holding) return all
-  if (items.length === 1) return `${all} It holds up other work.`
-  return `${all} ${holding === items.length ? 'They all hold' : `${inNumber(holding)} of them ${holding === 1 ? 'holds' : 'hold'}`} up other work.`
+  if (items.length === 1) return `${all} It holds up work.`
+  return `${all} ${holding === items.length ? 'They all hold' : `${inNumber(holding)} of them ${holding === 1 ? 'holds' : 'hold'}`} up work.`
+}
+const SHORT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+const LONG = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+/** A day as it stands beside a question: `Today`, `Tomorrow` or `Mon 4 Jan`. */
+export function shortDay(day: string, now = new Date()): string {
+  if (day === dayOf(now)) return 'Today'
+  return day === plus(now, 1) ? 'Tomorrow' : SHORT.format(new Date(day)).replace(',', '')
+}
+/** The same in a line: `by today`, `by Mon 4 Jan` or `late`. */
+export function byDay(day: string, now = new Date()): string {
+  if (day < dayOf(now)) return 'late'
+  return `by ${day <= plus(now, 1) ? shortDay(day, now).toLowerCase() : shortDay(day, now)}`
+}
+/** The same in full, over the question. */
+export function untilDay(day: string, now = new Date()): string {
+  const name = LONG.format(new Date(day)).replace(',', '')
+  if (day < dayOf(now)) return `Late, was needed by ${name}`
+  return day === dayOf(now) ? 'By today' : `By ${name}`
 }
 /** How many tasks wait, as it stands under a name. */
 export const holdsInWords = (holds: unknown[]) => (holds.length ? `${holds.length} task${holds.length === 1 ? ' waits' : 's wait'}` : '')

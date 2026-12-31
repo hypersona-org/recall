@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Kept } from './find'
-import { checksInWords, checksOf, everyItem, holdsInWords, madeBy, questionItems, resultItems, runsOn, tryInWords, waitingInWords, type Item } from './foryou'
+import {
+  ORDERS, byDay, checksInWords, checksOf, everyItem, holdsInWords, madeBy, pressing, questionItems, resultItems, runsOn, shelvesOf, shortDay, tryInWords, untilDay, waitingInWords,
+  type Group, type Item, type Order,
+} from './foryou'
 import type { Ask } from './kinds/ask'
 import type { Line } from './kinds/line'
+import type { Project } from './kinds/project'
 import type { Run } from './kinds/run'
 import type { Task } from './kinds/task'
 
@@ -13,10 +17,56 @@ const run = (key: string, on: string, started: string, more: Partial<Run> = {}):
 const line = (checks?: string[]): Kept<Line> => ({ key: 'l1', data: { name: 'Fix a bug', review: 'EveryResult', from: 'you', dateCreated, checks } })
 
 describe('questions', () => {
-  it('stand first when other work waits for them, and keep their order', () => {
-    const items = questionItems([ask('one'), ask('two', 'a'), ask('three'), ask('four', 'b')], [task('a'), task('b'), task('c', { blockedBy: ['a', 'b'] })])
-    expect(items.map((item) => item.key)).toEqual(['two', 'four', 'one', 'three'])
-    expect(items[0]).toMatchObject({ kind: 'question', title: 'two?', from: 'codex', task: 'a', holds: [{ key: 'c' }] })
+  it('stand first when most work waits for them: their own task, those behind it, and those that name them', () => {
+    const items = questionItems([ask('one'), ask('two', 'a'), ask('three'), ask('four', 'b')], [task('a'), task('b', { status: 'Done' }), task('c', { blockedBy: ['a', 'b'] }), task('d', { waitsForAnswers: ['two', 'three'] })])
+    expect(items.map((item) => item.key)).toEqual(['two', 'three', 'four', 'one'])
+    expect(items[0]).toMatchObject({ kind: 'question', title: 'two?', from: 'codex', task: 'a', holds: [{ key: 'a' }, { key: 'd' }, { key: 'c' }] })
+    expect(items[2]!.holds.map(({ key }) => key)).toEqual(['c'])
+  })
+})
+
+describe('the order and the groups of the questions', () => {
+  const q = (key: string, more: Partial<Item> = {}): Item => ({ key, kind: 'question', title: key, from: 'codex', at: dateCreated, holds: [], ...more })
+  const holds = (n: number) => Array.from({ length: n }, (_, i) => task(String(i)))
+  const by = (order: Order, ...items: Item[]) => [...items].sort(ORDERS[order]).map(({ key }) => key)
+  it('takes the day first, then what waits, then the priority, then the newest', () => {
+    const items = [q('newer', { at: '2026-01-02T00:00:00Z' }), q('older'), q('low', { priority: 'Low' }), q('held', { holds: holds(1) }), q('later', { neededBy: '2026-02-02' }), q('sooner', { neededBy: '2026-01-31' })]
+    expect(by('needed', ...items)).toEqual(['sooner', 'later', 'held', 'low', 'newer', 'older'])
+    expect(by('newest', ...items)[0]).toBe('newer')
+    expect(by('waits', ...items).slice(0, 2)).toEqual(['held', 'sooner'])
+  })
+  it('puts Urgent first and no priority last', () =>
+    expect(by('priority', q('none', { neededBy: '2026-01-31' }), q('Low', { priority: 'Low' }), q('Urgent', { priority: 'Urgent' }), q('High', { priority: 'High' }))).toEqual(['Urgent', 'High', 'Low', 'none']))
+
+  const project = (key: string, more: Partial<Project> = {}): Kept<Project> => ({ key, data: { name: `Project ${key}`, from: 'you', dateCreated, ...more } })
+  const shelves = (items: Item[], group: Group, now: string, projects: Kept<Project>[] = [], aside: string[] = [], tasks: Kept<Task>[] = []) =>
+    shelvesOf(items, { order: 'needed', group }, new Set(aside), { projects, tasks }, new Date(now)).map(({ name, items: some, folded }) => [name + (folded ? ' (folded)' : ''), ...some.map(({ key }) => key)])
+  const day = (neededBy: string) => q(neededBy, { neededBy })
+  const days = ['2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05', '2027-01-10', '2027-01-11', '2027-01-31', '2027-02-01'].map(day)
+  it('group by day, with Monday before the weekend and the next big step after it', () => {
+    const launch = project('p', { milestones: [{ key: 'gates', name: 'Gates', due: '2027-01-25' }, { key: 'week', name: 'Launch week', starts: '2027-02-01' }, { key: 'old', name: 'Old', starts: '2027-01-20', reached: '2027-01-02' }] })
+    expect(shelves([...days, q('none')], 'date', '2026-12-31T12:00', [launch])).toEqual([
+      ['Late', '2026-12-30'], ['By Monday', '2026-12-31', '2027-01-04'], ['Next week', '2027-01-05', '2027-01-10'],
+      ['Before Launch week', '2027-01-11', '2027-01-31'], ['Later', '2027-02-01'], ['No date (folded)', 'none'],
+    ])
+  })
+  it('group by week from Monday to Wednesday', () =>
+    expect(shelves(days.slice(2), 'date', '2027-01-04T08:00')).toEqual([['This week', '2027-01-04', '2027-01-05', '2027-01-10'], ['Next week', '2027-01-11'], ['Later', '2027-01-31', '2027-02-01']]))
+  it('have no name when nothing has a day', () => expect(shelves([q('a'), q('b')], 'date', '2027-01-04T08:00')).toEqual([['', 'a', 'b']]))
+  it('group by project and by kind of answer, with the rest last', () => {
+    const items = [q('a', { task: 't' }), q('b', { answerKind: 'OnlyYou' }), q('c', { task: 't', answerKind: 'MergeOrRelease' })]
+    expect(shelves(items, 'project', dateCreated, [project('p')], [], [task('t', { project: 'p' })])).toEqual([['Project p', 'a', 'c'], ['No project', 'b']])
+    expect(shelves(items, 'kind', dateCreated)).toEqual([['Only you can do this', 'b'], ['Merge or release', 'c'], ['Any answer', 'a']])
+  })
+  it('keep what was set aside apart, at the end', () =>
+    expect(shelves([day('2027-01-04'), q('a')], 'date', '2027-01-04T08:00', [], ['2027-01-04'])).toEqual([['', 'a'], ['Set aside until tomorrow (folded)', '2027-01-04']]))
+  it('say a day in words, and when there is hardly time left', () => {
+    const now = new Date('2026-12-31T12:00')
+    expect(['2026-12-31', '2027-01-01', '2027-01-04'].map((one) => shortDay(one, now))).toEqual(['Today', 'Tomorrow', 'Mon 4 Jan'])
+    expect(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-04'].map((one) => byDay(one, now))).toEqual(['late', 'by today', 'by tomorrow', 'by Mon 4 Jan'])
+    expect(['2026-12-30', '2026-12-31', '2027-01-04'].map((one) => untilDay(one, now))).toEqual(['Late, was needed by Wednesday 30 December', 'By today', 'By Monday 4 January'])
+    expect(['2026-12-30', '2027-01-04', '2027-01-05'].map((one) => pressing(one, now))).toEqual([true, true, false])
+    expect(['2027-01-05', '2027-01-06'].map((one) => pressing(one, new Date('2027-01-04T08:00')))).toEqual([true, false])
   })
 })
 
@@ -60,18 +110,20 @@ describe('results', () => {
 describe('what waits, in words', () => {
   const item = (key: string, holds = 0): Item => ({ key, kind: 'question', title: key, from: 'codex', at: dateCreated, holds: Array.from({ length: holds }, (_, i) => task(String(i))) })
   const words = (...items: Item[]) => waitingInWords(items)
-  it('counts them, and says what holds up other work', () => {
+  it('counts them, and says what holds up work', () => {
     expect(words()).toBe('Nothing waits for you.')
     expect(words(item('a'))).toBe('One thing waits for you.')
-    expect(words(item('a', 1))).toBe('One thing waits for you. It holds up other work.')
-    expect(words(item('a', 1), item('b'))).toBe('Two things wait for you. One of them holds up other work.')
-    expect(words(item('a', 1), item('b', 3), item('c'))).toBe('Three things wait for you. Two of them hold up other work.')
-    expect(words(item('a', 1), item('b', 1))).toBe('Two things wait for you. They all hold up other work.')
+    expect(words(item('a', 1))).toBe('One thing waits for you. It holds up work.')
+    expect(words(item('a', 1), item('b'))).toBe('Two things wait for you. One of them holds up work.')
+    expect(words(item('a', 1), item('b', 3), item('c'))).toBe('Three things wait for you. Two of them hold up work.')
+    expect(words(item('a', 1), item('b', 1))).toBe('Two things wait for you. They all hold up work.')
     expect(words(...Array.from({ length: 13 }, (_, i) => item(String(i))))).toBe('13 things wait for you.')
   })
   it('puts questions before results, and what holds up work before both', () => {
     expect(everyItem([item('question 1', 1), item('question 2')], [item('result 1', 1), item('result 2')]).map(({ key }) => key)).toEqual(['question 1', 'result 1', 'question 2', 'result 2'])
   })
+  it('puts a question that is needed by a day before all of them', () =>
+    expect(everyItem([{ ...item('dated'), neededBy: '2026-01-31' }, item('question')], [item('result', 1)]).map(({ key }) => key)).toEqual(['dated', 'result', 'question']))
   it('counts the tasks behind one, and the tries', () => {
     expect([0, 1, 2].map((n) => holdsInWords(item('a', n).holds))).toEqual(['', '1 task waits', '2 tasks wait'])
     expect([0, 1, 2, 5, 6].map(tryInWords)).toEqual(['', '', 'second try', 'fifth try', 'try 6'])

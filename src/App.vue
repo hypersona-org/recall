@@ -24,6 +24,7 @@ import type { Held } from './answering'
 import { typing } from './keyboard'
 import { opened } from './opened'
 import { stepOf, visitIn, type Visit } from './first'
+import { sorterIn } from './sorting'
 import { placeOf } from './places'
 import { keyNow, open, session, type Board } from './store'
 
@@ -53,6 +54,11 @@ const place = computed(() => placeOf(page.value))
 /** What the top row of a phone says, and where its arrow goes back to. */
 const NAMES: Record<string, string> = { today: 'Recall', you: 'For you', tasks: 'Tasks', agents: 'Agents', lines: 'Lines', memory: 'Memory', timeline: 'Timeline', more: 'More' }
 const heading = computed((): { title: string, back?: { to: string, label: string } } => {
+  if (itemKey.value && page.value === 'review') return { title: 'Result', back: { to: '#/review', label: 'All results' } }
+  if (itemKey.value) {
+    const number = board.value?.rows.asks.value.find((a) => a.key === itemKey.value)?.data.number
+    return { title: number === undefined ? 'Question' : `Question ${number}`, back: { to: '#/you', label: 'All questions' } }
+  }
   if (projectKey.value) return { title: board.value?.rows.projects.value.find((p) => p.key === board.value?.projects.currentKey(projectKey.value!))?.data.name ?? 'Project', back: { to: '#/projects', label: 'Back to projects' } }
   if (changing.value) return { title: 'Change the line', back: { to: `#/line/${encodeURIComponent(lineKey.value!)}`, label: 'Back to the line' } }
   if (lineKey.value || newLine.value) return { title: lineKey.value ? 'Line' : 'New line', back: { to: '#/lines', label: 'Back to lines' } }
@@ -106,6 +112,7 @@ const disconnect = async () => {
   const waiting = board.value?.pending.value ?? 0
   if (waiting && !confirm(`${waiting} change${waiting === 1 ? ' is' : 's are'} not saved in your Hypersona yet and will be lost. Disconnect anyway?`)) return
   visits.value?.forget()
+  if (board.value) sorterIn(localStorage, board.value.storage).forget()
   await board.value?.disconnect()
   location.reload()
 }
@@ -127,7 +134,7 @@ addEventListener('keydown', (event) => {
   <div v-else class="app">
     <SideNav :board="board" :place="place" :project="projectKey" @make="make" @find="searching = true" @persona="go({ persona: 'ask' })" @access="go({ review: true })" @disconnect="disconnect" />
     <main>
-      <PhoneBar v-if="!itemKey" :title="heading.title" :back="heading.back" :clear="page === 'today'" @make="make" @find="searching = true" />
+      <PhoneBar :title="heading.title" :back="heading.back" :clear="page === 'today'" @make="make" @find="searching = true" />
       <TodayView v-if="page === 'today'" :board="board" @make="make" @task="opened = $event" @start="keepVisit({})" />
       <ForYouView v-else-if="page === 'you' || page === 'review'" :board="board" :tab="page" :item-key="itemKey" @task="opened = $event" />
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />

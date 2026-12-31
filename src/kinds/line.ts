@@ -20,9 +20,9 @@ export interface Line {
 }
 
 export const lineShape: ShapeBinding<Line> = {
-  package: { slug: "board", version: "1.2.0" },
+  package: { slug: "board", version: "1.3.0" },
   name: "Line",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.2.0#Line",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.3.0#Line",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Line",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},

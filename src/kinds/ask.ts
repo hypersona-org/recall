@@ -3,6 +3,9 @@
 // and a shape never grants permission to read or write anything.
 import type { ShapeBinding } from '@hypersona-org/sdk'
 
+export type AskPriority = "Urgent" | "High" | "Medium" | "Low"
+export type AskAnswerKind = "Decide" | "Look" | "MergeOrRelease" | "OnlyYou"
+
 export interface Ask {
   question: string
   from: string
@@ -10,12 +13,20 @@ export interface Ask {
   options?: string[]
   attachments?: string[]
   dateCreated: string
+  number?: number
+  priority?: AskPriority
+  neededBy?: string
+  answerKind?: AskAnswerKind
+  after?: string
+  closesWith?: string[]
+  closed?: string
+  closedBecause?: string
 }
 
 export const askShape: ShapeBinding<Ask> = {
-  package: { slug: "board", version: "1.2.0" },
+  package: { slug: "board", version: "1.3.0" },
   name: "Ask",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.2.0#Ask",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.3.0#Ask",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Ask",
   properties: {
     question: {"iri":"https://app.hypersona.org/shapes/laurens/board#question","kind":"string","required":true,"minLength":1},
@@ -24,5 +35,13 @@ export const askShape: ShapeBinding<Ask> = {
     options: {"iri":"https://app.hypersona.org/shapes/laurens/board#option","kind":"string","required":false,"minLength":1,"many":true},
     attachments: {"iri":"https://app.hypersona.org/shapes/laurens/board#attachment","kind":"iri","required":false,"many":true},
     dateCreated: {"iri":"https://schema.org/dateCreated","kind":"dateTime","required":true},
+    number: {"iri":"https://app.hypersona.org/shapes/laurens/board#number","kind":"integer","required":false},
+    priority: {"iri":"https://app.hypersona.org/shapes/laurens/board#priority","kind":"enum","required":false,"values":{"Urgent":"https://app.hypersona.org/shapes/laurens/board#Urgent","High":"https://app.hypersona.org/shapes/laurens/board#High","Medium":"https://app.hypersona.org/shapes/laurens/board#Medium","Low":"https://app.hypersona.org/shapes/laurens/board#Low"}},
+    neededBy: {"iri":"https://app.hypersona.org/shapes/laurens/board#neededBy","kind":"date","required":false},
+    answerKind: {"iri":"https://app.hypersona.org/shapes/laurens/board#answerKind","kind":"enum","required":false,"values":{"Decide":"https://app.hypersona.org/shapes/laurens/board#Decide","Look":"https://app.hypersona.org/shapes/laurens/board#Look","MergeOrRelease":"https://app.hypersona.org/shapes/laurens/board#MergeOrRelease","OnlyYou":"https://app.hypersona.org/shapes/laurens/board#OnlyYou"}},
+    after: {"iri":"https://app.hypersona.org/shapes/laurens/board#after","kind":"iri","required":false},
+    closesWith: {"iri":"https://app.hypersona.org/shapes/laurens/board#closesWith","kind":"iri","required":false,"many":true},
+    closed: {"iri":"https://app.hypersona.org/shapes/laurens/board#closed","kind":"dateTime","required":false},
+    closedBecause: {"iri":"https://app.hypersona.org/shapes/laurens/board#closedBecause","kind":"string","required":false,"minLength":1},
   },
 }

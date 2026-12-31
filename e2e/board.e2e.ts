@@ -76,7 +76,7 @@ test.describe('moving a task without dragging', () => {
 
     test('the keys answer the question in the panel, and never one behind it', async ({ page }) => {
       await page.goto('/?board=asking#/you')
-      await expect(page.getByText('Question 1 of 4')).toBeVisible()
+      await expect(page.getByText('1 of 4').filter({ visible: true })).toBeVisible()
       await page.keyboard.press('/')
       await page.getByRole('combobox').fill('floor plan for')
       await page.getByRole('option', { name: /Choose a floor plan/ }).click()
@@ -88,7 +88,7 @@ test.describe('moving a task without dragging', () => {
       // The task is open now, so a number does nothing.
       await page.waitForTimeout(600)
       await page.keyboard.press('1')
-      await expect(page.getByText('Question 1 of 3')).toBeVisible()
+      await expect(page.getByText('1 of 3').filter({ visible: true })).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(panel).toHaveCount(0)
     })

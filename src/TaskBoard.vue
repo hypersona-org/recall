@@ -10,7 +10,7 @@ import { byPriority, changed, commentCounts, notReady, taskNumber, whoHas } from
 import { canMoveTo, moved } from './moves'
 import { opened } from './opened'
 import { splitQuestion } from './questions'
-import { BY_NEED, COLUMNS, colour, column, keyNow, tone, type Ask, type Board, type Column, type Task } from './store'
+import { asksOf, BY_NEED, COLUMNS, colour, column, keyNow, tone, type Ask, type Board, type Column, type Task } from './store'
 
 const props = defineProps<{ board: Board, tasks: Row<Task>[], showProject?: boolean, loose?: boolean }>()
 defineEmits<{ add: [] }>()
@@ -31,7 +31,7 @@ const cards = computed(() => {
 const waitsLater = computed(() => cards.value.get('Open')!.filter(late).length)
 const comments = computed(() => commentCounts(rows.updates.value))
 const question = (ask: Row<Ask>) => splitQuestion(ask.data.question).title
-const askOf = (task: Row<Task>) => props.board.waiting.value.find((a) => a.data.task === task.key)
+const askOf = (task: Row<Task>) => asksOf(task, props.board.waiting.value)[0]
 /** Asks that belong to no task still wait on the person, so the board of all projects shows them too. */
 const alone = computed(() => (props.loose ? props.board.waiting.value.filter((a) => !a.data.task) : []))
 const count = (c: Column) => cards.value.get(c)!.length + (c === 'Waiting on you' ? alone.value.length : 0)

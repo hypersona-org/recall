@@ -20,7 +20,7 @@ import { linksIn, type Named } from './markdown'
 import { MOVES, canMoveTo, moved, type MoveTo } from './moves'
 import { splitQuestion } from './questions'
 import { plan } from './several'
-import { CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
+import { asksOf, CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
 import { wholeDay } from './text'
 import { useWritten } from './written'
 
@@ -31,7 +31,7 @@ const line = computed(() => lineOf(props.board, props.task.data.line))
 const runs = computed(() => runsOf(props.board, props.task.key))
 const run = computed(() => runs.value.at(-1))
 const link = computed(() => safeLink(run.value?.data.link))
-const asks = computed(() => props.board.waiting.value.filter((a) => a.data.task === props.task.key))
+const asks = computed(() => asksOf(props.task, props.board.waiting.value))
 const reviewable = computed(() => props.board.toReview.value.some((t) => t.key === props.task.key))
 /** What the person looks at: a question by its key, the result, or the task. It changes only when they say so, or when it
  * does not wait any more: then it is the task, never another question in its place. */

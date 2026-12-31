@@ -37,7 +37,7 @@ test.describe('Results to review', () => {
     await expect(list.locator('.item').first()).toContainText('Invoices app · 2 of 3 checks pass · 1 task waits')
     await list.locator('.item').first().tap()
     await expect(title(page)).toHaveText('Rounding is off by a cent on some invoices')
-    await expect(page.getByText('Result 1 of 2')).toBeVisible()
+    await expect(page.getByText('1 of 2').filter({ visible: true })).toBeVisible()
     await expect(result(page).getByText(/^finished .* · second try$/)).toBeVisible()
     await expect(result(page).locator('.checks li')).toHaveText([/Somebody else tried it\s*Not done/, /A test fails without the fix/, /All tests pass/])
     await expect(result(page).locator('.links').first().getByRole('link')).toHaveText([/^Three invoices that changed\s*example\.org$/, /^Pull request 51\s*GitHub · invoices$/])
@@ -72,12 +72,12 @@ test.describe('Results to review', () => {
     await words(page).pressSequentially('Say how')
     const change = (key: string, status: string) => page.evaluate(([key, status]) => (window as unknown as { board: { Task: { update(key: string, patch: object): void } } }).board.Task.update(key!, { status }), [address(key), status])
     await change('Task/2', 'Review')
-    await expect(page.getByText(/^Result \d of 3$/)).toBeVisible()
+    await expect(page.getByText(/\d of 3$/).filter({ visible: true })).toBeVisible()
     await expect(words(page)).toHaveValue('Say how')
     await change('Task/4', 'Done')
     await expect(page.getByRole('heading', { name: 'This result does not wait any more' })).toBeVisible()
     await page.getByRole('link', { name: 'Go to the next result' }).click()
-    await expect(page.getByText('Result 1 of 2')).toBeVisible()
+    await expect(page.getByText('1 of 2').filter({ visible: true })).toBeVisible()
   })
 
   test('takes a review back, with the words', async ({ page }) => {

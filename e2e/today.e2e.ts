@@ -52,10 +52,10 @@ test.describe('Today', () => {
   test('shows what waits, the day by the hour and what the agents did', async ({ page }) => {
     await page.clock.setFixedTime(new Date(new Date().setHours(11, 57, 0, 0)))
     await page.goto('/?board=results#/today')
-    await expect(page.getByText('Six things wait for you. Two of them hold up other work.')).toBeVisible()
+    await expect(page.getByText('Six things wait for you. Four of them hold up work.')).toBeVisible()
     const waits = page.getByRole('region', { name: 'Waiting on you' })
-    await expect(waits.locator('.name')).toHaveText([/^Late invoices/, /^Rounding is off/, /^May the shop/, /^Have you called/, /^Studio move/, /^Rewrite the delivery page/])
-    await expect(waits.locator('.line').nth(1)).toContainText('claude-code · a result to review · 1 task waits')
+    await expect(waits.locator('.name')).toHaveText([/^Late invoices/, /^Have you called/, /^Studio move/, /^Rounding is off/, /^May the shop/, /^Rewrite the delivery page/])
+    await expect(waits.locator('.line').nth(3)).toContainText('claude-code · a result to review · 1 task waits')
     const day = page.getByRole('region', { name: 'Your day' })
     await expect(day.locator('.box')).toHaveText([/Call with the accountant\s*10:00 to 10:45/, /Lunch with Noor\s*12:30 to 13:30 · Café Central/, /Read the pricing page\s*Due today/])
     // The hour under the time it is now gives way.

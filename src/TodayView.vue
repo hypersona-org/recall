@@ -6,9 +6,9 @@ import { computed, onUnmounted, ref } from 'vue'
 import type { Making } from './Compose.vue'
 import FirstSteps from './FirstSteps.vue'
 import Icon from './Icon.vue'
-import { everyItem, holdsInWords, questionItems, resultItems, waitingInWords, type Item } from './foryou'
+import { byDay, everyItem, holdsInWords, questionItems, resultItems, waitingInWords, type Item } from './foryou'
 import { HOUR, allDay, canTick, didSince, dueAllDay, plannedToday, planner, untickable, yesterdayEvening } from './today'
-import { ago, clock, colour, column, moment, type Board, type Task } from './store'
+import { asksOf, ago, clock, colour, column, moment, type Board, type Task } from './store'
 
 const props = defineProps<{ board: Board }>()
 defineEmits<{ make: [Making], task: [string], start: [] }>()
@@ -23,13 +23,13 @@ const items = computed(() => everyItem(
 /** What fits beside the day; the rest stands under For you. */
 const FIRST = 9
 const link = (item: Item) => `#/${item.kind === 'question' ? 'you' : 'review'}/${encodeURIComponent(item.key)}`
-const under = (item: Item) => [item.from, item.kind === 'result' ? 'a result to review' : '', holdsInWords(item.holds)].filter(Boolean).join(' · ')
+const under = (item: Item) => [item.from, item.kind === 'result' ? 'a result to review' : '', item.neededBy ? byDay(item.neededBy, now.value) : '', holdsInWords(item.holds)].filter(Boolean).join(' · ')
 
 const planned = computed(() => plannedToday(rows.events.value, rows.tasks.value, now.value))
 const day = computed(() => planner(planned.value, now.value))
 const due = computed(() => dueAllDay(rows.tasks.value, now.value))
 const whole = computed(() => allDay(rows.events.value, now.value))
-const asks = (task: Row<Task>) => props.board.waiting.value.some((ask) => ask.data.task === task.key)
+const asks = (task: Row<Task>) => asksOf(task, props.board.waiting.value).length > 0
 /** An hour's name makes place for the time it is now. */
 const covered = (hour: number) => Math.abs((hour - day.value.hours[0]!) * HOUR + 10 - day.value.now) < 21
 const toggle = ({ key, data }: Row<Task>) => props.board.tasks.update(key, { status: data.status !== 'Done' ? 'Done' : data.claimedBy ? 'Claimed' : 'Open', dateModified: new Date().toISOString() })
