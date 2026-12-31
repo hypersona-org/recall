@@ -42,10 +42,14 @@ test('the build writes one page per document, with no script and nothing from an
   const emitted = []
   legalPages('Sample').generateBundle.call({ emitFile: (file) => emitted.push(file) })
   assert.deepEqual(emitted.map((file) => file.fileName), ['legal/terms.html', 'legal/privacy.html', 'legal/providers.html'])
+  const versions = {
+    'legal/terms.html': 'Version 1.0 · 4 December 2026',
+    'legal/privacy.html': 'Version 1.2 · 5 January 2027',
+    'legal/providers.html': 'Version 1.1 · 5 January 2027',
+  }
   for (const file of emitted) {
     assert.doesNotMatch(file.source, /<script|<link|src="http/)
-    const version = file.fileName === 'legal/privacy.html' ? 'Version 1.1 · 29 December 2026' : 'Version 1.0 · 4 December 2026'
-    assert.ok(file.source.includes(version), file.fileName)
+    assert.ok(file.source.includes(versions[file.fileName]), file.fileName)
     assert.doesNotMatch(file.source, /Draft\./)
   }
 })
