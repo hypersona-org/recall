@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Recall on Cloudflare: the built files and nothing else. No code runs on a server, and the headers are in
+  // public/_headers. The app talks to the person's Hypersona from their own browser.
+  "name": "recall",
+  "compatibility_date": "2026-12-01",
+  // The app answers on its own address only: its client ID is that address.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "recall.hypersona.org/*", "zone_name": "hypersona.org" }],
+  "assets": { "directory": "dist" }
+}

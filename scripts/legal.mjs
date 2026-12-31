@@ -1,7 +1,7 @@
 // The app's legal documents (terms, privacy notice, providers), written into the build as plain pages.
 //
 // The text is Markdown under legal/, one file per document, so a change to a text is a reviewable change to one .md
-// file. The file name is the address: legal/terms.md becomes /legal/terms.html, which GitHub Pages serves at
+// file. The file name is the address: legal/terms.md becomes /legal/terms.html, which the hosting serves at
 // /legal/terms. The pages need no script and load nothing from another site. The lines between the --- marks at the
 // top of a file name the document and its version.
 //

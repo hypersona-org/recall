@@ -24,7 +24,7 @@ A board you share with your agents, on [Hypersona](https://hypersona.org). Proje
 
 It runs at https://recall.hypersona.org against the production Hypersona. Hypersona does not run or wake agents: an agent reads the board when you or its schedule start it.
 
-**Its own client ID.** The app's client ID is `https://recall.hypersona.org/client.json`, a client ID document the build writes next to the app ([`scripts/client-document.mjs`](scripts/client-document.mjs)): the name, the logo, the terms and privacy notice, and the one redirect address `https://recall.hypersona.org/`. `.github/workflows/pages.yml` builds it for `PUBLIC_URL` on every push to `main`. Hypersona reads it when someone connects, so the app needs no client ID that Hypersona hosts. A local run is the exception: Hypersona only reads documents from a public `https` address, so `VITE_CLIENT_ID` names a registration for `http://localhost:5173/` instead.
+**Its own client ID.** The app's client ID is `https://recall.hypersona.org/client.json`, a client ID document the build writes next to the app ([`scripts/client-document.mjs`](scripts/client-document.mjs)): the name, the logo, the terms and privacy notice, and the one redirect address `https://recall.hypersona.org/`. `.github/workflows/pages.yml` builds it for `PUBLIC_URL`. Hypersona reads it when someone connects, so the app needs no client ID that Hypersona hosts. A local run is the exception: Hypersona only reads documents from a public `https` address, so `VITE_CLIENT_ID` names a registration for `http://localhost:5173/` instead.
 
 ## Run it
 
@@ -97,10 +97,19 @@ This app is meant to be copied. Your copy keeps the people's data in their own H
 1. **Copy it.** Fork the repository, or clone it and start a new history (`rm -rf .git && git init`). Follow [Run it](#run-it) to run your copy on your machine; it needs its own app registration for `http://localhost:5173/`.
 2. **Pick your kind of data.** It uses the `board` package under `shape/` (published under the developer name `laurens`) and Hypersona's shared `notes`, `docs`, `journal`, `files` and `calendar` kinds. Publish your own package under your own name before you change `board`. `npx hypersona search <words>` lists the shapes on [ShapeHub](https://shapehub.org), and `npx hypersona add <package>` adds one to `hypersona.json` and writes its TypeScript binding. When no shape fits, publish your own package under your developer name: see [Publish a shape](https://developer.hypersona.org/shapes/publish/).
 3. **Name it.** Change the name in `clientDocument(...)` in `vite.config.ts`: it is the name people see when they connect.
-4. **Put it online.** Set `PUBLIC_URL` in `.github/workflows/pages.yml` to your app's address. The build serves `client.json` there, and that address is your app's client ID. Register it under **I host my own document** in the Developer area, then ask for a review: until the review, only you can connect to it. See [Register your app](https://developer.hypersona.org/apps/register/).
+4. **Put it online.** Set `PUBLIC_URL` in `.github/workflows/pages.yml` to your app's address. GitHub Pages is enough: leave the `cloudflare` job out of `.github/workflows/release.yml`, or change the name and the address in `wrangler.jsonc` to yours. The build serves `client.json` there, and that address is your app's client ID. Register it under **I host my own document** in the Developer area, then ask for a review: until the review, only you can connect to it. See [Register your app](https://developer.hypersona.org/apps/register/).
 5. **Write your own terms.** The texts under `legal/` are this app's, with Thundr as the one who runs it. Replace them with your own before other people use your app.
 
 Prefer to let a coding agent do it? Give Claude Code, Cursor or Codex the [Hypersona agent skill](https://developer.hypersona.org/agents/skill/) and this repository.
+
+## Hosting
+
+Recall is moving from GitHub Pages to Cloudflare in January 2027, at the same address and with the same client ID, so nobody connects again. Both get the files of every release; the DNS record of `recall.hypersona.org` decides which of them answers. Cloudflare only hands out files: there is no code of Recall on a server, and the app talks to the person's Hypersona from their browser.
+
+- [`wrangler.jsonc`](wrangler.jsonc) names the address and the folder. [`public/_headers`](public/_headers) has the headers that Cloudflare sends along, among them a content security policy: only Recall's own scripts run, and the page reaches Hypersona and Google Fonts only. `npm run e2e` runs every screen under that policy. A feature that needs one more address adds that one address there.
+- Try a build the way Cloudflare serves it: `npm run build && npx wrangler dev`.
+- The deploy reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the GitHub environment `production`, which only `main` can use. Without them the job stops, and GitHub Pages still has the release.
+- **Going back.** `npx wrangler rollback` puts the release before online again. To leave Cloudflare altogether, point the DNS record at GitHub Pages again, without the proxy.
 
 ## Releases
 
@@ -108,7 +117,7 @@ Prefer to let a coding agent do it? Give Claude Code, Cursor or Codex the [Hyper
 
 1. Merge your changes to `main`. A change to the package saves it as a draft on staging and production. The live app does not change.
 2. Try the changes against the draft with the developer's account, locally with `npm run dev`.
-3. Merge the release pull request. That tags `vX.Y.Z` and makes the GitHub release, and `.github/workflows/release.yml` then runs Shapes on the tag, which releases the package on both, and then Pages, which publishes the app from the tag.
+3. Merge the release pull request. That tags `vX.Y.Z` and makes the GitHub release, and `.github/workflows/release.yml` then runs Shapes on the tag, which releases the package on both, then Pages, which publishes the app from the tag, and then puts the same files on Cloudflare.
 
 The app's version (the tag) and the package's version (`publish.version` in `hypersona.json`) are separate. A release releases the package version the manifest names, and leaves a version that is already published alone, so raise `publish.version` yourself when the kinds change. If a release fails, re-run the failed jobs of its Release run. Do not push `v*` tags by hand, or release-please and the tags drift apart.
 
