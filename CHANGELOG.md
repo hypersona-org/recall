@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.1](https://github.com/hypersona-org/recall/compare/v1.10.0...v1.10.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** take SDK 0.22.0 (HYP-166) ([#113](https://github.com/hypersona-org/recall/issues/113)) ([f674662](https://github.com/hypersona-org/recall/commit/f67466266468b842dc93a4006a0ed0b85cab59e6))
+
 ## [1.10.0](https://github.com/hypersona-org/recall/compare/v1.9.0...v1.10.0) (2027-01-02)
 
 
