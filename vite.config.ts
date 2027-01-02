@@ -1,4 +1,5 @@
 import vue from '@vitejs/plugin-vue'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -16,6 +17,14 @@ const memoryBoard: Plugin = {
     if (source === '@hypersona-org/sdk/sync') return e2e('fake-sync.ts')
     if (source === './store' && importer?.endsWith('/src/App.vue')) return e2e('fake-store.ts')
   },
+}
+
+// The browser tests also run under the content security policy the app is served with (public/_headers), so a screen that
+// needs something the policy refuses fails there, and not first for people.
+const policy = () => {
+  const line = /Content-Security-Policy: (.+)/.exec(readFileSync(new URL('./public/_headers', import.meta.url), 'utf8'))
+  if (!line) throw new Error('public/_headers has no Content-Security-Policy')
+  return { 'Content-Security-Policy': line[1] }
 }
 
 // The app is served from the root of https://recall.hypersona.org/. BASE_PATH serves it from a subpath instead.
@@ -58,5 +67,6 @@ export default defineConfig({
       },
     }),
   ],
+  server: process.env.RECALL_E2E ? { headers: policy() } : {},
   build: { target: 'es2022' },
 })

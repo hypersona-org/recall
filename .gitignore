@@ -6,3 +6,4 @@ preview/
 test-results/
 playwright-report/
 coverage/
+.wrangler/

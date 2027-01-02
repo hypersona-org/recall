@@ -2,8 +2,8 @@
 title: "Recall: Privacy Notice"
 nav: "Privacy Notice"
 order: 2
-version: "1.1"
-date: 2026-12-29
+version: "1.2"
+date: 2027-01-05
 status: published
 ---
 
@@ -41,9 +41,10 @@ An agent you connect is not part of Recall. It reaches your store through Hypers
 
 ## 4. Who delivers the app
 
-Recall reaches your browser through two providers. Neither gets your account or what you write: Recall talks to your Hypersona store directly. The Providers page lists them.
+Recall reaches your browser through the providers below. None of them gets your account or what you write: Recall talks to your Hypersona store directly. The Providers page lists them.
 
-- **GitHub Pages**, run by GitHub, Inc., delivers recall.hypersona.org for us as our processor. It sees your network (IP) address, the address asked for (including the one-time sign-in code Recall receives when you connect it, which is useless without a secret that stays on your device) and browser details, and handles them in the United States, under the EU-US Data Privacy Framework, under which GitHub's parent Microsoft is certified, and the Standard Contractual Clauses.
+- **Cloudflare**, run by Cloudflare, Inc., delivers recall.hypersona.org for us as our processor, from 7 January 2027. It sees your network (IP) address, the address asked for (including the one-time sign-in code Recall receives when you connect it, which is useless without a secret that stays on your device) and browser details. Its network may answer you from outside the European Economic Area. Transfers rest on the EU-US Data Privacy Framework, under which Cloudflare is certified, and the Standard Contractual Clauses.
+- **GitHub Pages**, run by GitHub, Inc., delivers recall.hypersona.org until then, also as our processor. We keep it ready until 31 January 2027, in case the move has to be undone. It sees the same details as Cloudflare and handles them in the United States, under the EU-US Data Privacy Framework, under which GitHub's parent Microsoft is certified, and the Standard Contractual Clauses.
 - **Google Fonts**, run by Google LLC, delivers the typefaces Recall shows. Your browser asks it directly, so it sees your network address and browser details, in the United States, under the EU-US Data Privacy Framework, under which Google LLC is certified. It sets no cookies. After the first visit, Recall keeps the typefaces on your device.
 
 ## 5. Your rights and your control
