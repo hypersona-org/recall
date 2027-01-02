@@ -10,7 +10,8 @@
 # the version's address on the Hypersona it is sent to. It lives in the person's persona, so any agent that
 # speaks MCP can join it, whatever its vendor, and the person turns one off on Hypersona.
 #
-# - A Project is one goal: its tasks, the members working on it, and its progress.
+# - A Project is a result with an end: its tasks, its milestones, the members working on it, and its progress. A Project
+#   that is ongoing is an area: work that never ends, which projects and loose tasks belong to.
 # - A Task is work someone hands to someone: a person or an agent posts it, an agent claims it, works and leaves a
 #   result.
 # - An Update is a message on a task, or a mention of someone. An Update addressed to an agent (to) and not yet read
@@ -42,6 +43,16 @@
 # externalId, claimedBy and cycle by value. Six value marks is the most a kind may have. Tasks saved with an earlier
 # version are searched the same way.
 #
+# 1.3.0 tells apart what a project was used for, and gives a question its order. Every field is optional, and no kind is
+# added, so nobody is asked for access again:
+# - Project: ongoing, area, starts and milestones. A Milestone is a part of its project, not a document of its own.
+# - Task: milestone, onHold, and what it waits for besides other tasks: answers, something outside the board, or a day.
+#   A task that is on hold also has the readiness Backlog, so that an app on an earlier version offers it to nobody.
+# - Ask: number, priority, neededBy, answerKind, after, closesWith, closed and closedBecause, and it is searched by the
+#   words of its question and by its number, task and dateCreated. Without closed and without an Answer, an Ask waits.
+# - Answer: searched by its ask and dateCreated. Update: searched by to, task and dateCreated. So an agent finds what is
+#   new since it last looked without reading everything.
+#
 # Projects, tasks, updates (which double as comments) and decisions can attach anything else in the persona by its
 # address: a document, a deck, a photo, a file. The attached resource keeps its own kind and access, so a member that
 # may not read it learns only its address.
@@ -61,11 +72,12 @@ bd:Finished rdfs:label "Finished" .
 board:Project a hsd:Shape ;
     hsd:name "Project" ;
     rdfs:label "Project" ;
-    rdfs:comment "One goal: its tasks, the members working on it and its progress." ;
+    rdfs:comment "A result with an end: its tasks, its milestones and who works on it. With ongoing it is an area instead: work that never ends, such as keeping a server running. A week, a status or a kind of task is not a project: use a Cycle, readiness or a Label." ;
     hsd:targetClass bd:Project ;
     hsd:property board:Project-name, board:Project-description, board:Project-stage, board:Project-member,
         board:Project-due, board:Project-attachment, board:Project-line, board:Project-spec, board:Project-from,
-        board:Project-dateCreated, board:Project-dateModified .
+        board:Project-dateCreated, board:Project-dateModified, board:Project-ongoing, board:Project-area,
+        board:Project-starts, board:Project-milestone .
 
 board:Project-name a hsd:Property ;
     rdfs:label "name" ;
@@ -142,6 +154,79 @@ board:Project-dateModified a hsd:Property ;
     hsd:datatype xsd:dateTime ;
     hsd:maxCount 1 .
 
+board:Project-ongoing a hsd:Property ;
+    rdfs:label "ongoing" ;
+    rdfs:comment "True for an area: work that never ends. An area has no due day and no milestones. Left out, it is a project." ;
+    hsd:path bd:ongoing ;
+    hsd:datatype xsd:boolean ;
+    hsd:maxCount 1 .
+
+board:Project-area a hsd:Property ;
+    rdfs:label "area" ;
+    rdfs:comment "The area this project belongs to, by address: a Project that is ongoing." ;
+    hsd:path bd:area ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Project-starts a hsd:Property ;
+    rdfs:label "starts" ;
+    rdfs:comment "The first day of the work. Left out, it is the day the project was made." ;
+    hsd:path schema:startDate ;
+    hsd:datatype xsd:date ;
+    hsd:maxCount 1 .
+
+board:Project-milestone a hsd:Property ;
+    rdfs:label "milestones" ;
+    rdfs:comment "The steps on the way to its end, each with a key that its tasks name it by." ;
+    hsd:path bd:milestone ;
+    hsd:nodeShape board:Milestone .
+
+board:Milestone a hsd:Shape ;
+    hsd:name "Milestone" ;
+    rdfs:label "Milestone" ;
+    rdfs:comment "One step of a project, such as a rehearsal, with the day it has to be there. It is a part of its Project." ;
+    hsd:targetClass bd:Milestone ;
+    hsd:property board:Milestone-key, board:Milestone-name, board:Milestone-starts, board:Milestone-due, board:Milestone-reached .
+
+board:Milestone-key a hsd:Property ;
+    rdfs:label "key" ;
+    rdfs:comment "A short word that no other milestone of the project has, such as \"gates\". It never changes, also when the name does." ;
+    hsd:path bd:key ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Milestone-name a hsd:Property ;
+    rdfs:label "name" ;
+    rdfs:comment "What is there when it is reached, in a few words." ;
+    hsd:path schema:name ;
+    hsd:datatype xsd:string ;
+    hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
+
+board:Milestone-starts a hsd:Property ;
+    rdfs:label "starts" ;
+    rdfs:comment "Its first day, for a step that takes several days, such as a launch week." ;
+    hsd:path schema:startDate ;
+    hsd:datatype xsd:date ;
+    hsd:maxCount 1 .
+
+board:Milestone-due a hsd:Property ;
+    rdfs:label "due" ;
+    rdfs:comment "The day it has to be there, or its last day." ;
+    hsd:path schema:endDate ;
+    hsd:datatype xsd:date ;
+    hsd:maxCount 1 .
+
+board:Milestone-reached a hsd:Property ;
+    rdfs:label "reached" ;
+    rdfs:comment "The day it was reached. Left out, it is still ahead." ;
+    hsd:path bd:reached ;
+    hsd:datatype xsd:date ;
+    hsd:maxCount 1 .
+
 board:TaskStatus a hsd:Enumeration ;
     rdfs:label "TaskStatus" ;
     hsd:member bd:Open, bd:Claimed, bd:Review, bd:Done, bd:Dropped .
@@ -180,7 +265,8 @@ board:Task a hsd:Shape ;
         board:Task-claimedBy, board:Task-project, board:Task-line, board:Task-command, board:Task-repeats, board:Task-due,
         board:Task-result, board:Task-attachment, board:Task-dateCreated, board:Task-dateModified, board:Task-number,
         board:Task-externalId, board:Task-readiness, board:Task-priority, board:Task-label, board:Task-cycle,
-        board:Task-parent, board:Task-blockedBy, board:Task-related, board:Task-duplicateOf, board:Task-pullRequest .
+        board:Task-parent, board:Task-blockedBy, board:Task-related, board:Task-duplicateOf, board:Task-pullRequest,
+        board:Task-milestone, board:Task-onHold, board:Task-waitsForAnswer, board:Task-waitsFor, board:Task-notBefore .
 
 board:Task-name a hsd:Property ;
     rdfs:label "name" ;
@@ -230,7 +316,7 @@ board:Task-claimedBy a hsd:Property ;
     hsd:minLength 1 ;
     hsd:searchable "value" .
 
-# The Project it belongs to, by address.
+# The Project or area it belongs to, by address.
 board:Task-project a hsd:Property ;
     rdfs:label "project" ;
     hsd:path bd:project ;
@@ -370,6 +456,40 @@ board:Task-pullRequest a hsd:Property ;
     hsd:path bd:pullRequest ;
     hsd:uri true .
 
+board:Task-milestone a hsd:Property ;
+    rdfs:label "milestone" ;
+    rdfs:comment "The step of its project that it is a part of: the key of that Milestone. Without a project it says nothing." ;
+    hsd:path bd:inMilestone ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+board:Task-onHold a hsd:Property ;
+    rdfs:label "onHold" ;
+    rdfs:comment "True when it is set aside on purpose. Nobody picks it up until the person takes it off hold. Give it the readiness Backlog too." ;
+    hsd:path bd:onHold ;
+    hsd:datatype xsd:boolean ;
+    hsd:maxCount 1 .
+
+board:Task-waitsForAnswer a hsd:Property ;
+    rdfs:label "waitsForAnswers" ;
+    rdfs:comment "The Asks whose answer it waits for, by address. An app shows the task with each of those questions." ;
+    hsd:path bd:waitsForAnswer ;
+    hsd:uri true .
+
+board:Task-waitsFor a hsd:Property ;
+    rdfs:label "waitsFor" ;
+    rdfs:comment "What it waits for outside the board, one thing each and in a few words, such as \"Release 2.1.0\". Take it out once it is there." ;
+    hsd:path bd:waitsFor ;
+    hsd:datatype xsd:string ;
+    hsd:minLength 1 .
+
+board:Task-notBefore a hsd:Property ;
+    rdfs:label "notBefore" ;
+    rdfs:comment "The first day that someone can start on it." ;
+    hsd:path bd:notBefore ;
+    hsd:datatype xsd:date ;
+    hsd:maxCount 1 .
+
 board:Update a hsd:Shape ;
     hsd:name "Update" ;
     rdfs:label "Update" ;
@@ -400,13 +520,15 @@ board:Update-to a hsd:Property ;
     hsd:path bd:to ;
     hsd:datatype xsd:string ;
     hsd:maxCount 1 ;
-    hsd:minLength 1 .
+    hsd:minLength 1 ;
+    hsd:searchable "value" .
 
 board:Update-task a hsd:Property ;
     rdfs:label "task" ;
     hsd:path bd:task ;
     hsd:uri true ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Update-project a hsd:Property ;
     rdfs:label "project" ;
@@ -430,15 +552,17 @@ board:Update-dateCreated a hsd:Property ;
     hsd:path schema:dateCreated ;
     hsd:datatype xsd:dateTime ;
     hsd:minCount 1 ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Ask a hsd:Shape ;
     hsd:name "Ask" ;
     rdfs:label "Ask" ;
-    rdfs:comment "A question an agent puts to the person." ;
+    rdfs:comment "A question an agent puts to the person. It waits until the person's Answer, or until closed is set. Say how much it matters, when the answer is needed and what kind of answer you need, so that the person sees what comes first." ;
     hsd:targetClass bd:Ask ;
     hsd:property board:Ask-question, board:Ask-from, board:Ask-task, board:Ask-options, board:Ask-attachment,
-        board:Ask-dateCreated .
+        board:Ask-dateCreated, board:Ask-number, board:Ask-priority, board:Ask-neededBy, board:Ask-answerKind,
+        board:Ask-after, board:Ask-closesWith, board:Ask-closed, board:Ask-closedBecause .
 
 board:Ask-question a hsd:Property ;
     rdfs:label "question" ;
@@ -446,7 +570,8 @@ board:Ask-question a hsd:Property ;
     hsd:datatype xsd:string ;
     hsd:minCount 1 ;
     hsd:maxCount 1 ;
-    hsd:minLength 1 .
+    hsd:minLength 1 ;
+    hsd:searchable "text" .
 
 board:Ask-from a hsd:Property ;
     rdfs:label "from" ;
@@ -460,7 +585,8 @@ board:Ask-task a hsd:Property ;
     rdfs:label "task" ;
     hsd:path bd:task ;
     hsd:uri true ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 # Answers the agent offers, such as "Yes, push it" and "No". The person may also answer in their own words.
 board:Ask-options a hsd:Property ;
@@ -480,7 +606,77 @@ board:Ask-dateCreated a hsd:Property ;
     hsd:path schema:dateCreated ;
     hsd:datatype xsd:dateTime ;
     hsd:minCount 1 ;
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
+
+board:AnswerKind a hsd:Enumeration ;
+    rdfs:label "AnswerKind" ;
+    hsd:member bd:Decide, bd:Look, bd:MergeOrRelease, bd:OnlyYou .
+# A choice between ways to go on.
+bd:Decide rdfs:label "Decide" .
+# Something to read or look at, such as a text or a drawing.
+bd:Look rdfs:label "Look" .
+# A merge, a release or a deploy that the person keeps for themselves.
+bd:MergeOrRelease rdfs:label "MergeOrRelease" .
+# Something only the person can do, such as a step in an account of their own.
+bd:OnlyYou rdfs:label "OnlyYou" .
+
+board:Ask-number a hsd:Property ;
+    rdfs:label "number" ;
+    rdfs:comment "A short number to talk about it by, such as in a chat. It never changes." ;
+    hsd:path bd:number ;
+    hsd:datatype xsd:integer ;
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
+
+board:Ask-priority a hsd:Property ;
+    rdfs:label "priority" ;
+    rdfs:comment "How much it matters. Left out, it comes after Low." ;
+    hsd:path bd:priority ;
+    hsd:enumeration board:TaskPriority ;
     hsd:maxCount 1 .
+
+board:Ask-neededBy a hsd:Property ;
+    rdfs:label "neededBy" ;
+    rdfs:comment "The last day an answer still helps. Leave it out when no day matters." ;
+    hsd:path bd:neededBy ;
+    hsd:datatype xsd:date ;
+    hsd:maxCount 1 .
+
+board:Ask-answerKind a hsd:Property ;
+    rdfs:label "answerKind" ;
+    rdfs:comment "What the person has to do: Decide between ways, Look at something, MergeOrRelease, or something OnlyYou, the person, can do." ;
+    hsd:path bd:answerKind ;
+    hsd:enumeration board:AnswerKind ;
+    hsd:maxCount 1 .
+
+board:Ask-after a hsd:Property ;
+    rdfs:label "after" ;
+    rdfs:comment "The Ask that has to be answered before this one makes sense, by address." ;
+    hsd:path bd:after ;
+    hsd:uri true ;
+    hsd:maxCount 1 .
+
+board:Ask-closesWith a hsd:Property ;
+    rdfs:label "closesWith" ;
+    rdfs:comment "The pull requests or releases this question is about, by address. Once they are merged or live, nobody has to answer any more." ;
+    hsd:path bd:closesWith ;
+    hsd:uri true .
+
+board:Ask-closed a hsd:Property ;
+    rdfs:label "closed" ;
+    rdfs:comment "When the question stopped waiting without an answer, because what it asked for has happened or is not needed any more. An app shows it as closed, never as answered." ;
+    hsd:path bd:closed ;
+    hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+
+board:Ask-closedBecause a hsd:Property ;
+    rdfs:label "closedBecause" ;
+    rdfs:comment "Why it was closed, in a few words, such as \"merged\". Set it together with closed." ;
+    hsd:path bd:closedBecause ;
+    hsd:datatype xsd:string ;
+    hsd:maxCount 1 ;
+    hsd:minLength 1 .
 
 board:Answer a hsd:Shape ;
     hsd:name "Answer" ;
@@ -494,7 +690,8 @@ board:Answer-ask a hsd:Property ;
     hsd:path bd:answers ;
     hsd:uri true ;
     hsd:minCount 1 ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Answer-text a hsd:Property ;
     rdfs:label "text" ;
@@ -509,7 +706,8 @@ board:Answer-dateCreated a hsd:Property ;
     hsd:path schema:dateCreated ;
     hsd:datatype xsd:dateTime ;
     hsd:minCount 1 ;
-    hsd:maxCount 1 .
+    hsd:maxCount 1 ;
+    hsd:searchable "value" .
 
 board:Decision a hsd:Shape ;
     hsd:name "Decision" ;

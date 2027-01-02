@@ -34,12 +34,17 @@ export interface Task {
   related?: string[]
   duplicateOf?: string
   pullRequests?: string[]
+  milestone?: string
+  onHold?: boolean
+  waitsForAnswers?: string[]
+  waitsFor?: string[]
+  notBefore?: string
 }
 
 export const taskShape: ShapeBinding<Task> = {
-  package: { slug: "board", version: "1.2.0" },
+  package: { slug: "board", version: "1.3.0" },
   name: "Task",
-  iri: "https://app.hypersona.org/shapes/laurens/board@1.2.0#Task",
+  iri: "https://app.hypersona.org/shapes/laurens/board@1.3.0#Task",
   targetClass: "https://app.hypersona.org/shapes/laurens/board#Task",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},
@@ -68,5 +73,10 @@ export const taskShape: ShapeBinding<Task> = {
     related: {"iri":"https://app.hypersona.org/shapes/laurens/board#related","kind":"iri","required":false,"many":true},
     duplicateOf: {"iri":"https://app.hypersona.org/shapes/laurens/board#duplicateOf","kind":"iri","required":false},
     pullRequests: {"iri":"https://app.hypersona.org/shapes/laurens/board#pullRequest","kind":"iri","required":false,"many":true},
+    milestone: {"iri":"https://app.hypersona.org/shapes/laurens/board#inMilestone","kind":"string","required":false},
+    onHold: {"iri":"https://app.hypersona.org/shapes/laurens/board#onHold","kind":"boolean","required":false},
+    waitsForAnswers: {"iri":"https://app.hypersona.org/shapes/laurens/board#waitsForAnswer","kind":"iri","required":false,"many":true},
+    waitsFor: {"iri":"https://app.hypersona.org/shapes/laurens/board#waitsFor","kind":"string","required":false,"minLength":1,"many":true},
+    notBefore: {"iri":"https://app.hypersona.org/shapes/laurens/board#notBefore","kind":"date","required":false},
   },
 }

@@ -97,7 +97,7 @@ export interface Board {
     decisions: Rows<Decision>, lines: Rows<Line>, runs: Rows<Run>, reviews: Rows<Review>, memories: ComputedRef<Row<Memory>[]>, events: Rows<Event>,
     labels: Rows<Label>, cycles: Rows<Cycle>
   }
-  /** Asks the person has not answered yet. */
+  /** Asks that wait for the person: not answered and not closed. */
   waiting: ComputedRef<Row<Ask>[]>
   /** Tasks whose result the person has not reviewed yet. */
   toReview: ComputedRef<Row<Task>[]>
@@ -325,11 +325,12 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   void Promise.allSettled([answers.ready]).then(() => { answersRead.value = true })
   const waiting = computed(() => {
     if (!answersRead.value) return []
-    // Only an Answer clears an ask. Agents may write a Decision that names an ask it settles, and decidedBy is a name
-    // the client writes, so a Decision alone must not take an ask off the person's list.
+    // Only an Answer clears an ask, or its own `closed`, which the person sees under Closed by itself. Agents may
+    // write a Decision that names an ask it settles, and decidedBy is a name the client writes, so a Decision alone must
+    // not take an ask off the person's list.
     const done = new Set([...rows.answers.value.map((a) => a.data.ask), ...[...answered.held.value, ...adopted.value].map((a) => a.key)])
     return rows.asks.value
-      .filter((a) => !done.has(a.key))
+      .filter((a) => !done.has(a.key) && !a.data.closed)
       .sort((a, b) => b.data.dateCreated.localeCompare(a.data.dateCreated))
   })
 
@@ -431,9 +432,11 @@ export const COLUMNS: { column: Column, label: string, dot: string }[] = [
 ]
 /** What needs the person first, then what moves, and what is finished last: the order of the list. */
 export const BY_NEED: Column[] = ['Waiting on you', 'Review', 'Working', 'Open', 'Done']
+/** The questions a task waits for: those about it, and those it names itself. */
+export const asksOf = (task: Row<Task>, waiting: Row<Ask>[]) => waiting.filter((a) => a.data.task === task.key || task.data.waitsForAnswers?.includes(a.key))
 export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
   if (task.data.status === 'Done' || task.data.status === 'Dropped') return 'Done'
-  if (waiting.some((a) => a.data.task === task.key)) return 'Waiting on you'
+  if (asksOf(task, waiting).length) return 'Waiting on you'
   if (task.data.status === 'Review') return 'Review'
   if (task.data.status === 'Claimed') return 'Working'
   return 'Open'

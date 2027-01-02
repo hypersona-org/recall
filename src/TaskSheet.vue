@@ -13,14 +13,14 @@ import Question from './Question.vue'
 import Result from './Result.vue'
 import type { Held } from './answering'
 import { choicesOf } from './choices'
-import { drafts } from './drafts'
+import { drafts, joined } from './drafts'
 import { PRIORITIES, taskNumber, whoHas } from './find'
 import type { TaskPriority } from './kinds/task'
 import { linksIn, type Named } from './markdown'
 import { MOVES, canMoveTo, moved, type MoveTo } from './moves'
 import { splitQuestion } from './questions'
 import { plan } from './several'
-import { CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
+import { asksOf, CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
 import { wholeDay } from './text'
 import { useWritten } from './written'
 
@@ -31,11 +31,11 @@ const line = computed(() => lineOf(props.board, props.task.data.line))
 const runs = computed(() => runsOf(props.board, props.task.key))
 const run = computed(() => runs.value.at(-1))
 const link = computed(() => safeLink(run.value?.data.link))
-const asks = computed(() => props.board.waiting.value.filter((a) => a.data.task === props.task.key))
+const asks = computed(() => asksOf(props.task, props.board.waiting.value))
 const reviewable = computed(() => props.board.toReview.value.some((t) => t.key === props.task.key))
 /** What the person looks at: a question by its key, the result, or the task. It changes only when they say so, or when it
- * does not wait any more: then it is the task, never another question in its place. */
-const at = ref(asks.value[0]?.key ?? (reviewable.value ? 'result' : 'task'))
+ * does not wait any more: then it is the task, never another question in its place. A comment they started stands on the task. */
+const at = ref(drafts.has(props.task.key) ? 'task' : asks.value[0]?.key ?? (reviewable.value ? 'result' : 'task'))
 const ask = computed(() => asks.value.find((a) => a.key === at.value))
 const view = computed(() => (ask.value ? 'question' : at.value === 'result' && reviewable.value ? 'result' : 'task'))
 const waits = computed(() => [
@@ -163,6 +163,15 @@ const isYou = (e: Entry) => writer(e) === 'you'
 // A comment on the task. It goes to the agent that has the task, so it waits in that agent's queue.
 const comment = ref(drafts.get(props.task.key) ?? '')
 watch(comment, (text) => { if (text) drafts.set(props.task.key, text); else drafts.delete(props.task.key) })
+// A question can close, or get its answer elsewhere, while the person writes on it. Their words then stand here to send.
+const unsent = ref(false)
+watch(ask, (now, before) => {
+  const words = before && !now && drafts.get(before.key)
+  if (!words) return
+  comment.value = joined(words, comment.value)
+  drafts.delete(before.key)
+  unsent.value = true
+})
 const to = computed(() => (who.value === 'you' ? undefined : who.value))
 const field = ref<HTMLTextAreaElement>()
 const end = ref<HTMLElement>()
@@ -172,6 +181,7 @@ async function send() {
   const { key, data } = props.task
   props.board.updates.insert({ text, from: 'you', task: key, dateCreated: new Date().toISOString(), ...(to.value ? { to: to.value } : {}), ...(data.project ? { project: data.project } : {}) })
   comment.value = ''
+  unsent.value = false
   tab.value = 'activity'
   await nextTick()
   end.value?.scrollIntoView({ block: 'end' })
@@ -284,6 +294,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
     </div>
     </div>
     <footer class="dock say">
+      <p v-if="unsent" class="unsent" role="status">That question does not wait any more, so your words were not sent. They stand here to send as a comment.</p>
       <form @submit.prevent="send">
         <textarea ref="field" v-model="comment" rows="1" :placeholder="to ? `Write to ${to}` : 'Write a comment'" aria-label="Comment" @keydown.meta.enter.prevent="send" @keydown.ctrl.enter.prevent="send"></textarea>
         <button class="primary go" type="submit" aria-label="Send" :disabled="!comment.trim()"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4" /></svg></button>
@@ -349,6 +360,7 @@ h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balan
 .odd { display: flex; gap: 6px; align-items: center; margin: -2px 0 8px; font-size: 13.5px; font-weight: 500; color: var(--amber); }
 .event .odd { margin: 2px 0 0; }
 .say { padding: 12px 16px 16px; }
+.unsent { margin: 0 0 10px; font-size: 13.5px; line-height: 20px; color: var(--muted); }
 .say form { display: flex; gap: 8px; align-items: flex-end; padding: 6px 6px 6px 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
 .say form:focus-within { border-color: #b9b2d6; }
 .say textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: none; font: inherit; font-size: 15px; line-height: 1.5; padding: 7px 0; max-height: 160px; color: var(--fg); }

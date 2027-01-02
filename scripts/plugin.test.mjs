@@ -21,8 +21,8 @@ describe('the plugin for agents', () => {
     for (const kind of kinds) expect(skill, kind).toContain(`#${kind}\``)
   })
 
-  it('names every choice of a task, a run and a line', () => {
-    for (const list of ['TaskStatus', 'TaskReadiness', 'TaskPriority', 'RunOutcome', 'LineReview']) {
+  it('names every choice of a task, a run, a line and a question', () => {
+    for (const list of ['TaskStatus', 'TaskReadiness', 'TaskPriority', 'RunOutcome', 'LineReview', 'AnswerKind']) {
       const members = new RegExp(`board:${list} a hsd:Enumeration ;[^.]*?hsd:member ([^.]+)\\.`).exec(shape)[1].split(',').map((one) => one.trim().replace('bd:', ''))
       for (const member of members) expect(skill, `${list} ${member}`).toContain(`\`${member}\``)
     }
