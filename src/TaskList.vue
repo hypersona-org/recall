@@ -98,8 +98,6 @@ const selectedKeys = computed(() => new Set(props.selected.map((task) => task.ke
 /* Room for the whole piece, so what was found is never cut off. */
 .said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; color: var(--muted); font-size: 13.5px; line-height: 20px; margin-top: 2px; overflow-wrap: anywhere; }
 .said b { font-weight: 500; color: var(--fg); }
-.face.me { background: #d9d3f2; color: var(--primary); font-size: 13.5px; font-weight: 600; }
-.face.me::before, .face.me::after { display: none; }
 .nobody { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px dashed #cfcadc; }
 @media (hover: none) { .list:not(.selecting) .tick { display: none; } }
 @media (max-width: 1500px) and (min-width: 761px) {

@@ -7,6 +7,7 @@ import Markdown from './Markdown.vue'
 import Priority from './Priority.vue'
 import { taskNumber, whoHas, type Kept } from './find'
 import { colour, tone, type Board, type Task } from './store'
+import { weekWords } from './weeks'
 
 const props = defineProps<{ board: Board, task: Row<Task>, holds: Kept<Task>[] }>()
 defineEmits<{ open: [string] }>()
@@ -22,9 +23,9 @@ const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', 
     <p v-if="number(task)" class="number">{{ number(task) }}</p>
     <h3>{{ task.data.name }}</h3>
     <dl>
-      <template v-if="project"><dt>Project</dt><dd><i class="dot" :style="{ background: `var(--${tone(project.data.name)})` }"></i>{{ project.data.name }}</dd></template>
+      <template v-if="project"><dt>Project</dt><dd><i class="dot" :style="{ background: `var(--spot-${tone(project.data.name)})` }"></i>{{ project.data.name }}</dd></template>
       <template v-if="task.data.priority"><dt>Priority</dt><dd><Priority :priority="task.data.priority" aria-hidden="true" />{{ task.data.priority }}</dd></template>
-      <template v-if="cycle"><dt>Cycle</dt><dd>{{ cycle.data.name }}</dd></template>
+      <template v-if="cycle"><dt>Week</dt><dd>{{ weekWords(cycle, true) }}</dd></template>
       <template v-if="task.data.due"><dt>Due</dt><dd>{{ DAY.format(new Date(task.data.due)) }}</dd></template>
       <template v-if="who"><dt>Who</dt><dd><span v-if="who !== 'you'" class="face" :style="{ background: colour(who) }"></span>{{ who === 'you' ? 'You' : who }}</dd></template>
     </dl>

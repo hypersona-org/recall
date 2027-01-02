@@ -47,8 +47,9 @@ onUnmounted(() => { removeEventListener('click', away); removeEventListener('key
       <template v-if="projects.length">
         <h2 class="word">Projects</h2>
         <a v-for="p in projects" :key="p.key" class="project word" :href="`#/project/${encodeURIComponent(p.key)}`" :aria-current="here === p.key ? 'page' : undefined">
-          <i class="spot" :style="{ background: `var(--spot-${tone(p.name)})` }"></i><span class="cut">{{ p.name }}</span><small :aria-label="`${p.open} open`">{{ p.open }}</small>
+          <i class="spot" :style="{ background: `var(--spot-${tone(p.name)})` }"></i><span class="cut">{{ p.name }}</span>
         </a>
+        <a class="project all word" href="#/projects">All projects</a>
       </template>
     </nav>
     <div ref="anchor" class="me">
@@ -83,7 +84,7 @@ h2 { padding: 22px 10px 8px; font-size: 13.5px; line-height: 20px; letter-spacin
 nav .project { height: 36px; padding-left: 14px; font-weight: 400; }
 nav .project[aria-current] { font-weight: 500; }
 small { font-size: 13.5px; line-height: 20px; color: #a49dbf; }
-.project small { margin-left: auto; }
+nav .all { padding-left: 34px; color: #a49dbf; }
 .waiting-count { margin-left: auto; padding: 0 7px; border-radius: 7px; background: #fff; color: var(--primary); font-size: 13.5px; line-height: 20px; font-weight: 600; }
 .me { position: relative; flex: none; border-top: 1px solid rgb(255 255 255 / 0.1); padding-top: 10px; }
 .persona { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: #fff; text-align: left; cursor: pointer; }

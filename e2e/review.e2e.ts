@@ -182,6 +182,7 @@ test.describe('Results to review', () => {
     await page.goto('/?board=results#/tasks')
     await page.locator('.line .name', { hasText: 'Rounding is off' }).tap()
     const sheet = page.getByRole('dialog', { name: 'Rounding is off by a cent on some invoices' })
+    await sheet.getByRole('button', { name: 'Review the result' }).tap()
     await expect(sheet.getByRole('region', { name: 'Result' })).toContainText('Somebody else tried it')
     await sheet.getByRole('button', { name: 'Approve' }).tap()
     await expect(sheet.getByRole('region', { name: 'Result' })).toHaveCount(0)

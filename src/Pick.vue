@@ -4,8 +4,8 @@ import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 
 export interface Option<V> { name: string, value: V, on?: boolean, dot?: string, side?: string }
 
-/** `now` is what it is set to, which a screen reader says after the label. */
-defineProps<{ label: string, now?: string, small?: boolean, options: Option<T>[] }>()
+/** `now` is what it is set to, which a screen reader says after the label. `plain` shows it as a value in a row instead of as a chip. */
+defineProps<{ label: string, now?: string, small?: boolean, plain?: boolean, options: Option<T>[] }>()
 const emit = defineEmits<{ pick: [T] }>()
 const open = ref(false)
 const right = ref(false)
@@ -38,7 +38,7 @@ onUnmounted(() => removeEventListener('click', outside))
 </script>
 
 <template>
-  <span ref="root" class="pick" :class="{ small }" @keydown.esc="escape">
+  <span ref="root" class="pick" :class="{ small, plain }" @keydown.esc="escape">
     <button ref="button" type="button" class="chip" :class="{ empty: !now }" :aria-label="now ? `${label}: ${now}` : label" :aria-expanded="open" @click="toggle"><slot /></button>
     <!-- Takes a tap beside the menu on a phone, where the card is dimmed, so that it only closes the menu. -->
     <span v-if="open" class="behind" aria-hidden="true" @click="close"></span>
@@ -57,6 +57,10 @@ onUnmounted(() => removeEventListener('click', outside))
 .chip:hover, .chip[aria-expanded='true'] { background: #f4f1fc; }
 .chip.empty { color: var(--muted); }
 .small .chip { width: 30px; padding: 0; justify-content: center; }
+.plain { min-width: 0; }
+.plain .chip { max-width: calc(100% + 8px); height: 32px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 8px; background: none; font-size: 15px; font-weight: 500; }
+.plain .chip.empty { font-weight: 400; }
+.plain .chip:hover, .plain .chip[aria-expanded='true'] { background: var(--tint); }
 .behind { display: none; }
 .options { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: 240px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 6px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 18px 48px rgb(41 31 97 / 0.2); }
 .options.to-left { left: auto; right: 0; }
@@ -68,6 +72,7 @@ onUnmounted(() => removeEventListener('click', outside))
 @media (max-width: 760px) {
   .chip { height: 36px; padding: 0 13px; font-size: 13.5px; }
   .small .chip { width: 36px; }
+  .plain .chip { height: 40px; padding: 0 8px; font-size: 15px; }
   .behind { display: block; position: fixed; z-index: 44; inset: 0; background: rgb(23 19 41 / 0.28); }
   .options, .options.to-left, .options.up { position: fixed; z-index: 45; top: auto; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 14px); width: auto; max-height: 60dvh; border-radius: 22px; }
   .options button { padding: 14px 16px; font-size: 15px; }

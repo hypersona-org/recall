@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { weekOf } from './weeks'
 
 const errors: string[] = []
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', (error) => errors.push(error.message)) })
@@ -23,15 +24,16 @@ test.describe('an open task', () => {
     await expect(about.locator('b')).toHaveText('seven days')
     await expect(about.getByRole('listitem')).toHaveCount(3)
     await expect(about.getByRole('link', { name: 'payment link' })).toHaveAttribute('href', 'https://example.org/pay')
+    await expect(card(page).getByRole('region', { name: 'Waits for' }).getByRole('button', { name: /^HYP-198/ })).toContainText('Done')
     const links = card(page).getByRole('region', { name: 'Linked' })
-    await expect(links.getByRole('button')).toHaveText([/Waits for\s*HYP-198/, /Holds up\s*HYP-231/, /Related\s*HYP-221/])
+    await expect(links.getByRole('button')).toHaveText([/HYP-231.*Holds up/, /HYP-221.*Related/])
     // The address that is no web page is left out.
-    await expect(links.getByRole('link')).toHaveText([/Pull request\s*#48\s*Open on GitHub/])
+    await expect(card(page).getByRole('region', { name: 'Pull requests' }).getByRole('link')).toHaveText([/#48\s*Open on GitHub/])
     await links.getByRole('button', { name: /Related/ }).click()
     await expect(page.getByRole('dialog', { name: 'Rounding is off by a cent on some invoices' })).toBeVisible()
-    // Its result waits for a review, so that stands first. The link is written on the other task only.
-    await card(page).getByRole('button', { name: /HYP-221/ }).last().click()
-    await expect(card(page).getByRole('region', { name: 'Linked' }).getByRole('button')).toHaveText([/Related\s*HYP-214/])
+    // The link is written on the other task only.
+    await expect(card(page).getByRole('group', { name: 'Waits for you' })).toContainText('Ready for you to review')
+    await expect(card(page).getByRole('region', { name: 'Linked' }).getByRole('button')).toHaveText([/HYP-214.*Related/])
   })
 
   test('keeps its ✕ and its comments in reach on a phone held sideways, also after a menu', async ({ page }) => {
@@ -103,7 +105,7 @@ test.describe('an open task', () => {
   test('takes no due date of more than four digits for the year', async ({ page }) => {
     await open(page)
     await card(page).getByRole('button', { name: 'Add a label or a date' }).click()
-    await card(page).getByLabel('Due date').evaluate((field: HTMLInputElement) => { field.value = '20289-04-03'; field.dispatchEvent(new Event('change')) })
+    await card(page).getByLabel('Due date', { exact: true }).evaluate((field: HTMLInputElement) => { field.value = '20289-04-03'; field.dispatchEvent(new Event('change')) })
     expect(await task(page)).not.toHaveProperty('due')
   })
 
@@ -164,17 +166,17 @@ test.describe('an open task', () => {
       await page.waitForTimeout(20)
     }
     await pick('Priority: High', 'Low')
-    await pick('Cycle: Cycle 13', 'Cycle 14')
+    await pick(`Week: ${weekOf(13, true)}`, weekOf(14))
     await pick('Add a label or a date', 'Docs')
     await pick('Label: Payments', 'Payments')
     await pick('Who does it: claude-code', 'codex')
     await card(page).getByRole('button', { name: 'Add a label or a date' }).click()
-    await card(page).getByLabel('Due date').fill('2027-02-03')
+    await card(page).getByLabel('Due date', { exact: true }).fill('2027-02-03')
     await expect(card(page).getByRole('button', { name: 'Due date: 3 Feb' })).toBeVisible()
     const now = await task(page)
     expect(now).toMatchObject({ priority: 'Low', cycle: 'https://pod.example/Cycle/14', labels: ['https://pod.example/Label/3'], for: 'codex', status: 'Open', due: '2027-02-03T00:00:00.000Z' })
     expect(now).not.toHaveProperty('claimedBy')
-    await pick('Cycle: Cycle 14', 'No cycle')
+    await pick(`Week: ${weekOf(14, true)}`, 'No week')
     expect(await task(page)).not.toHaveProperty('cycle')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
   })

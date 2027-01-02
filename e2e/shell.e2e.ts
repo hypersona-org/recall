@@ -10,7 +10,7 @@ const words = (page: Page) => search(page).getByRole('combobox')
 const picked = (page: Page) => search(page).getByRole('option', { selected: true })
 const group = (page: Page, name: string) => search(page).getByRole('group', { name }).getByRole('option')
 const LATE = 'Late invoices: may the reminder go out after seven days?'
-const PAGES = ['today', 'you', 'review', 'board', 'tasks', 'projects', 'project/https%3A%2F%2Fpod.example%2FProject%2F1', 'lines', 'lines/new?example', 'agents', 'memory', 'timeline', 'more']
+const PAGES = ['today', 'you', 'review', 'board', 'backlog', 'tasks', 'projects', 'project/https%3A%2F%2Fpod.example%2FProject%2F1', 'lines', 'lines/new?example', 'agents', 'memory', 'timeline', 'more']
 /** No page may be wider than the window the test asked for: a phone makes innerWidth as wide as the page. */
 async function fits(page: Page) {
   for (const hash of PAGES) {

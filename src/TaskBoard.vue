@@ -1,129 +1,249 @@
 <script setup lang="ts">
-// Tasks as cards in five columns: To do, Working, Waiting on you, To review and Done. A card says its priority, number,
-// name, project and who has it, and one that waits for an answer its question. Clicking a card opens it beside the board.
-// Dragging a card hands it on: To do lets any agent claim it, Done finishes it. The open card has the same moves.
+// Tasks as cards in rows and columns: a row for each project, or for what the person picked, and To do, Working, In review
+// and Done over them. A row shows two cards in a column and folds to one line. On a phone a row is a card of its own with
+// the four numbers, and pressing one shows its tasks. Dragging a card hands it on; the open card has the same moves.
 import type { Row } from '@hypersona-org/sdk/sync'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
 import Priority from './Priority.vue'
-import { byPriority, changed, commentCounts, notReady, taskNumber, whoHas } from './find'
+import TaskCard from './TaskCard.vue'
+import { isFolded, turn, type Boarding } from './boarding'
+import { choicesOf } from './choices'
+import { changed, whoHas } from './find'
+import { words } from './finding'
+import { cellsOf, endWords, lanesOf, nextMilestone, progressOf, STANDS, standOf, type Lane, type Sign, type Stand } from './lanes'
 import { canMoveTo, moved } from './moves'
+import { useNarrow } from './narrow'
 import { opened } from './opened'
-import { splitQuestion } from './questions'
-import { asksOf, BY_NEED, COLUMNS, colour, column, keyNow, tone, type Ask, type Board, type Column, type Task } from './store'
+import { clock, colour, isToday, keyNow, tone, type Board, type Task } from './store'
+import { dayWords } from './weeks'
 
-const props = defineProps<{ board: Board, tasks: Row<Task>[], showProject?: boolean, loose?: boolean }>()
-defineEmits<{ add: [] }>()
+const props = defineProps<{ board: Board, tasks: Row<Task>[], signs: Map<string, Sign | undefined>, last: string }>()
+const boarding = defineModel<Boarding>('boarding', { required: true })
 const { rows } = props.board
-const unfinished = computed(() => new Set(rows.tasks.value.filter((t) => t.data.status !== 'Done' && t.data.status !== 'Dropped').map((t) => t.key)))
-const late = (task: Row<Task>) => notReady(task.data, unfinished.value)
-/** The most urgent first, and in To do what nobody can take yet last. What is done stands by when it was finished. */
-const ORDER: Partial<Record<Column, (a: Row<Task>, b: Row<Task>) => number>> = {
-  Open: (a, b) => Number(late(a)) - Number(late(b)) || byPriority(a, b),
-  Done: (a, b) => changed(b.data).localeCompare(changed(a.data)),
+const narrow = useNarrow()
+const { running } = choicesOf(props.board)
+const FEW = 2
+/** More agents than this stand together on one line. */
+const AGENTS = 5
+
+type Drawn = Omit<Lane, 'tasks'> & { cells: Record<Stand, Row<Task>[]>, count: number, start: number }
+const drawn = (lane: Lane): Drawn => {
+  const cells = cellsOf(lane.tasks, props.signs) as Drawn['cells']
+  return { ...lane, cells, count: lane.tasks.length, start: cells.Open.filter((t) => !['waits', 'you'].includes(props.signs.get(t.key)?.kind ?? '')).length }
 }
-const cards = computed(() => {
-  const by = new Map<Column, Row<Task>[]>(COLUMNS.map((c) => [c.column, []]))
-  for (const task of props.tasks) by.get(column(task, props.board.waiting.value))!.push(task)
-  for (const [name, tasks] of by) tasks.sort(ORDER[name] ?? byPriority)
-  return by
+const everyAgent = ref(false)
+const lanes = computed((): Drawn[] => {
+  const all = lanesOf(props.tasks, boarding.value.rows, { projects: rows.projects.value, labels: rows.labels.value })
+    .filter((lane) => lane.tasks.length || (!boarding.value.hide && lane.id))
+  if (boarding.value.rows !== 'agent' || everyAgent.value) return all.map(drawn)
+  const others = all.filter(({ id }) => id && id !== 'you').slice(AGENTS)
+  if (others.length < 2) return all.map(drawn)
+  const rest: Lane = { id: ' rest', name: `${others.length} more agents`, tasks: others.flatMap((lane) => lane.tasks) }
+  return [...all.filter((lane) => lane.id && !others.includes(lane)), rest, ...all.filter((lane) => !lane.id)].map(drawn)
 })
-const waitsLater = computed(() => cards.value.get('Open')!.filter(late).length)
-const comments = computed(() => commentCounts(rows.updates.value))
-const question = (ask: Row<Ask>) => splitQuestion(ask.data.question).title
-const askOf = (task: Row<Task>) => asksOf(task, props.board.waiting.value)[0]
-/** Asks that belong to no task still wait on the person, so the board of all projects shows them too. */
-const alone = computed(() => (props.loose ? props.board.waiting.value.filter((a) => !a.data.task) : []))
-const count = (c: Column) => cards.value.get(c)!.length + (c === 'Waiting on you' ? alone.value.length : 0)
-const names = (kept: { key: string, data: { name: string } }[]) => new Map(kept.map((row) => [row.key, row.data.name]))
-const projects = computed(() => names(rows.projects.value))
-const lines = computed(() => names(rows.lines.value))
-/** Where a task belongs: its project, or on the board of one project the line it is done through. */
-const place = (task: Row<Task>) => (props.showProject ? projects.value.get(task.data.project ?? '') : lines.value.get(task.data.line ?? ''))
+const isRest = (lane: Drawn) => lane.id === ' rest'
+const heads = computed(() => cellsOf(props.tasks, props.signs))
+const firstArea = computed(() => lanes.value.find((lane) => lane.area))
+const folded = (lane: Drawn) => isRest(lane) || (boarding.value.rows !== 'none' && isFolded(lane, boarding.value))
+const fold = (lane: Drawn) => { if (isRest(lane)) everyAgent.value = true; else boarding.value = turn(lane, boarding.value) }
+
+/** The cells that show all of their tasks, and on a phone the one of each row that is open. */
+const whole = ref<string[]>([])
+const cell = (lane: Drawn, stand: Stand) => `${boarding.value.rows} ${lane.id} ${stand}`
+const few = (lane: Drawn, stand: Stand) => (boarding.value.rows === 'none' || narrow.value || whole.value.includes(cell(lane, stand)) ? lane.cells[stand] : lane.cells[stand].slice(0, FEW))
+const shown = ref<Record<string, Stand | undefined>>({})
+const look = (lane: Drawn, stand: Stand) => { const key = `${boarding.value.rows} ${lane.id}`; shown.value = { ...shown.value, [key]: lookedAt(lane) === stand ? undefined : stand } }
+/** The column a phone shows of a row: the one the person picked, and while they search the first that has something. */
+const searching = computed(() => !!words.value.trim())
+function lookedAt(lane: Drawn) {
+  const key = `${boarding.value.rows} ${lane.id}`
+  return key in shown.value || !searching.value ? shown.value[key] : STANDS.find(({ stand }) => lane.cells[stand].length)?.stand
+}
+
+const names = computed(() => new Map(rows.projects.value.map((project) => [project.key, project.data.name])))
+const projectOf = (task: Row<Task>) => (boarding.value.rows === 'project' ? undefined : names.value.get(task.data.project ?? ''))
+const progress = computed(() => {
+  const by = new Map<string, Row<Task>[]>()
+  for (const task of rows.tasks.value) if (task.data.project) by.set(task.data.project, [...(by.get(task.data.project) ?? []), task])
+  return (lane: Drawn) => progressOf(by.get(lane.id) ?? []).percent
+})
+const next = (lane: Drawn) => {
+  const step = lane.project && nextMilestone(lane.project.data)
+  return step && (step.due ? `${step.name} on ${dayWords(step.due)}` : step.name)
+}
+const spot = (lane: Drawn) => `var(--spot-${tone(lane.project?.data.name)})`
+const linkOf = (lane: Drawn) => (lane.project ? `#/project/${encodeURIComponent(lane.id)}` : lane.agent && lane.agent !== 'you' ? `#/agents/${encodeURIComponent(lane.agent)}` : undefined)
+/** What an agent is doing, and when it was last heard, by what it has here. */
+const doing = (lane: Drawn) => {
+  if (!lane.agent) return lane.start ? `${lane.start} can start now` : 'Nothing can start yet'
+  if (lane.agent === 'you') return `${lane.count - lane.cells.Done.length} yours to do`
+  const heard = lane.cells.Working.map((task) => changed(task.data)).sort((a, b) => a.localeCompare(b)).at(-1)
+  return heard ? `Working, ${isToday(heard) ? clock(heard) : dayWords(heard)}` : lane.cells.Review.length ? 'Waits for a review' : 'Nothing in hand'
+}
+const faces = (tasks: Row<Task>[]) => [...new Set(tasks.map((task) => whoHas(task.data)).filter((who) => who !== undefined))].slice(0, 7)
+const open = (lane: Drawn) => lane.count - lane.cells.Done.length
+
 const picked = computed(() => opened.value && keyNow(props.board, 'tasks', opened.value))
-
-/** The one column a phone shows: what needs the person, until they pick another. */
-const shown = ref<Column>()
-watch(props.board.loaded, (loaded) => { if (loaded !== 'opening') shown.value ??= BY_NEED.find(count) ?? 'Open' }, { immediate: true })
-
-const dragged = ref<string>()
-function drop(c: Column) {
-  const key = dragged.value
+/** The card in hand, and the row it was picked up from. */
+const dragged = ref<{ key: string, from: string }>()
+/** Anything else that is dragged, such as the name of a project or some words, is no card. */
+function pickUp({ target }: DragEvent) {
+  const card = target instanceof Element ? target.closest<HTMLElement>('[data-task]') : null
+  const row = card?.closest<HTMLElement>('[data-row]')
+  dragged.value = card && row ? { key: card.dataset.task!, from: row.dataset.row! } : undefined
+}
+/** A card that is put in another row goes to that project or gets that priority; the other rows are not the person's to set.
+ * In its own row it keeps what it has, also when that is a project or priority this device does not know (yet). */
+function drop(lane: Drawn, stand: Stand) {
+  const card = dragged.value
   dragged.value = undefined
-  if (key && canMoveTo(c)) props.board.tasks.update(key, moved(c))
+  const task = card && props.board.rows.tasks.value.find(({ key }) => key === props.board.tasks.currentKey(card.key))
+  if (!task || (stand !== standOf(task.data) && !canMoveTo(stand))) return
+  const patch: Partial<Task> = stand !== standOf(task.data) && canMoveTo(stand) ? moved(stand, new Date(), task.data, running.value) : {}
+  const another = lane.id !== card.from
+  if (another && boarding.value.rows === 'project' && lane.id !== (task.data.project ?? '')) Object.assign(patch, { project: lane.id || undefined, milestone: undefined })
+  if (another && boarding.value.rows === 'priority' && lane.priority !== task.data.priority) Object.assign(patch, { priority: lane.priority })
+  if (Object.keys(patch).length) props.board.tasks.update(task.key, { dateModified: new Date().toISOString(), ...patch })
 }
 </script>
 
 <template>
-  <nav class="pills" aria-label="Columns">
-    <button v-for="c in BY_NEED" :key="c" type="button" :aria-pressed="shown === c" @click="shown = c">{{ COLUMNS.find((one) => one.column === c)!.label }} <span>{{ count(c) }}</span></button>
-  </nav>
-  <div class="columns">
-    <section v-for="{ column: c, label, dot } in COLUMNS" :key="c" class="col" :class="{ shown: shown === c }" :aria-label="label" @dragover.prevent @drop="drop(c)">
-      <header><i class="spot" :style="{ background: dot }"></i><h2>{{ label }}</h2><span class="small">{{ count(c) }}</span><span v-if="c === 'Open' && waitsLater" class="small later">{{ waitsLater }} not ready</span></header>
-      <article v-for="t in cards.get(c)" :key="t.key" class="card tcard" :data-task="t.key" :class="{ picked: picked === t.key, done: c === 'Done' }" draggable="true"
-        @dragstart="dragged = t.key" @click="opened = t.key">
-        <div class="top">
-          <Priority :priority="t.data.priority" /><span class="small grow">{{ taskNumber(t.data.number, board.prefix.value) }}</span>
-          <span v-if="c === 'Open' && late(t)" class="small">Not ready</span>
-          <span v-if="whoHas(t.data)" class="face" :class="{ me: whoHas(t.data) === 'you' }" role="img" :aria-label="whoHas(t.data) === 'you' ? 'You' : whoHas(t.data)" :title="whoHas(t.data) === 'you' ? 'You' : whoHas(t.data)"
-            :style="whoHas(t.data) === 'you' ? {} : { background: colour(whoHas(t.data)!) }">{{ whoHas(t.data) === 'you' ? board.name[0]?.toUpperCase() : '' }}</span>
+  <div v-if="narrow" class="planes">
+    <template v-for="lane in lanes" :key="lane.id">
+      <h2 v-if="lane === firstArea" class="areas">Areas, work that goes on</h2>
+      <button v-if="folded(lane)" type="button" class="flat" :aria-expanded="false" @click="fold(lane)"><b class="grow cut">{{ lane.name }}</b><span>{{ open(lane) }} open, {{ lane.cells.Done.length }} done</span><Icon name="next" :size="16" /></button>
+      <section v-else class="plane" :aria-label="lane.name">
+        <header v-if="boarding.rows !== 'none'">
+          <component :is="linkOf(lane) ? 'a' : 'span'" class="nm" :href="linkOf(lane)">
+            <i v-if="lane.project" class="spot" :style="{ background: spot(lane) }"></i>
+            <span v-else-if="lane.agent" class="face" :class="{ me: lane.agent === 'you' }" :style="lane.agent === 'you' ? {} : { background: colour(lane.agent) }">{{ lane.agent === 'you' ? board.name[0]?.toUpperCase() : '' }}</span>
+            <Priority v-else-if="lane.priority" :priority="lane.priority" aria-hidden="true" />
+            <span class="grow">{{ lane.name }}</span><Icon v-if="linkOf(lane)" name="next" :size="16" />
+          </component>
+          <p v-if="lane.project && !lane.project.data.ongoing">{{ [endWords(lane.project.data), next(lane)].filter(Boolean).join(' · ') }}</p>
+          <p v-else-if="boarding.rows === 'agent'">{{ doing(lane) }}</p>
+          <span v-if="lane.project && !lane.project.data.ongoing" class="track"><i :style="{ width: `${progress(lane)}%`, background: spot(lane) }"></i></span>
+        </header>
+        <div class="four" role="group" :aria-label="`${lane.name}, by status`">
+          <button v-for="s in STANDS" :key="s.stand" type="button" :aria-pressed="lookedAt(lane) === s.stand" :disabled="!lane.cells[s.stand].length" @click="look(lane, s.stand)"><b>{{ lane.cells[s.stand].length }}</b>{{ s.label }}</button>
         </div>
-        <button type="button" class="name" @click.stop="opened = t.key">{{ t.data.name }}</button>
-        <div v-if="place(t) || comments.get(t.key)" class="small under">
-          <template v-if="place(t)"><i v-if="showProject" class="spot" :style="{ background: `var(--spot-${tone(place(t)!)})` }"></i><Icon v-else name="lines" :size="14" /><span class="cut">{{ place(t) }}</span></template>
-          <span v-if="comments.get(t.key)" class="said" role="img" :aria-label="`${comments.get(t.key)} comment${comments.get(t.key) === 1 ? '' : 's'}`"><Icon name="chat" :size="16" />{{ comments.get(t.key) }}</span>
+        <div v-if="lookedAt(lane)" class="cell">
+          <TaskCard v-for="t in lane.cells[lookedAt(lane)!]" :key="t.key" :board="board" :task="t" :sign="signs.get(t.key)" :project="projectOf(t)" :faceless="boarding.rows === 'agent'" :picked="picked === t.key" @open="opened = t.key" />
         </div>
-        <p v-if="askOf(t)" class="asks"><i aria-hidden="true">?</i><span>{{ question(askOf(t)!) }}</span></p>
-      </article>
-      <template v-if="c === 'Waiting on you'">
-        <a v-for="a in alone" :key="a.key" class="card tcard" :href="`#/you/${encodeURIComponent(a.key)}`">
-          <span class="top"><span class="small grow cut">{{ a.data.from }}</span><span class="face" :style="{ background: colour(a.data.from) }"></span></span>
-          <span class="asks only"><i aria-hidden="true">?</i><span>{{ question(a) }}</span></span>
-        </a>
-      </template>
-      <button v-if="c === 'Open'" class="add" type="button" @click="$emit('add')"><Icon name="plus" :size="16" />Add a task</button>
-      <p v-else-if="!count(c)" class="small none">Nothing here.</p>
-    </section>
+      </section>
+    </template>
+  </div>
+
+  <div v-else class="board" :class="{ plain: boarding.rows === 'none' }" @dragstart="pickUp" @dragend="dragged = undefined">
+    <div class="line heads">
+      <span v-if="boarding.rows !== 'none'"></span>
+      <h2 v-for="s in STANDS" :key="s.stand"><i class="spot" :style="{ background: s.dot }"></i>{{ s.label }} <small>{{ heads[s.stand].length }}</small></h2>
+    </div>
+    <template v-for="lane in lanes" :key="lane.id">
+      <h2 v-if="lane === firstArea" class="areas">Areas, work that goes on</h2>
+      <section class="line" :class="{ flat: folded(lane) }" :aria-label="lane.name" :data-row="lane.id">
+        <header v-if="boarding.rows !== 'none'">
+          <div class="nm" :class="{ wide: boarding.rows === 'agent' && !isRest(lane) }">
+            <button type="button" class="fold" :aria-expanded="!folded(lane)" :aria-label="folded(lane) ? `Open ${lane.name}` : `Fold ${lane.name}`" @click="fold(lane)">
+              <span v-if="lane.agent" class="face" :class="{ me: lane.agent === 'you' }" :style="lane.agent === 'you' ? {} : { background: colour(lane.agent) }">{{ lane.agent === 'you' ? board.name[0]?.toUpperCase() : '' }}</span>
+              <i v-else-if="boarding.rows === 'agent' && !isRest(lane)" class="nobody"></i>
+              <Icon v-else :name="folded(lane) ? 'next' : 'down'" :size="16" />
+            </button>
+            <Priority v-if="boarding.rows === 'priority' && lane.priority" :priority="lane.priority" aria-hidden="true" />
+            <i v-if="lane.label" class="spot" :style="{ background: `var(--${tone(lane.label)})` }"></i>
+            <a v-if="linkOf(lane)" :href="linkOf(lane)" class="grow">{{ lane.name }}</a><span v-else class="grow">{{ lane.name }}</span>
+          </div>
+          <template v-if="!folded(lane)">
+            <template v-if="lane.project && !lane.project.data.ongoing">
+              <p>{{ endWords(lane.project.data) }}</p>
+              <span class="track" role="img" :aria-label="`${progress(lane)}% done`"><i :style="{ width: `${progress(lane)}%`, background: spot(lane) }"></i></span>
+              <p v-if="next(lane)" class="next"><Icon name="flag" :size="14" /><span>{{ next(lane) }}</span></p>
+            </template>
+            <p v-else-if="boarding.rows === 'agent'" class="does">{{ doing(lane) }}</p>
+          </template>
+        </header>
+        <div v-for="s in STANDS" :key="s.stand" class="cell" :class="{ done: s.stand === 'Done' }" :data-stand="s.stand" role="group" :aria-label="s.label" @dragover="dragged && $event.preventDefault()" @drop="drop(lane, s.stand)">
+          <template v-if="folded(lane)">
+            <span v-if="lane.cells[s.stand].length" class="number">{{ lane.cells[s.stand].length }}<span v-if="s.stand !== 'Done'" class="who"><span v-for="who in faces(lane.cells[s.stand])" :key="who" class="face" :class="{ me: who === 'you' }" :title="who === 'you' ? 'You' : who" :style="who === 'you' ? {} : { background: colour(who) }">{{ who === 'you' ? board.name[0]?.toUpperCase() : '' }}</span></span></span>
+          </template>
+          <template v-else>
+            <template v-if="s.stand === 'Done'"><button v-for="t in few(lane, s.stand)" :key="t.key" type="button" class="tick" :data-task="t.key" draggable="true" @click="opened = t.key"><Icon name="check" :size="15" /><span>{{ t.data.name }}</span></button></template>
+            <TaskCard v-for="t in few(lane, s.stand)" v-else :key="t.key" :board="board" :task="t" :sign="signs.get(t.key)" :project="projectOf(t)" :faceless="boarding.rows === 'agent'" :picked="picked === t.key" draggable="true" @open="opened = t.key" />
+            <button v-if="lane.cells[s.stand].length > few(lane, s.stand).length" type="button" class="rest" @click="whole = [...whole, cell(lane, s.stand)]">{{ lane.cells[s.stand].length - few(lane, s.stand).length }} more{{ s.stand === 'Done' && last ? ` ${last}` : '' }}</button>
+          </template>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
-.col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-height: 120px; align-content: start; }
-.small { font-size: 13.5px; line-height: 20px; color: var(--muted); }
-/* The heads stay in sight under the bar of the page, while the cards scroll. */
-header { position: sticky; z-index: 2; top: 72px; display: flex; align-items: center; gap: 8px; margin-top: -8px; padding: 8px 2px 6px; background: var(--wash); }
-h2 { font-size: 15px; line-height: 24px; letter-spacing: 0; white-space: nowrap; }
-header .later { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* A board can hold a thousand tasks: the browser draws a card only when it comes near the screen. */
-.tcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 16px; overflow-wrap: anywhere; color: inherit; text-decoration: none; cursor: pointer; content-visibility: auto; contain-intrinsic-height: auto 120px; }
-.tcard:hover { border-color: #cfc7e6; }
-.tcard.picked { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.tcard:has(.name:focus-visible) { outline: 2px solid var(--primary); outline-offset: 1px; }
-.top { display: flex; gap: 8px; align-items: center; min-height: 22px; }
-.name { padding: 0; border: 0; outline: 0; background: none; color: inherit; font-weight: 600; line-height: 24px; text-align: left; cursor: pointer; }
-.done .name { color: var(--muted); font-weight: 500; }
-.under { display: flex; gap: 8px; align-items: center; }
-.said { flex: none; margin-left: auto; padding-left: 8px; display: inline-flex; gap: 6px; align-items: center; }
-.asks { display: flex; gap: 10px; margin: 2px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
-.asks.only { margin: 0; padding: 0; border: 0; font-size: 15px; line-height: 24px; font-weight: 600; }
-.asks i { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--amber-soft); color: var(--amber); font-size: 12px; font-weight: 600; font-style: normal; }
-.asks.only i { margin-top: 2px; }
-.face.me { background: #d9d3f2; color: var(--primary); font-size: 13.5px; font-weight: 600; }
-.face.me::before, .face.me::after { display: none; }
-.add { justify-self: start; display: inline-flex; gap: 8px; align-items: center; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--muted); font-weight: 500; cursor: pointer; }
-.add:hover { background: var(--soft); color: var(--fg); }
-.none { margin: 0; padding: 0 2px; }
-.pills { display: none; }
-@media (max-width: 1200px) { .columns { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 28px; } }
+.board { padding-bottom: 28px; }
+.line { display: grid; grid-template-columns: 212px repeat(3, minmax(0, 1fr)) 200px; gap: 0 12px; align-items: start; padding: 14px 32px; border-bottom: 1px solid var(--line); }
+.plain .line { grid-template-columns: repeat(3, minmax(0, 1fr)) 240px; border: 0; }
+/* The heads stay in sight under the bar of the page, while the rows scroll. */
+.heads, .plain .heads { position: sticky; z-index: 3; top: 72px; height: 44px; padding-block: 0; align-items: center; background: var(--wash); border-bottom: 1px solid var(--line); }
+.heads h2 { display: flex; gap: 7px; align-items: center; font-size: 13.5px; line-height: 20px; letter-spacing: 0; white-space: nowrap; }
+.heads small { font-size: 13.5px; font-weight: 400; color: var(--muted); }
+.areas { padding: 20px 56px 8px; font-size: 13.5px; line-height: 20px; letter-spacing: 0; color: var(--muted); border-bottom: 1px solid var(--line); }
+header { min-width: 0; padding-right: 12px; }
+.nm { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
+.nm a { text-decoration: none; }
+.nm a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nm .priority, .nm .spot { margin-top: 4px; }
+.nm .spot { margin-top: 7px; }
+.fold { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: -1px -4px 0 -4px; padding: 0; border: 0; border-radius: 6px; background: none; color: #8f8aa3; cursor: pointer; }
+.fold:hover { background: var(--soft); color: var(--fg); }
+.wide { align-items: center; }
+.wide .fold { width: 28px; height: 28px; margin: 0; }
+.wide .face, .nobody { width: 28px; height: 28px; font-size: 13px; }
+.nobody { border: 1.5px dashed #bdb6d0; border-radius: 50%; }
+header p { margin: 4px 0 0; padding-left: 24px; font-size: 13.5px; line-height: 20px; color: var(--muted); }
+header .does { margin: 0; padding-left: 36px; }
+.track { display: block; height: 5px; border-radius: 9px; overflow: hidden; background: #e4e0ee; }
+.track i { display: block; height: 100%; border-radius: 9px; }
+header .track { margin: 10px 0 8px 24px; }
+.next { display: flex; gap: 6px; align-items: flex-start; }
+.next svg { flex: none; margin-top: 3px; }
+.cell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-height: 24px; align-self: stretch; }
+.done { gap: 6px; padding-top: 2px; }
+.tick { display: grid; grid-template-columns: 15px minmax(0, 1fr); gap: 6px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; line-height: 18px; text-align: left; overflow-wrap: anywhere; cursor: pointer; content-visibility: auto; contain-intrinsic-height: auto 18px; }
+.tick:hover { color: var(--fg); }
+.tick svg { color: var(--spot-green); margin-top: 2px; }
+.rest { justify-self: start; padding: 2px 11px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 13.5px; font-weight: 500; line-height: 20px; cursor: pointer; }
+.rest:hover { background: var(--soft); color: var(--fg); }
+.done .rest { padding: 0 6px 0 21px; font-size: 13px; line-height: 18px; color: var(--fg); }
+.line.flat { align-items: center; min-height: 52px; padding-block: 0; }
+.line.flat:hover { background: var(--card); }
+.line.flat .cell { align-content: center; }
+.line.flat .wide .face { width: 24px; height: 24px; }
+.number { display: flex; gap: 6px; align-items: center; font-size: 13.5px; color: var(--muted); }
+.who { display: flex; gap: 4px; }
+.who .face { width: 20px; height: 20px; }
+@media (max-width: 1500px) { .line { padding-inline: 24px; } .areas { padding-inline: 48px 24px; } }
+@media (max-width: 1240px) { .line { grid-template-columns: 170px repeat(3, minmax(0, 1fr)) 140px; } }
+@media (max-width: 860px) { .line { grid-template-columns: 130px repeat(3, minmax(0, 1fr)) 96px; gap: 0 8px; } }
+
+.plane { padding: 16px; border-top: 8px solid var(--wash); background: var(--card); }
+.plane .nm { gap: 9px; align-items: center; min-height: 28px; font-size: 16px; text-decoration: none; }
+.plane .nm .spot { margin: 0; }
+.plane header { padding: 0; margin-bottom: 12px; }
+.plane header p { margin: 2px 0 10px; padding-left: 17px; }
+.plane .track { margin: 0; }
+.four { display: grid; grid-template-columns: repeat(4, 1fr); overflow: hidden; border: 1px solid var(--line); border-radius: 11px; }
+.four button { padding: 8px 0 7px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--muted); font-size: 13px; line-height: 18px; text-align: center; cursor: pointer; }
+.four button:first-child { border-left: 0; }
+.four b { display: block; font-size: 17px; line-height: 22px; color: var(--fg); }
+.four [aria-pressed='true'], .four [aria-pressed='true'] b { background: var(--primary); color: #fff; }
+.four [disabled] { cursor: default; }
+.four [disabled] b { color: var(--muted); font-weight: 500; }
+.plane .cell { margin-top: 12px; }
 @media (max-width: 760px) {
-  .pills { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 14px; padding: 0 16px; scrollbar-width: none; }
-  .pills button { flex: none; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-weight: 500; }
-  .pills [aria-pressed='true'] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
-  .columns { grid-template-columns: minmax(0, 1fr); }
-  .col { display: none; }
-  .col.shown { display: grid; }
-  .col header { display: none; }
+  .areas { padding: 16px 16px 0; border: 0; border-top: 8px solid var(--wash); background: var(--card); }
+  .planes > .flat { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 0 16px; border: 0; background: var(--card); color: inherit; box-shadow: inset 0 -1px var(--line); text-align: left; cursor: pointer; }
+  .planes > .flat b { font-weight: 500; }
+  .planes > .flat span { font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+  .planes svg { flex: none; }
 }
 </style>

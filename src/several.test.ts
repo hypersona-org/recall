@@ -23,6 +23,18 @@ describe('changing several tasks', () => {
     expect(patches([task('a'), task('b', { cycle: 'c2' })], { what: 'cycle', to: 'c2', name: 'Cycle 2' })).toEqual({ a: { cycle: 'c2', dateModified } })
     expect(patches([task('a', { project: 'p1' })], { what: 'project', to: 'p2', name: 'Shop' })).toEqual({ a: { project: 'p2', dateModified } })
   })
+  it('plans an idea for later with its week, and takes the milestone off with its project', () => {
+    const [idea] = run([task('a', { cycle: 'c2', readiness: 'Backlog' })], { what: 'cycle', to: 'c2', name: 'Cycle 2' }).steps
+    expect(Object.entries(idea!.patch)).toEqual([['cycle', 'c2'], ['readiness', undefined], ['dateModified', dateModified]])
+    expect(idea!.before).toMatchObject({ readiness: 'Backlog' })
+    const [other] = run([task('a', { project: 'p1', milestone: 'm1' })], { what: 'project', to: 'p2', name: 'Shop' }).steps
+    expect(Object.entries(other!.patch)).toContainEqual(['milestone', undefined])
+    expect(other!.before).toMatchObject({ project: 'p1', milestone: 'm1' })
+  })
+  it('keeps work that is given to another agent in the week that runs', () => {
+    const tasks = [task('a', { status: 'Claimed', claimedBy: 'claude' }), task('b', { status: 'Claimed', claimedBy: 'claude', cycle: 'w1' }), task('c')]
+    expect(plan(tasks, columnOf, { what: 'give', to: 'codex' }, NOW, 'w2').steps.map(({ patch }) => patch.cycle)).toEqual(['w2', undefined, undefined])
+  })
   it('adds a label and keeps the others', () => {
     expect(patches([task('a', { labels: ['bug'] }), task('b'), task('c', { labels: ['docs'] })], { what: 'label', to: 'docs', name: 'Docs' }))
       .toEqual({ a: { labels: ['bug', 'docs'], dateModified }, b: { labels: ['docs'], dateModified } })

@@ -2,10 +2,11 @@
 // What happened on the board on one day: everyone on one clock, and below it what each did, the newest first. What to
 // show is picked beside it.
 import { computed, onUnmounted, ref, watch } from 'vue'
-import Icon, { type IconName } from './Icon.vue'
+import Icon from './Icon.vue'
 import { taskNumber } from './find'
+import { SIGNS } from './signs'
 import { clock, colour, snapshot, type Board } from './store'
-import { around, clockOf, dayOf, entriesOf, momentsOf, noonOf, passes, WHATS, type Entry, type Sort, type What } from './timeline'
+import { around, clockOf, dayOf, entriesOf, momentsOf, noonOf, passes, WHATS, type Entry, type What } from './timeline'
 
 const props = defineProps<{ board: Board, day?: string }>()
 const emit = defineEmits<{ task: [string] }>()
@@ -47,10 +48,6 @@ const showAll = () => { what.value = 'Everything'; who.value = '' }
 /** On a narrow screen the choices open under the bar. */
 const picking = ref(false)
 
-const SIGNS: Record<Sort, [IconName, string]> = {
-  ask: ['ask', 'amber'], answer: ['reply', 'violet'], decision: ['check', 'violet'], result: ['save', 'violet'], failed: ['close', 'rose'], approved: ['check', 'green'],
-  back: ['reply', 'amber'], done: ['check', 'green'], comment: ['chat', 'sky'], memory: ['memory', 'rose'], added: ['plus', 'violet'],
-}
 const project = (key?: string) => rows.projects.value.find((one) => one.key === key)?.data.name
 const number = (key?: string) => taskNumber(rows.tasks.value.find((one) => one.key === key)?.data.number, props.board.prefix.value)
 /** What an entry opens: a question that still waits, a memory, or the task. */

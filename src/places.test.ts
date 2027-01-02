@@ -10,7 +10,7 @@ const project = (key: string, name: string, stage: Project['stage'] = 'Building'
 
 describe('the place a page belongs to', () => {
   it('counts the list, the board and a project under Tasks', () => {
-    for (const page of ['tasks', 'board', 'projects', 'project']) expect(placeOf(page), page).toBe('tasks')
+    for (const page of ['tasks', 'board', 'backlog', 'projects', 'project']) expect(placeOf(page), page).toBe('tasks')
   })
   it('counts results under For you', () => expect(placeOf('review')).toBe('you'))
   it('counts one line under Lines', () => expect([placeOf('line'), placeOf('lines')]).toEqual(['lines', 'lines']))

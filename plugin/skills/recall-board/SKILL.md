@@ -147,4 +147,12 @@ When you cannot finish, set the `Run` to `Failed` with `ended` and why in `summa
 
 ## Add a task
 
-Only when the person asks for it, or your task says so. Set `name`, `description`, `status` `Open`, `from` your name, `dateCreated`, and `project` when there is one. When the board has a `Numbering`, take the number first: read the one with the oldest `dateCreated`, write `next` one higher under the version you read, and use the value you read as the task's `number`. When the write is refused, read it again. You need access to read and modify `Numbering` for this; without it, leave `number` out.
+Only when the person asks for it, or your task says so. Set `name`, `description`, `status` `Open`, `from` your name, `dateCreated`, and `project` when there is one. Name the `milestone` of that project it is a part of, by its `key`. When it has to be done in a certain week, set `cycle` to that week's address; when nobody has to start on it yet, set `readiness` to `Backlog` instead. When something has to come first, say what: another task in `blockedBy`, an ask in `waitsForAnswers`, anything else in a few words in `waitsFor`, a day in `notBefore`. When the board has a `Numbering`, take the number first: read the one with the oldest `dateCreated`, write `next` one higher under the version you read, and use the value you read as the task's `number`. When the write is refused, read it again. You need access to read and modify `Numbering` for this; without it, leave `number` out.
+
+## Add a project or a week
+
+Only when the person asks for it. Creating or changing a `Project` or a `Cycle` needs access that you did not ask for when you set yourself up, so ask for it then.
+
+- **A `Project` is a result with an end.** `name`, `description` with what the person wants in its first sentence, `from` your name, `dateCreated`, `due`, and `milestones` for the steps on the way, each a `Milestone` with a `key` that is unique in the project, a `name` and a `due`. Set `reached` on a milestone on the day it is reached. Do not change a `key`: tasks name their milestone by it.
+- **Work that never ends is an area:** a `Project` with `ongoing` true and without `due`. A project names the one it belongs to in `area`.
+- **A week is a `Cycle`:** `name`, `starts` and `ends` as days, such as `2027-01-11` and `2027-01-17`, and `dateCreated`. Recall plans only weeks that are on the board, so keep the next two there when the person asked you to look after them.

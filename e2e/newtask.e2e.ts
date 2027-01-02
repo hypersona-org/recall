@@ -1,5 +1,6 @@
 // The form for a new task, on a computer and on a phone.
 import { expect, test, type Page } from '@playwright/test'
+import { weekOf } from './weeks'
 
 interface Kept { board: Record<string, { rows: { toArray: { data: Record<string, unknown> }[] } }> }
 const made = (page: Page) => page.evaluate(() => (window as unknown as Kept).board.Task!.rows.toArray.at(-1)!.data)
@@ -33,7 +34,7 @@ for (const [device, size] of [['computer', { width: 1440, height: 900 }], ['low 
       await choose(page, /^Project/, 'Invoices app')
       await choose(page, /^Who does it/, 'codex')
       await choose(page, /^Priority/, 'High')
-      await choose(page, /^Cycle/, 'Cycle 14')
+      await choose(page, /^Week/, weekOf(14))
       await choose(page, /^Label/, 'Payments')
       await form(page).getByRole('button', { name: 'Due date' }).click()
       await form(page).locator('input[type=date]').fill('2027-01-08')
@@ -52,13 +53,13 @@ for (const [device, size] of [['computer', { width: 1440, height: 900 }], ['low 
   })
 }
 
-test('starts in the cycle that runs now, and leaves out what a board does not have', async ({ page }) => {
+test('starts in the week that runs now, and leaves out what a board does not have', async ({ page }) => {
   await open(page)
   await form(page).getByLabel('Name').fill('One')
   await form(page).getByRole('button', { name: 'Add', exact: true }).click()
   await expect.poll(() => made(page)).toMatchObject({ name: 'One', number: 236, cycle: 'https://pod.example/Cycle/13', priority: 'Medium' })
   await open(page, 'busy')
-  await expect(form(page).getByRole('button', { name: /^Cycle|^Label/ })).toHaveCount(0)
+  await expect(form(page).getByRole('button', { name: /^Week|^Label/ })).toHaveCount(0)
   await form(page).getByLabel('Name').fill('Two')
   await form(page).getByRole('button', { name: 'Add', exact: true }).click()
   await expect(form(page)).toBeHidden()
