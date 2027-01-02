@@ -1,7 +1,7 @@
 {
   "name": "recall",
   "displayName": "Recall",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Teaches an agent to work on your Recall board: take a task, post updates, ask you a question and hand in a result.",
   "author": {
     "name": "Hypersona",
