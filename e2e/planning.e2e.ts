@@ -40,6 +40,7 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('heading', { name: 'The shop opens to everyone, and people order without help' })).toBeVisible()
     await fits(page)
     await page.getByRole('button', { name: 'Add', exact: true }).first().tap()
+    await expect(page.getByRole('textbox', { name: 'Milestone' })).toBeFocused()
     await page.getByRole('textbox', { name: 'Milestone' }).fill('Everyone tried it')
     await page.getByLabel('By', { exact: true }).fill('2027-01-29')
     await page.locator('form.draft').getByRole('button', { name: 'Add' }).tap()

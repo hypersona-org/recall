@@ -148,7 +148,7 @@ export function cellsOf(tasks: Kept<Task>[], signs: Map<string, Sign | undefined
 
 /** The last day of a project: its own, or the one of its last milestone. */
 export function endOf(project: Project): string | undefined {
-  return project.due ?? (project.milestones ?? []).map((one) => one.due).filter((due) => due !== undefined).sort().at(-1)
+  return project.due ?? (project.milestones ?? []).map((one) => one.due).filter((due) => due !== undefined).sort((a, b) => a.localeCompare(b)).at(-1)
 }
 /** When a project ends, in words. One that ends in a stretch of days, such as a launch week, names all of them. */
 export function endWords(project: Project, long = false): string {

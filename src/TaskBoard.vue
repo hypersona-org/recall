@@ -76,7 +76,7 @@ const linkOf = (lane: Drawn) => (lane.project ? `#/project/${encodeURIComponent(
 const doing = (lane: Drawn) => {
   if (!lane.agent) return lane.start ? `${lane.start} can start now` : 'Nothing can start yet'
   if (lane.agent === 'you') return `${lane.count - lane.cells.Done.length} yours to do`
-  const heard = lane.cells.Working.map((task) => changed(task.data)).sort().at(-1)
+  const heard = lane.cells.Working.map((task) => changed(task.data)).sort((a, b) => a.localeCompare(b)).at(-1)
   return heard ? `Working, ${isToday(heard) ? clock(heard) : dayWords(heard)}` : lane.cells.Review.length ? 'Waits for a review' : 'Nothing in hand'
 }
 const faces = (tasks: Row<Task>[]) => [...new Set(tasks.map((task) => whoHas(task.data)).filter((who) => who !== undefined))].slice(0, 7)

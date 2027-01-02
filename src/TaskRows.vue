@@ -56,7 +56,6 @@ h3 button { display: flex; gap: 12px; align-items: center; width: 100%; min-heig
 h3 button:focus-visible, .rest:focus-visible { outline-offset: -2px; }
 .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .title small { margin-left: 6px; color: var(--muted); font-size: 13.5px; font-weight: 400; }
-header :slotted(.acts) { margin-right: 10px; }
 .line { display: grid; grid-template-columns: 15px 62px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 42px; padding: 6px 18px; border-top: 1px solid var(--line); cursor: pointer; }
 .line:hover { background: var(--wash); }
 .line.picked { background: var(--tint); }

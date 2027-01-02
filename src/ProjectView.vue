@@ -2,7 +2,7 @@
 // A project: what the person wants, how far it is, its milestones with their tasks, and beside them its dates, who works
 // on it, what waits for the person and the latest. An area never ends, so it has its open tasks and its projects instead.
 import type { Row } from '@hypersona-org/sdk/sync'
-import { computed, ref, watchEffect } from 'vue'
+import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import Acts, { type Act } from './Acts.vue'
 import Choose from './Choose.vue'
 import Compose, { type Making } from './Compose.vue'
@@ -49,6 +49,8 @@ function noteOf(step: Milestone, some: Row<Task>[]) {
 }
 interface Draft { key?: string, name: string, due: string }
 const draft = ref<Draft>()
+const nameField = ref<HTMLInputElement>()
+watch(draft, async () => { await nextTick(); nameField.value?.focus() })
 function saveStep() {
   const { key, name, due } = draft.value!
   const now = project.value?.data.milestones ?? []
@@ -113,6 +115,8 @@ watchEffect(async () => {
 const KIND_TONE = { Deck: 'rose', Document: 'sky', Photo: 'amber', Image: 'amber' } as const
 /** What is typed in the field under the details: the address of the spec, or of something to attach. */
 const linking = ref<'spec' | 'attach'>()
+const linkField = ref<HTMLInputElement>()
+watch(linking, async () => { await nextTick(); linkField.value?.focus() })
 const link = ref('')
 function saveLink() {
   const iri = link.value.trim()
@@ -172,7 +176,7 @@ const started = computed(() => project.value && dayWords(project.value.data.star
         <template v-if="!isArea">
           <header class="over-part"><h2>Milestones</h2><button type="button" class="add" @click="draft = { name: '', due: '' }">Add</button></header>
           <form v-if="draft && !draft.key" class="card draft" @submit.prevent="saveStep">
-            <label class="grow">Milestone<input v-model="draft.name" class="field" required placeholder="Ready to show" autofocus /></label><label>By<input v-model="draft.due" class="field" type="date" max="2999-12-31" /></label>
+            <label class="grow">Milestone<input ref="nameField" v-model="draft.name" class="field" required placeholder="Ready to show" /></label><label>By<input v-model="draft.due" class="field" type="date" max="2999-12-31" /></label>
             <span class="buttons"><button type="button" class="ghost" @click="draft = undefined">Cancel</button><button type="submit" class="primary">Add</button></span>
           </form>
           <p v-if="!steps.length && !draft" class="quiet">No milestones yet. A milestone is a step on the way with a date, so you see early whether the project gets there.</p>
@@ -183,7 +187,7 @@ const started = computed(() => project.value && dayWords(project.value.data.star
             </form>
             <TaskRows v-else :board="board" :name="s.step.name" :note="noteOf(s.step, s.tasks)" :tasks="s.tasks" :signs="signs" :start="!s.step.reached">
               <template #sign><Icon v-if="s.step.reached" class="reached" name="check" /><Icon v-else name="flag" :style="{ color: spot }" /></template>
-              <template #acts><Acts :label="`More for ${s.step.name}`" :acts="stepActs(s.step)" @act="stepAct($event, s.step)" /></template>
+              <template #acts><Acts class="beside" :label="`More for ${s.step.name}`" :acts="stepActs(s.step)" @act="stepAct($event, s.step)" /></template>
             </TaskRows>
           </template>
         </template>
@@ -222,7 +226,7 @@ const started = computed(() => project.value && dayWords(project.value.data.star
           <template v-if="safeLink(project.data.spec)"><dt>Spec</dt><dd><a :href="safeLink(project.data.spec)" target="_blank" rel="noopener">{{ specTitle || 'Open' }}</a></dd></template>
         </dl>
         <form v-if="linking" class="card linking" @submit.prevent="saveLink">
-          <label>{{ linking === 'spec' ? 'Address of the spec' : 'Address of a deck, a document or a photo' }}<input v-model="link" class="field" type="url" required autofocus placeholder="https://" /></label>
+          <label>{{ linking === 'spec' ? 'Address of the spec' : 'Address of a deck, a document or a photo' }}<input ref="linkField" v-model="link" class="field" type="url" required placeholder="https://" /></label>
           <span class="buttons"><button type="button" class="ghost" @click="linking = undefined">Cancel</button><button type="submit" class="primary">{{ linking === 'spec' ? 'Save' : 'Attach' }}</button></span>
         </form>
         <a v-if="waits" class="answers" :href="waits.to"><b>{{ waits.count }} answer{{ waits.count === 1 ? '' : 's' }} from you</b>{{ waits.count > 1 ? 'First: ' : '' }}{{ waits.text }}</a>
@@ -265,6 +269,7 @@ h2 { font-size: 18px; line-height: 26px; letter-spacing: -0.012em; }
 .draft { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 16px 18px; }
 .draft label, .linking label { display: grid; gap: 4px; color: var(--muted); font-size: 13.5px; }
 .draft .grow { min-width: 200px; }
+.beside { margin-right: 10px; }
 .buttons { display: flex; gap: 8px; }
 .field { color: var(--fg); }
 .within a { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 18px; text-decoration: none; overflow-wrap: anywhere; }
