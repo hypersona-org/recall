@@ -21,7 +21,7 @@ const actions = computed<Action[]>(() => {
     { name: 'Status', icon: 'M3 8h7M8 5l3 3-3 3', options: MOVES.map(({ to, label }) => ({ name: label, change: { what: 'status' as const, to, name: label } })) },
     { name: 'Priority', icon: 'M3 12V9M8 12V6M13 12V3', options: PRIORITIES.map((to) => ({ name: to, change: { what: 'priority' as const, to } })) },
     { name: 'Label', icon: 'M3 3h5l5 5-5 5-5-5z', options: named('label', labels.value) },
-    { name: 'Cycle', icon: 'M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3', options: named('cycle', cycles.value).map((option, i) => ({ ...option, now: cycles.value[i]!.now })) },
+    { name: 'Week', icon: 'M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3', options: named('cycle', cycles.value).map((option, i) => ({ ...option, now: cycles.value[i]!.now })) },
     { name: 'Project', icon: 'M3 4h4v8H3zM9 4h4v5H9z', options: named('project', projects.value) },
     { name: 'Give to', icon: 'M8 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3.5 13a4.5 4.5 0 0 1 9 0',
       options: [...agents.value.map((to) => ({ name: to, change: { what: 'give' as const, to } })), { name: 'Any agent', change: { what: 'give' as const } }] },

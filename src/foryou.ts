@@ -7,6 +7,7 @@ import type { Project } from './kinds/project'
 import type { Run } from './kinds/run'
 import type { Task } from './kinds/task'
 import { behind, splitQuestion } from './questions'
+import { NEVER } from './weeks'
 
 export interface Item {
   /** The ask, or the task whose result waits. */
@@ -65,8 +66,6 @@ export function questionItems(asks: Kept<Ask>[], tasks: Kept<Task>[]): Item[] {
 /** The orders the person can pick. Each settles what is equal with the one before it, so the list never jumps. */
 export type Order = 'needed' | 'priority' | 'waits' | 'newest'
 const rank = (item: Item) => (item.priority ? PRIORITIES.indexOf(item.priority) : PRIORITIES.length)
-/** After every day there is. */
-const NEVER = '9999-99'
 const newest = (a: Item, b: Item) => b.at.localeCompare(a.at)
 const needed = (a: Item, b: Item) => (a.neededBy ?? NEVER).localeCompare(b.neededBy ?? NEVER) || b.holds.length - a.holds.length || rank(a) - rank(b) || newest(a, b)
 export const ORDERS: Record<Order, (a: Item, b: Item) => number> = {
@@ -196,6 +195,8 @@ export function byDay(day: string, now = new Date()): string {
   if (day < dayOf(now)) return 'late'
   return `by ${day <= plus(now, 1) ? shortDay(day, now).toLowerCase() : shortDay(day, now)}`
 }
+/** A question with the day it is needed by, as one sentence, or two when the question has its question mark. */
+export const askedBy = (title: string, by: string) => (/[?!]$/.test(title) ? `${title} ${by[0]!.toUpperCase()}${by.slice(1)}` : `${title.replace(/[.]$/, '')}, ${by[0]!.toLowerCase()}${by.slice(1)}`)
 /** The same in full, over the question. */
 export function untilDay(day: string, now = new Date()): string {
   const name = LONG.format(new Date(day)).replace(',', '')

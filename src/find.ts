@@ -21,9 +21,10 @@ export const picked = (filters: Filters) => FACETS.reduce((count, facet) => coun
 /** Who has a task, or who it is meant for. Undefined when anyone may take it. */
 export const whoHas = (task: Task) => task.claimedBy ?? task.for
 
-export function passesFilters(task: Task, status: string, filters: Filters): boolean {
+/** `status` is every status a task answers to: one that asks the person something is also still to do or in hand. */
+export function passesFilters(task: Task, status: string | string[], filters: Filters): boolean {
   const values: Record<Facet, (string | undefined)[]> = {
-    status: [status], priority: [task.priority], label: task.labels ?? [], cycle: [task.cycle], project: [task.project], who: [whoHas(task)],
+    status: [status].flat(), priority: [task.priority], label: task.labels ?? [], cycle: [task.cycle], project: [task.project], who: [whoHas(task)],
   }
   return FACETS.every((facet) => !filters[facet].length || values[facet].some((value) => value !== undefined && filters[facet].includes(value)))
 }

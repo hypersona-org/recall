@@ -4,12 +4,13 @@
 export { BASE, own } from './base'
 export { FILE_KINDS, type Attachment } from './things'
 export { memoryText, moment, safeLink, sayTime } from './text'
+import { inBacklog } from './weeks'
 import { answering, reviewLeft, type Answering, type Held } from './answering'
 import { BASE } from './base'
 import { safeLink } from './text'
 import { OAuthError, OAuthSession, bearerFetch, createClient, kindOf, type Authors } from '@hypersona-org/sdk'
 import { openFileSync, openSync, type FileData, type Row, type Synced } from '@hypersona-org/sdk/sync'
-import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
+import { computed, shallowRef, watch, type ComputedRef, type ShallowRef } from 'vue'
 import { answerShape, type Answer } from './kinds/answer'
 import { askShape, type Ask } from './kinds/ask'
 import { cycleShape, type Cycle } from './kinds/cycle'
@@ -402,6 +403,7 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
       session.disconnect()
     },
   }
+  watch(rows.projects, giveTones, { immediate: true })
   return board
 }
 
@@ -423,15 +425,16 @@ export function ago(iso: string | undefined, now = Date.now()): string {
 
 
 /** The column a task is in on the board. */
-export type Column = 'Open' | 'Working' | 'Waiting on you' | 'Review' | 'Done'
+export type Column = 'Backlog' | 'Open' | 'Working' | 'Waiting on you' | 'Review' | 'Done'
 /** What each column is called on the screens, with its colour, in the order of the board. */
 export const COLUMNS: { column: Column, label: string, dot: string }[] = [
+  { column: 'Backlog', label: 'Backlog', dot: 'var(--spot-slate)' },
   { column: 'Open', label: 'To do', dot: '#868e96' }, { column: 'Working', label: 'Working', dot: 'var(--sky)' },
   { column: 'Waiting on you', label: 'Waiting on you', dot: 'var(--amber)' },
-  { column: 'Review', label: 'To review', dot: 'var(--violet)' }, { column: 'Done', label: 'Done', dot: 'var(--green)' },
+  { column: 'Review', label: 'In review', dot: 'var(--violet)' }, { column: 'Done', label: 'Done', dot: 'var(--green)' },
 ]
 /** What needs the person first, then what moves, and what is finished last: the order of the list. */
-export const BY_NEED: Column[] = ['Waiting on you', 'Review', 'Working', 'Open', 'Done']
+export const BY_NEED: Column[] = ['Waiting on you', 'Review', 'Working', 'Open', 'Backlog', 'Done']
 /** The questions a task waits for: those about it, and those it names itself. */
 export const asksOf = (task: Row<Task>, waiting: Row<Ask>[]) => waiting.filter((a) => a.data.task === task.key || task.data.waitsForAnswers?.includes(a.key))
 export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
@@ -439,7 +442,7 @@ export function column(task: Row<Task>, waiting: Row<Ask>[]): Column {
   if (asksOf(task, waiting).length) return 'Waiting on you'
   if (task.data.status === 'Review') return 'Review'
   if (task.data.status === 'Claimed') return 'Working'
-  return 'Open'
+  return inBacklog(task.data) ? 'Backlog' : 'Open'
 }
 
 // Lines, runs and reviews.
@@ -502,8 +505,25 @@ export function colour(name: string): string {
 }
 
 const PROJECT_TONES = ['rose', 'green', 'sky', 'amber', 'violet']
-export function tone(name: string | undefined): string {
-  if (!name) return 'slate'
+/** The colour of each project, by name. The oldest gets the one that fits its name, and a newer one that would get the same
+ * takes the next that is used least, so the projects a person works on stay apart. Areas come after them. */
+const given = shallowRef(new Map<string, string>())
+export function giveTones(projects: { data: Project }[]) {
+  const next = new Map<string, string>()
+  const used = PROJECT_TONES.map(() => 0)
+  const order = [...projects].sort((a, b) => Number(!!a.data.ongoing) - Number(!!b.data.ongoing) || a.data.dateCreated.localeCompare(b.data.dateCreated) || a.data.name.localeCompare(b.data.name))
+  for (const { data: { name } } of order) {
+    if (next.has(name)) continue
+    const own = PROJECT_TONES.indexOf(hashed(name))
+    const least = Math.min(...used)
+    const at = PROJECT_TONES.map((_, i) => (own + i) % PROJECT_TONES.length).find((i) => used[i] === least)!
+    used[at]! += 1
+    next.set(name, PROJECT_TONES[at]!)
+  }
+  given.value = next
+}
+export const tone = (name: string | undefined): string => (name ? given.value.get(name) ?? hashed(name) : 'slate')
+function hashed(name: string): string {
   // FNV-1a spreads short names over the tones better than a plain multiply.
   let hash = 0x811c9dc5
   for (const ch of name) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0

@@ -24,6 +24,7 @@ import type { Held } from './answering'
 import { typing } from './keyboard'
 import { opened } from './opened'
 import { stepOf, visitIn, type Visit } from './first'
+import { boardingIn } from './boarding'
 import { sorterIn } from './sorting'
 import { placeOf } from './places'
 import { keyNow, open, session, type Board } from './store'
@@ -112,7 +113,7 @@ const disconnect = async () => {
   const waiting = board.value?.pending.value ?? 0
   if (waiting && !confirm(`${waiting} change${waiting === 1 ? ' is' : 's are'} not saved in your Hypersona yet and will be lost. Disconnect anyway?`)) return
   visits.value?.forget()
-  if (board.value) sorterIn(localStorage, board.value.storage).forget()
+  if (board.value) for (const kept of [sorterIn, boardingIn]) kept(localStorage, board.value.storage).forget()
   await board.value?.disconnect()
   location.reload()
 }
@@ -138,7 +139,7 @@ addEventListener('keydown', (event) => {
       <TodayView v-if="page === 'today'" :board="board" @make="make" @task="opened = $event" @start="keepVisit({})" />
       <ForYouView v-else-if="page === 'you' || page === 'review'" :board="board" :tab="page" :item-key="itemKey" @task="opened = $event" />
       <ProjectsView v-else-if="page === 'projects'" :board="board" @make="make" />
-      <WorkView v-else-if="page === 'tasks' || page === 'board'" :board="board" :view="page" @make="make" @allow="go({ review: true })" />
+      <WorkView v-else-if="page === 'tasks' || page === 'board' || page === 'backlog'" :board="board" :view="page" @make="make" @allow="go({ review: true })" />
       <ProjectView v-else-if="page === 'project' && projectKey" :key="projectKey" :board="board" :project-key="projectKey" />
       <LineEditor v-else-if="newLine" :key="route" :board="board" :example="route.includes('?example')" />
       <LineEditor v-else-if="changing" :key="lineKey" :board="board" :line-key="lineKey" />

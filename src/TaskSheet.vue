@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// A task opened beside the page. When a question or a result of it waits for the person, that opens first, as under For you,
-// with the task one press away. The task has its status and details, its description, the tasks it is linked to and its
-// activity in order (runs, comments and reviews), and at the bottom a comment.
+// A task opened beside the page, or over all of it. What waits for the person stands first and opens as under For you, with
+// the task one press away. Then come its status and details, its description, what it waits for, its pull requests, the
+// tasks it is linked to and its activity in order (runs, comments and reviews), and at the bottom a comment.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import Attachments from './Attachments.vue'
@@ -11,17 +11,22 @@ import Pick, { type Option } from './Pick.vue'
 import Priority from './Priority.vue'
 import Question from './Question.vue'
 import Result from './Result.vue'
+import WaitsFor from './WaitsFor.vue'
+import { agentsOf } from './agents'
 import type { Held } from './answering'
 import { choicesOf } from './choices'
 import { drafts, joined } from './drafts'
 import { PRIORITIES, taskNumber, whoHas } from './find'
+import { askedBy, dayIn } from './foryou'
 import type { TaskPriority } from './kinds/task'
+import { milestonesOf, standOf } from './lanes'
 import { linksIn, type Named } from './markdown'
-import { MOVES, canMoveTo, moved, type MoveTo } from './moves'
+import { MOVES, moved, type MoveTo } from './moves'
 import { splitQuestion } from './questions'
 import { plan } from './several'
-import { asksOf, CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, lineOf, memoryText, passes, runsOf, safeLink, tone, type Attachment, type Board, type Task } from './store'
+import { asksOf, CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, isToday, lineOf, memoryText, passes, runsOf, safeLink, snapshot, tone, type Attachment, type Board, type Task } from './store'
 import { wholeDay } from './text'
+import { daysWords, dayWords, inBacklog, weekdayWords, weekWords } from './weeks'
 import { useWritten } from './written'
 
 const props = defineProps<{ board: Board, task: Row<Task> }>()
@@ -34,13 +39,18 @@ const link = computed(() => safeLink(run.value?.data.link))
 const asks = computed(() => asksOf(props.task, props.board.waiting.value))
 const reviewable = computed(() => props.board.toReview.value.some((t) => t.key === props.task.key))
 /** What the person looks at: a question by its key, the result, or the task. It changes only when they say so, or when it
- * does not wait any more: then it is the task, never another question in its place. A comment they started stands on the task. */
-const at = ref(drafts.has(props.task.key) ? 'task' : asks.value[0]?.key ?? (reviewable.value ? 'result' : 'task'))
+ * does not wait any more: then it is the task, never another question in its place. */
+const at = ref('task')
+const full = ref(false)
 const ask = computed(() => asks.value.find((a) => a.key === at.value))
 const view = computed(() => (ask.value ? 'question' : at.value === 'result' && reviewable.value ? 'result' : 'task'))
 const waits = computed(() => [
-  ...asks.value.map((a) => ({ key: a.key, sign: '?', name: splitQuestion(a.data.question).title })),
-  ...(reviewable.value ? [{ key: 'result', sign: '✓', name: 'The result is ready to review' }] : []),
+  ...asks.value.map(({ key, data }) => {
+    const { title } = splitQuestion(data.question)
+    const day = dayIn(data.neededBy)
+    return { key, head: 'Waits for your answer', text: day ? askedBy(title, `by ${weekdayWords(day)}`) : title, act: 'Answer', label: `Answer: ${title}` }
+  }),
+  ...(reviewable.value ? [{ key: 'result', head: 'Ready for you to review', text: 'It is done when you approve the result.', act: 'Review', label: 'Review the result' }] : []),
 ])
 const top = ref<HTMLElement>()
 async function look(to: string) {
@@ -58,23 +68,45 @@ function hand(answer: Held) {
 const openWhole = () => { const to = view.value === 'result' ? `#/review/${encodeURIComponent(props.task.key)}` : `#/you/${encodeURIComponent(at.value)}`; emit('close'); location.hash = to }
 const number = computed(() => taskNumber(props.task.data.number, props.board.prefix.value))
 const where = computed(() => column(props.task, props.board.waiting.value))
-/** The same moves as dragging a card, for touch and the keyboard. An ask or a result waits for its own answer instead. */
-const move = (to: MoveTo) => { if (to !== where.value) props.board.tasks.update(props.task.key, moved(to)) }
+/** Where it stands on the board, whether or not it waits for an answer. */
+const stand = computed(() => (inBacklog(props.task.data) ? 'Backlog' : standOf(props.task.data)))
+/** The status as five steps. Only a result brings a task in review, and its own review takes it out again. */
+const STEPS = [...MOVES.slice(0, 3), { to: 'Review' as const, label: 'In review', dot: 'var(--violet)' }, ...MOVES.slice(3)]
+/** The same moves as dragging a card, for touch and the keyboard. */
+const move = (to: MoveTo) => { if (to !== stand.value) props.board.tasks.update(props.task.key, moved(to, new Date(), props.task.data)) }
+const hold = (on: boolean) => change({ onHold: on || undefined, readiness: 'Backlog' })
 
 // The details, each a chip that opens what it can be set to.
-const { labels, cycles, agents } = choicesOf(props.board)
+const { labels, cycles, agents, projects } = choicesOf(props.board)
 const change = (patch: Partial<Task>) => props.board.tasks.update(props.task.key, { ...patch, dateModified: new Date().toISOString() })
 const who = computed(() => whoHas(props.task.data))
 const nameOf = (name: string | undefined) => (name === 'you' ? 'You' : name ?? 'Any agent')
 /** A result that waits for a review stays with who made it, and so does what is done. */
-const canGive = computed(() => canMoveTo(where.value) && where.value !== 'Done')
+const canGive = computed(() => stand.value !== 'Review' && stand.value !== 'Done')
 const priorities = computed((): Option<TaskPriority | undefined>[] => [...PRIORITIES, undefined].map((value) => ({ name: value ?? 'No priority', value, on: props.task.data.priority === value })))
 const people = computed((): Option<string | undefined>[] => ['you', ...agents.value, undefined].map((value) => ({ name: nameOf(value), value, on: who.value === value })))
 const cycle = computed(() => props.board.rows.cycles.value.find((c) => c.key === props.task.data.cycle))
 const cycleOptions = computed((): Option<string | undefined>[] => [
   ...cycles.value.map((c) => ({ name: c.data.name, value: c.key, on: c.key === props.task.data.cycle, side: c.now ? 'now' : undefined })),
-  { name: 'No cycle', value: undefined, on: !props.task.data.cycle },
+  { name: 'No week', value: undefined, on: !props.task.data.cycle },
 ])
+const projectOptions = computed((): Option<string | undefined>[] => [
+  ...projects.value.filter(({ key, data }) => data.stage !== 'Finished' || key === props.task.data.project).map(({ key, data }) => ({ name: data.name, value: key, on: key === props.task.data.project, dot: `var(--spot-${tone(data.name)})`, side: data.ongoing ? 'area' : undefined })),
+  { name: 'No project', value: undefined, on: !project.value },
+])
+/** A milestone is one of a project, so another project takes it off. */
+const setProject = (to: string | undefined) => { if (to !== props.task.data.project) change({ project: to, milestone: undefined }) }
+const milestones = computed(() => (project.value ? milestonesOf(project.value.data) : []))
+const milestone = computed(() => milestones.value.find((one) => one.key === props.task.data.milestone))
+const milestoneOptions = computed((): Option<string | undefined>[] => [
+  ...milestones.value.map((one) => ({ name: one.name, value: one.key, on: one === milestone.value, side: one.due ? daysWords(one.starts, one.due) : undefined })),
+  { name: 'No milestone', value: undefined, on: !milestone.value },
+])
+/** When the agent that has it was last heard, on this or any other task. */
+const heard = computed(() => {
+  const last = who.value && who.value !== 'you' ? agentsOf(snapshot(props.board), [], []).find(({ name }) => name === who.value)?.last : undefined
+  return last && `last heard ${isToday(last) ? clock(last) : dayWords(last, true)}`
+})
 const labelOptions = computed((): Option<string>[] => labels.value.map((l) => ({ name: l.data.name, value: l.key, dot: `var(--${tone(l.data.name)})`, on: !!props.task.data.labels?.includes(l.key) })))
 function give(to: string | undefined) {
   const [step] = plan([props.task], () => where.value, { what: 'give', to }).steps
@@ -86,7 +118,6 @@ function toggleLabel(key: string) {
   change({ labels: next.length ? next : undefined })
 }
 const dueDay = computed(() => props.task.data.due?.slice(0, 10))
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 /** Whether it took the date. */
 function setDue(event: Event) {
   const day = wholeDay((event.target as HTMLInputElement).value)
@@ -102,7 +133,7 @@ const linked = computed(() => {
   const named = (how: string, keys: string[] | undefined) => (keys ?? []).flatMap((k) => all.filter((t) => t.key === k).map((task) => ({ how, task })))
   const naming = (how: string, field: 'blockedBy' | 'related') => all.filter((t) => t.data[field]?.includes(key)).map((task) => ({ how, task }))
   const related = [...named('Related', data.related), ...naming('Related', 'related')]
-  return [...named('Waits for', data.blockedBy), ...naming('Holds up', 'blockedBy'), ...related.filter((one, i) => related.findIndex((r) => r.task.key === one.task.key) === i)]
+  return [...naming('Holds up', 'blockedBy'), ...related.filter((one, i) => related.findIndex((r) => r.task.key === one.task.key) === i)]
     .map(({ how, task }) => ({ how, task, dot: COLUMNS.find((c) => c.column === column(task, props.board.waiting.value))!.dot }))
 })
 const pulls = computed(() => (props.task.data.pullRequests ?? []).map(safeLink).filter((url): url is string => !!url))
@@ -190,6 +221,7 @@ async function send() {
 const grow = () => { const el = field.value; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px` } }
 watch(comment, grow, { flush: 'post' })
 
+const spot = (name: string) => `var(--spot-${tone(name)})`
 const linkLabel = (url: string) => { const pr = /\/pull\/(\d+)/.exec(url)?.[1]; return pr ? `#${pr}` : url.replace(/^https?:\/\//, '').slice(0, 40) }
 const isGitHub = (url: string) => /^https:\/\/(www\.)?github\.com\//.test(url)
 // A window over the card, such as the search, closes first.
@@ -203,10 +235,11 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
 
 <template>
   <!-- It takes the focus when it is pressed, so the keys of an open question work from anywhere in it. -->
-  <aside ref="top" class="sheet" role="dialog" aria-modal="false" :aria-label="task.data.name" tabindex="-1">
+  <aside ref="top" class="sheet" :class="{ full }" role="dialog" aria-modal="false" :aria-label="task.data.name" tabindex="-1">
     <div class="crumbs">
       <span class="grow cut">{{ [number, view === 'question' ? 'Question' : view === 'result' ? 'Result' : project?.data.name ?? 'No project'].filter(Boolean).join(' · ') }}</span>
       <button v-if="view !== 'task'" class="whole" type="button" @click="openWhole">Open in For you</button>
+      <button v-else class="whole wide-only" type="button" :aria-pressed="full" @click="full = !full">{{ full ? 'Open beside' : 'Open full' }}</button>
       <button ref="closeButton" class="close" type="button" aria-label="Close" @click="emit('close')"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg></button>
     </div>
     <div v-if="view !== 'task'" class="scroll whole-one">
@@ -218,42 +251,70 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
     <template v-else>
     <header class="head">
       <h2>{{ task.data.name }}</h2>
-      <div v-if="waits.length" class="ways waits" role="group" aria-label="Waits for you">
-        <button v-for="w in waits" :key="w.key" type="button" @click="look(w.key)"><i aria-hidden="true" :class="{ result: w.key === 'result' }">{{ w.sign }}</i><span class="grow">{{ w.name }}</span><Icon name="next" :size="16" /></button>
+      <div v-if="waits.length" class="waits" role="group" aria-label="Waits for you">
+        <div v-for="w in waits" :key="w.key"><Icon name="you" /><span class="grow"><b>{{ w.head }}</b>{{ w.text }}</span><button class="primary" type="button" :aria-label="w.label" @click="look(w.key)">{{ w.act }}</button></div>
       </div>
+      <p v-if="task.data.onHold && stand === 'Backlog'" class="hold"><Icon name="moon" /><span class="grow">On hold, no agent picks it up</span><button class="ghost" type="button" @click="hold(false)">Take off hold</button></p>
       <dl class="props">
-        <template v-if="canMoveTo(where)">
+        <template v-if="stand !== 'Review'">
           <dt class="status-label">Status</dt>
           <dd class="status-row">
             <fieldset class="segment light status">
               <legend class="sr-only">Status</legend>
-              <button v-for="m in MOVES" :key="m.to" type="button" :aria-pressed="where === m.to" @click="move(m.to)"><i :style="{ background: m.dot }"></i>{{ m.label }}</button>
+              <template v-for="m in STEPS" :key="m.to">
+                <button v-if="m.to !== 'Review'" type="button" :aria-pressed="stand === m.to" @click="move(m.to)">{{ m.label }}</button>
+                <span v-else title="A task comes here when an agent hands in a result">{{ m.label }}</span>
+              </template>
             </fieldset>
           </dd>
         </template>
-        <dt class="wide">Details</dt>
-        <dd class="wrap details">
-          <Pick label="Priority" :now="task.data.priority" :options="priorities" @pick="change({ priority: $event })"><Priority :priority="task.data.priority" aria-hidden="true" />{{ task.data.priority ?? 'Priority' }}</Pick>
-          <Pick v-if="canGive" label="Who does it" :now="nameOf(who)" :options="people" @pick="give"><span v-if="who" class="face" :class="{ me: who === 'you' }" :style="who === 'you' ? {} : { background: colour(who) }"></span><span class="cut">{{ nameOf(who) }}</span></Pick>
-          <span v-else-if="who" class="still"><span class="face" :class="{ me: who === 'you' }" :style="who === 'you' ? {} : { background: colour(who) }"></span><span class="cut">{{ nameOf(who) }}</span></span>
-          <Pick v-if="cycles.length" label="Cycle" :now="cycle?.data.name" :options="cycleOptions" @pick="change({ cycle: $event })"><span class="cut">{{ cycle?.data.name ?? 'Cycle' }}</span></Pick>
-          <Pick v-for="l in labelOptions.filter((o) => o.on)" :key="l.value" label="Label" :now="l.name" :options="labelOptions" @pick="toggleLabel"><i class="dot" :style="{ background: l.dot }"></i><span class="cut">{{ l.name }}</span></Pick>
-          <Pick v-if="dueDay" label="Due date" :now="DAY.format(new Date(dueDay))" :options="[]">Due {{ DAY.format(new Date(dueDay)) }}
+        <dt>Project</dt>
+        <dd>
+          <Pick plain label="Project" :now="project?.data.name" :options="projectOptions" @pick="setProject"><i v-if="project" class="dot square" :style="{ background: spot(project.data.name) }"></i><span class="cut">{{ project?.data.name ?? 'None' }}</span></Pick>
+          <template v-if="milestones.length"><span class="muted" aria-hidden="true">·</span>
+            <Pick plain class="milestone" label="Milestone" :now="milestone?.name" :options="milestoneOptions" @pick="change({ milestone: $event })"><Icon name="flag" :size="16" /><span class="cut">{{ milestone ? `${milestone.name}${milestone.due ? `, ${daysWords(milestone.starts, milestone.due, true)}` : ''}` : 'No milestone' }}</span></Pick>
+          </template>
+        </dd>
+        <template v-if="cycles.length"><dt>Week</dt><dd><Pick plain label="Week" :now="cycle && weekWords(cycle, true)" :options="cycleOptions" @pick="change({ cycle: $event })">{{ cycle ? weekWords(cycle, true) : 'None' }}</Pick></dd></template>
+        <dt>Priority</dt><dd><Pick plain label="Priority" :now="task.data.priority" :options="priorities" @pick="change({ priority: $event })"><Priority :priority="task.data.priority" aria-hidden="true" />{{ task.data.priority ?? 'None' }}</Pick></dd>
+        <template v-if="canGive || who">
+          <dt>{{ who === 'you' ? 'Who' : 'Agent' }}</dt>
+          <dd>
+            <Pick v-if="canGive" plain label="Who does it" :now="nameOf(who)" :options="people" @pick="give"><span v-if="who" class="face" :class="{ me: who === 'you' }" :style="who === 'you' ? {} : { background: colour(who) }"></span><span class="cut">{{ nameOf(who) }}</span></Pick>
+            <span v-else-if="who" class="still"><span class="face" :class="{ me: who === 'you' }" :style="who === 'you' ? {} : { background: colour(who) }"></span><span class="cut">{{ nameOf(who) }}</span></span>
+            <small v-if="heard" class="muted">{{ heard }}</small>
+          </dd>
+        </template>
+        <template v-if="dueDay">
+          <dt>Due</dt>
+          <dd><Pick plain label="Due date" :now="dayWords(dueDay)" :options="[]">{{ weekdayWords(dueDay) }}
             <template #more="{ close }"><label class="date">Due date<input type="date" max="2999-12-31" :value="dueDay" @change="setDue($event)" /></label><button type="button" @click="change({ due: undefined }); close()">No due date</button></template>
-          </Pick>
-          <Pick label="Add a label or a date" small :options="labelOptions.filter((o) => !o.on)" @pick="toggleLabel">＋
+          </Pick></dd>
+        </template>
+        <dt>Labels</dt>
+        <dd class="wrap">
+          <Pick v-for="l in labelOptions.filter((o) => o.on)" :key="l.value" label="Label" :now="l.name" :options="labelOptions" @pick="toggleLabel"><i class="dot" :style="{ background: l.dot }"></i><span class="cut">{{ l.name }}</span></Pick>
+          <Pick label="Add a label or a date" :plain="!task.data.labels?.length" :small="!!task.data.labels?.length" :options="labelOptions.filter((o) => !o.on)" @pick="toggleLabel">{{ task.data.labels?.length ? '＋' : 'None' }}
             <template v-if="!dueDay" #more="{ close }"><label class="date">Due date<input type="date" max="2999-12-31" @change="setDue($event) && close()" /></label></template>
           </Pick>
         </dd>
-        <template v-if="link && !reviewable"><dt>Result</dt><dd><a class="result-link" :href="link" target="_blank" rel="noopener"><b>{{ linkLabel(link) }}</b><span class="open">{{ isGitHub(link) ? 'Open with GitHub' : 'Open' }}</span></a></dd></template>
+        <template v-if="link && !reviewable && !pulls.includes(link)"><dt>Result</dt><dd><a class="result-link" :href="link" target="_blank" rel="noopener"><b>{{ linkLabel(link) }}</b><span class="open">{{ isGitHub(link) ? 'Open with GitHub' : 'Open' }}</span></a></dd></template>
       </dl>
     </header>
     <div class="scroll">
     <section v-if="task.data.description" class="about" aria-label="Description"><Markdown :text="task.data.description" /></section>
-    <section v-if="linked.length || pulls.length" class="links" aria-label="Linked">
-      <button v-for="l in linked" :key="l.how + l.task.key" type="button" @click="emit('open', l.task.key)"><small>{{ l.how }}</small><i class="dot" :style="{ background: l.dot }"></i><span class="num muted">{{ taskNumber(l.task.data.number, board.prefix.value) }}</span><span class="title">{{ l.task.data.name }}</span></button>
-      <a v-for="url in pulls" :key="url" :href="url" target="_blank" rel="noopener noreferrer"><small>Pull request</small><i class="dot"></i><span class="num muted">{{ linkLabel(url) }}</span><span class="title">{{ isGitHub(url) ? 'Open on GitHub' : 'Open' }}</span></a>
-    </section>
+    <div class="parts">
+      <WaitsFor :board="board" :task="task" @open="emit('open', $event)" @answer="look" />
+      <section v-if="pulls.length" aria-label="Pull requests">
+        <h3>Pull requests</h3>
+        <div class="links"><a v-for="url in pulls" :key="url" :href="url" target="_blank" rel="noopener noreferrer"><Icon name="pull" /><span class="grow cut">{{ linkLabel(url) }}</span><small>{{ isGitHub(url) ? 'Open on GitHub' : 'Open' }}</small></a></div>
+      </section>
+      <section v-if="linked.length" aria-label="Linked">
+        <h3>Linked</h3>
+        <div class="links"><button v-for="l in linked" :key="l.how + l.task.key" type="button" @click="emit('open', l.task.key)"><i class="dot" :style="{ background: l.dot }"></i><span class="muted">{{ taskNumber(l.task.data.number, board.prefix.value) }}</span><span class="grow cut">{{ l.task.data.name }}</span><small>{{ l.how }}</small></button></div>
+      </section>
+      <button v-if="stand === 'Backlog' && !task.data.onHold" class="quiet" type="button" @click="hold(true)"><Icon name="moon" :size="16" />Put on hold, so no agent picks it up</button>
+    </div>
     <nav class="tabs-row" aria-label="Card">
       <button type="button" :aria-pressed="tab === 'activity'" @click="tab = 'activity'">Activity</button>
       <button v-if="line" type="button" :aria-pressed="tab === 'how'" @click="tab = 'how'">How it is done</button>
@@ -308,6 +369,10 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
 .sheet { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(680px, calc(100vw - 96px)); display: flex; flex-direction: column;
   background: var(--card); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgb(23 16 47 / 0.28); overflow: clip; }
 @media (max-width: 1500px) { .sheet { width: min(600px, calc(100vw - 96px)); } }
+.sheet.full { width: calc(100vw - 248px); }
+@media (max-width: 1500px) { .sheet.full { width: calc(100vw - 220px); } }
+@media (max-width: 1000px) { .sheet.full { width: calc(100vw - 64px); } }
+.sheet.full .scroll > *, .sheet.full .head, .sheet.full .say form { width: 100%; max-width: 880px; margin-inline: auto; box-sizing: border-box; }
 .sheet:focus { outline: 0; }
 .crumbs { flex: none; display: flex; gap: 8px; align-items: center; height: 72px; padding: 0 20px 0 28px; border-bottom: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 13.5px; line-height: 20px; }
 .crumbs button { height: 36px; border: 0; border-radius: 10px; background: none; color: var(--muted); font-weight: 600; cursor: pointer; }
@@ -324,18 +389,26 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
 .ways button:hover { background: var(--tint); }
 .ways .number { color: var(--muted); font-size: 13.5px; font-weight: 400; white-space: nowrap; }
 .ways svg:last-child { flex: none; color: var(--muted); }
-.waits i { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--amber-soft); color: var(--amber); font-size: 12px; font-weight: 600; font-style: normal; }
-.waits i.result { background: var(--violet-soft); color: var(--violet); }
+.waits { display: grid; gap: 8px; }
+.waits > div { display: flex; gap: 14px; align-items: center; padding: 14px 12px 14px 18px; border-radius: 12px; background: var(--amber-soft); color: var(--amber); line-height: 22px; overflow-wrap: anywhere; }
+.waits b { display: block; font-weight: 600; }
+.waits svg { flex: none; }
+.waits button { flex: none; height: 40px; }
+.hold { display: flex; gap: 14px; align-items: center; margin: 0; padding: 10px 12px 10px 18px; border-radius: 12px; background: var(--soft); }
+.hold svg { flex: none; color: var(--muted); }
 .status { margin: 0; min-width: 0; background: var(--soft); border: 0; padding: 3px; border-radius: 12px; }
-.status button { font-size: 13.5px; height: 28px; gap: 7px; justify-content: center; }
-.status i { width: 7px; height: 7px; border-radius: 50%; opacity: 0.45; }
-.status [aria-pressed='true'] i { opacity: 1; }
+.status button, .status span { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; font-size: 15px; white-space: nowrap; color: var(--muted); }
+.status [aria-pressed='true'] { color: var(--fg); }
+.status span { cursor: default; }
 h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balance; overflow-wrap: anywhere; }
-.props { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px 10px; margin: 4px 0 0; font-size: 13.5px; align-items: center; }
+.props { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 8px; margin: 4px 0 0; font-size: 15px; align-items: center; }
+.props dt, .props dd { min-height: 32px; }
+.props dt { display: flex; align-items: center; }
+.props .status-row { margin-bottom: 6px; }
 .props dt { color: var(--muted); }
 .props dd { margin: 0; display: flex; gap: 6px; align-items: center; min-width: 0; }
 .props .wrap { flex-wrap: wrap; }
-.props .face { width: 18px; height: 18px; }
+.props .face { width: 20px; height: 20px; }
 .line-chip { display: inline-flex; gap: 5px; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--sky-soft); color: var(--sky); font-size: 13.5px; font-weight: 500; text-decoration: none; }
 .ref { display: inline-flex; gap: 5px; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--soft); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
 .ref span { color: var(--muted); }
@@ -350,11 +423,18 @@ h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balan
 .date { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 12px; font-size: 13.5px; }
 .date input { border: 1px solid var(--line); border-radius: 9px; background: none; padding: 4px 8px; }
 .about { padding: 4px 28px 20px; font-size: 15px; line-height: 1.6; }
-.links { margin: 0 28px 14px; border: 1px solid #efedf3; border-radius: 16px; overflow: hidden; }
-.links > * { display: grid; grid-template-columns: 84px 8px auto minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; box-sizing: border-box; padding: 10px 14px; border: 0; background: none; color: inherit; font-size: 13.5px; text-align: left; text-decoration: none; cursor: pointer; }
-.links > :hover { background: #fbfafd; }
-.links small { color: var(--muted); font-size: 13.5px; }
-.links .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 0 28px 28px; }
+.parts h3 { margin: 0 0 14px; font: 600 18px/26px var(--sans); letter-spacing: -0.012em; }
+.links { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.links > * { display: flex; gap: 14px; align-items: center; width: 100%; box-sizing: border-box; min-height: 52px; padding: 10px 16px; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
+.links > * + * { border-top: 1px solid var(--line); }
+.links > :hover { background: var(--tint); }
+.links small { flex: none; color: var(--muted); font-size: 13.5px; font-weight: 400; }
+.links .muted { font-weight: 400; white-space: nowrap; }
+.links svg { flex: none; }
+.dot.square { border-radius: 3px; }
+.quiet { justify-self: start; display: inline-flex; gap: 8px; align-items: center; min-height: 36px; margin: -8px 0 0 -10px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.quiet:hover { background: var(--tint); color: var(--fg); }
 .context { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13.5px; }
 .from-line { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
 .odd { display: flex; gap: 6px; align-items: center; margin: -2px 0 8px; font-size: 13.5px; font-weight: 500; color: var(--amber); }
@@ -371,8 +451,6 @@ h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balan
 .entry { display: flex; gap: 10px; align-items: flex-start; }
 .face.small { width: 20px; height: 20px; }
 .entry .face { width: 26px; height: 26px; }
-.face.me { background: #d9d3f2; color: var(--primary); font-size: 13.5px; font-weight: 600; }
-.face.me::before, .face.me::after { display: none; }
 .time { color: var(--muted); font-size: 13.5px; }
 .meta { display: flex; gap: 6px; align-items: center; font-size: 13.5px; margin-bottom: 8px; }
 .meta b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
@@ -390,26 +468,29 @@ h2 { font: 600 24px/32px var(--sans); letter-spacing: -0.022em; text-wrap: balan
 }
 @media (max-width: 760px) {
   /* On a phone the whole card scrolls as one page, the review last, so the activity is not squeezed. */
-  .sheet { inset: 0; width: auto; border-radius: 0; top: 0; padding-top: env(safe-area-inset-top); z-index: 40; display: block; overflow-y: auto; }
+  .sheet, .sheet.full { inset: 0; width: auto; border-radius: 0; top: 0; padding-top: env(safe-area-inset-top); z-index: 40; display: block; overflow-y: auto; }
   .scroll { overflow: visible; }
   .crumbs { position: sticky; z-index: 3; top: calc(-1 * env(safe-area-inset-top)); height: 60px; padding: 0 8px 0 16px; }
   .whole-one { padding: 20px 16px calc(env(safe-area-inset-bottom) + 40px); }
-  .wide { display: none; }
-  .details { grid-column: 1 / -1; }
+  .whole.wide-only { display: none; }
   .still { height: 36px; font-size: 13.5px; }
   .about { padding: 4px 18px 18px; }
-  .links { margin: 0 18px 12px; }
-  .links > * { grid-template-columns: 74px 8px auto minmax(0, 1fr); padding: 12px; }
+  .parts { padding: 0 18px 24px; }
+  .props dt, .props dd { min-height: 40px; }
+  .props dt { align-self: start; }
+  .milestone { flex-basis: 100%; }
+  .props dd { flex-wrap: wrap; row-gap: 0; }
+  .props dd > .muted[aria-hidden] { display: none; }
   .dock { padding-bottom: calc(env(safe-area-inset-bottom) + 24px); }
   .head, .body, .dock { padding-left: 18px; padding-right: 18px; }
   .tabs-row { padding: 0 18px; }
   /* The comment stays at hand while the card scrolls. A field with smaller text makes a phone zoom in. */
   .dock.say { position: sticky; z-index: 2; bottom: 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 16px); background: rgb(252 251 254 / 0.94); }
   .say textarea { font-size: 16px; }
-  /* The three states fill the row, each wide enough for a thumb. */
-  .status-label { display: none; }
+  /* The five steps fill the row, each wide enough for a thumb. */
+  .props .status-label { display: none; }
   .status-row { grid-column: 1 / -1; }
   .status { flex: 1; }
-  .status button { flex: 1; height: 44px; font-size: 15px; }
+  .status button, .status span { flex: 1 1 auto; height: 44px; padding: 0 4px; font-size: 13.5px; }
 }
 </style>

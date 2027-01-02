@@ -4,11 +4,11 @@
 import Icon, { type IconName } from './Icon.vue'
 import { useMenu } from './menu'
 
-export interface Choice { name: string, value: string, note?: string, side?: string | number }
+export interface Choice { name: string, value: string, note?: string, side?: string | number, icon?: IconName }
 export interface Part { id: string, name?: string, on: string, choices: Choice[] }
 
-/** `now` is what the button shows. `label` says to a screen reader what it changes. */
-defineProps<{ label: string, now: string, icon?: IconName, parts: Part[], left?: boolean, picked?: boolean }>()
+/** `now` is what the button shows, after `lead` when it needs a word before it. `label` says to a screen reader what it changes. */
+defineProps<{ label: string, lead?: string, now: string, icon?: IconName, parts: Part[], left?: boolean, picked?: boolean }>()
 const emit = defineEmits<{ pick: [part: string, value: string] }>()
 const { open, root, close, toggle, keys } = useMenu()
 const pick = (part: string, value: string) => { close(); emit('pick', part, value) }
@@ -17,7 +17,7 @@ const pick = (part: string, value: string) => { close(); emit('pick', part, valu
 <template>
   <span ref="root" class="choose" @keydown="keys">
     <button type="button" class="now" :class="{ picked }" aria-haspopup="menu" :aria-expanded="open" :aria-label="`${label}: ${now}`" @click="toggle">
-      <Icon v-if="icon" :name="icon" :size="16" /><span class="grow cut">{{ now }}</span><Icon name="down" :size="15" />
+      <Icon v-if="icon" :name="icon" :size="16" /><span v-if="lead" class="lead">{{ lead }}</span><span class="grow cut">{{ now }}</span><Icon name="down" :size="15" />
     </button>
     <!-- Takes a tap beside the choices on a phone, so that it only closes them. -->
     <span v-if="open" class="veil" aria-hidden="true" @click="close"></span>
@@ -25,9 +25,10 @@ const pick = (part: string, value: string) => { close(); emit('pick', part, valu
       <span v-for="p in parts" :key="p.id" class="part" role="group" :aria-label="p.name">
         <span v-if="p.name" class="label" aria-hidden="true">{{ p.name }}</span>
         <button v-for="c in p.choices" :key="c.value" type="button" role="menuitemradio" :aria-checked="c.value === p.on" @click="pick(p.id, c.value)">
-          <span class="grow">{{ c.name }}<small v-if="c.note">{{ c.note }}</small></span><small v-if="c.side !== undefined">{{ c.side }}</small><Icon v-if="c.value === p.on" name="check" />
+          <Icon v-if="c.icon" :name="c.icon" /><span class="grow">{{ c.name }}<small v-if="c.note">{{ c.note }}</small></span><small v-if="c.side !== undefined">{{ c.side }}</small><Icon v-if="c.value === p.on" name="check" />
         </button>
       </span>
+      <slot :close="close" />
     </span>
   </span>
 </template>
@@ -38,6 +39,7 @@ const pick = (part: string, value: string) => { close(); emit('pick', part, valu
 .now:hover { background: var(--wash); }
 .now[aria-expanded='true'], .picked { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
 .now svg { flex: none; }
+.lead { color: var(--muted); font-weight: 400; }
 .menu { min-width: 0; width: 300px; padding: 8px; }
 .menu .part { display: block; }
 .menu .part + .part { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--line); }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { weekOf } from './weeks'
 
 const errors: string[] = []
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', (error) => errors.push(error.message)) })
@@ -20,7 +21,7 @@ const fits = async (page: Page) => expect(await page.evaluate(() => document.doc
 test.describe('the task list', () => {
   test('groups tasks by status, the most urgent first, and leaves dropped ones out', async ({ page }) => {
     await page.goto('/?board=sorted#/tasks')
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['To review', 'Working', 'To do', 'Done'])
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['In review', 'Working', 'To do', 'Done'])
     await expect(names(page)).toHaveText([
       'Rounding is off by a cent on some invoices', 'Rewrite the delivery page',
       'Send a reminder when an invoice is a week late', 'Show totals per customer',
@@ -101,26 +102,29 @@ test.describe('the task list', () => {
     await page.getByRole('button', { name: 'Filter' }).tap()
     await expect(filter(page)).toBeFocused()
     await filter(page).getByRole('button', { name: 'High', exact: true }).tap()
-    await filter(page).getByRole('button', { name: 'Cycle 13', exact: true }).tap()
+    await filter(page).getByRole('button', { name: weekOf(13), exact: true }).tap()
     await filter(page).getByRole('button', { name: 'Show 4 tasks' }).tap()
     await expect(filter(page)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /^Remove / })).toHaveText([/Priority\s*High/, /Cycle\s*Cycle 13/])
+    await expect(page.getByRole('button', { name: /^Remove / })).toHaveText([/Priority\s*High/, new RegExp(`Week\\s*${weekOf(13)}`)])
     await expect(names(page)).toHaveCount(4)
     await fits(page)
 
     await page.getByRole('link', { name: 'Board' }).tap()
-    await expect(page.locator('.pills').getByRole('button', { name: /^To do/ })).toHaveText(/2/)
+    const open = () => page.locator('.four').evaluateAll((all) => all.map((four) => four.querySelector('b')!.textContent))
+    expect(await open()).toEqual(['1', '1'])
     await page.getByRole('button', { name: 'Remove Priority High' }).tap()
-    await page.getByRole('button', { name: 'Remove Cycle Cycle 13' }).tap()
-    await expect(page.locator('.pills').getByRole('button', { name: /^To do/ })).toHaveText(/4/)
+    await page.getByRole('button', { name: `Remove Week ${weekOf(13)}` }).tap()
+    await page.getByRole('button', { name: /^Week:/ }).tap()
+    await page.getByRole('menuitemradio', { name: 'All weeks' }).tap()
+    await expect.poll(open).toEqual(['1', '2', '1'])
   })
 
-  test('shows the cycles around today first, and all of them after More', async ({ page }) => {
+  test('shows the weeks around today first, and all of them after More', async ({ page }) => {
     await page.goto('/?board=sorted#/tasks')
     await page.getByRole('button', { name: 'Filter' }).tap()
-    const cycles = filter(page).getByRole('group', { name: 'Cycle' })
-    await expect(cycles.getByRole('button')).toHaveText(['Cycle 11', 'Cycle 12', 'Cycle 13', 'Cycle 14', 'Cycle 15', 'More'])
-    await cycles.getByRole('button', { name: 'Show every cycle' }).tap()
+    const cycles = filter(page).getByRole('group', { name: 'Week' })
+    await expect(cycles.getByRole('button')).toHaveText([...[11, 12, 13, 14, 15].map((n) => weekOf(n)), 'More'])
+    await cycles.getByRole('button', { name: 'Show every week' }).tap()
     await expect(cycles.getByRole('button')).toHaveCount(30)
     // Everything still fits: the values scroll, and the button that closes the sheet stays on the screen.
     await expect(filter(page).getByRole('button', { name: 'Show 9 tasks' })).toBeInViewport({ ratio: 1 })
@@ -169,8 +173,8 @@ test.describe('the task list', () => {
       await page.goto('/?board=sorted#/board')
       await page.getByRole('button', { name: /^Filter/ }).click()
       await filter(page).getByRole('button', { name: 'Urgent' }).click()
-      await filter(page).getByRole('button', { name: 'Show every cycle' }).click()
-      await expect(filter(page).getByRole('button', { name: 'Cycle 30' })).toBeVisible()
+      await filter(page).getByRole('button', { name: 'Show every week' }).click()
+      await expect(filter(page).getByRole('button', { name: weekOf(30) })).toBeVisible()
     })
 
     for (const width of [770, 820, 1010, 1110, 1290, 1310, 1440, 1510]) {
@@ -209,7 +213,7 @@ const EXPORT = 'Export invoices for the accountant'
 const RETURNS = 'Explain returns in one paragraph'
 
 test.describe('several tasks at once', () => {
-  test('moves them to another cycle, and takes it back', async ({ page }) => {
+  test('moves them to another week, and takes it back', async ({ page }) => {
     await page.goto('/?board=sorted#/tasks')
     const before = await held(page, EXPORT)
     await page.getByRole('button', { name: 'Select', exact: true }).tap()
@@ -221,11 +225,11 @@ test.describe('several tasks at once', () => {
     await expect(bar(page).locator('b')).toHaveText(/^2/)
     await fits(page)
 
-    await bar(page).getByRole('button', { name: 'Cycle' }).tap()
-    await expect(bar(page).getByRole('button', { name: 'Cycle 13' })).toHaveText(/now/)
-    await bar(page).getByRole('button', { name: 'Cycle 15' }).tap()
+    await bar(page).getByRole('button', { name: 'Week' }).tap()
+    await expect(bar(page).getByRole('button', { name: weekOf(13) })).toHaveText(/now/)
+    await bar(page).getByRole('button', { name: weekOf(15) }).tap()
     await expect(bar(page)).toHaveCount(0)
-    await expect(page.getByText('2 tasks moved to Cycle 15')).toBeVisible()
+    await expect(page.getByText(`2 tasks moved to ${weekOf(15)}`)).toBeVisible()
     expect((await held(page, EXPORT)).cycle).toBe('https://pod.example/Cycle/15')
     expect((await held(page, RETURNS)).cycle).toBe('https://pod.example/Cycle/15')
 
@@ -310,13 +314,13 @@ test('fits a name of a hundred letters without a space, in the filter and on the
     const dateCreated = new Date().toISOString()
     const project = board.Project!.insert({ name, from: 'you', stage: 'Building', dateCreated }).key
     const label = board.Label!.insert({ name, dateCreated }).key
-    board.Task!.insert({ name, status: 'Open', from: 'you', for: name, project, labels: [label], dateCreated })
+    board.Task!.insert({ name, status: 'Open', from: 'you', for: name, project, labels: [label], cycle: 'https://pod.example/Cycle/13', dateCreated })
   }, long)
   for (const width of [390, 820, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     for (const view of ['board', 'tasks']) {
       await page.evaluate((hash) => { location.hash = hash }, `#/${view}`)
-      if (width === 390 && view === 'board') await page.getByRole('button', { name: /^To do/ }).click()
+      if (width === 390 && view === 'board') await page.getByRole('group', { name: `${long}, by status` }).getByRole('button', { name: /To do$/ }).click()
       await expect(page.getByText(long).filter({ visible: true }).first()).toBeVisible()
       await fits(page)
     }

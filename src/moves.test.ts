@@ -22,9 +22,18 @@ describe('moving a task', () => {
     expect(Object.keys(change)).not.toContain('claimedBy')
   })
 
-  test('goes to the three columns a person fills, never to an ask or a review', () => {
-    expect(MOVES.map((move) => move.label)).toEqual(['To do', 'Working', 'Done'])
-    expect(['Open', 'Working', 'Done'].every(canMoveTo)).toBe(true)
+  test('to Backlog keeps it for later, and out of it takes away that it waits there', () => {
+    const later = moved('Backlog', now)
+    expect(later).toEqual({ status: 'Open', readiness: 'Backlog', dateModified, claimedBy: undefined })
+    const held = { name: 'A', status: 'Open', from: 'you', dateCreated: dateModified, readiness: 'Backlog', onHold: true } as const
+    for (const to of ['Open', 'Working', 'Done'] as const) expect(Object.entries(moved(to, now, held)).filter(([, value]) => value === undefined).map(([name]) => name)).toEqual(expect.arrayContaining(['readiness', 'onHold']))
+    // What an agent said about it stays when it was not kept for later.
+    expect(moved('Open', now, { ...held, readiness: 'Waiting', onHold: undefined })).not.toHaveProperty('readiness')
+  })
+
+  test('goes to the columns a person fills, never to an ask or a review', () => {
+    expect(MOVES.map((move) => move.label)).toEqual(['Backlog', 'To do', 'Working', 'Done'])
+    expect(['Backlog', 'Open', 'Working', 'Done'].every(canMoveTo)).toBe(true)
     expect(['Waiting on you', 'Review'].some(canMoveTo)).toBe(false)
   })
 })

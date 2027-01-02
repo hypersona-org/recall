@@ -8,6 +8,8 @@ export type Change =
   | { what: 'status', to: MoveTo, name: string }
   | { what: 'priority', to: TaskPriority }
   | { what: 'label' | 'cycle' | 'project', to: string, name: string }
+  /** Plans tasks of the backlog for a week. */
+  | { what: 'week', to: string, name: string }
   /** Without `to`, any agent may take the tasks. */
   | { what: 'give', to?: string }
 
@@ -19,10 +21,13 @@ export interface Step { key: string, patch: Patch, before: Patch }
 function patchFor(task: Task, column: string, change: Change, now: Date): Patch | 'waits' | undefined {
   const dateModified = now.toISOString()
   switch (change.what) {
+    case 'week':
+      // A task that is planned is no idea for later any more.
+      return { cycle: change.to, dateModified, ...(task.readiness === 'Backlog' ? { readiness: undefined } : {}) }
     case 'status':
       if (column === change.to) return undefined
       // An ask or a result waits for its own answer, as in the open card.
-      return canMoveTo(column) ? moved(change.to, now) : 'waits'
+      return canMoveTo(column) ? moved(change.to, now, task) : 'waits'
     case 'label':
       return task.labels?.includes(change.to) ? undefined : { labels: [...(task.labels ?? []), change.to], dateModified }
     case 'give':
@@ -62,6 +67,7 @@ function said(change: Change, some: string): string {
   switch (change.what) {
     case 'priority': return `${some} set to ${change.to}`
     case 'label': return `${change.name} added to ${some}`
+    case 'week': return `${some} planned for ${change.name}`
     case 'give': return `${some} given to ${change.to ?? 'any agent'}`
     default: return `${some} moved to ${change.name}`
   }

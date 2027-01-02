@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Kept } from './find'
 import {
-  ORDERS, answerKindOf, byDay, closedSince, dayIn, priorityOf, checksInWords, checksOf, everyItem, holdsInWords, madeBy, pressing, questionItems, resultItems, runsOn, shelvesOf, shortDay, tryInWords, untilDay, waitingInWords,
+  ORDERS, answerKindOf, askedBy, byDay, closedSince, dayIn, priorityOf, checksInWords, checksOf, everyItem, holdsInWords, madeBy, pressing, questionItems, resultItems, runsOn, shelvesOf, shortDay, tryInWords, untilDay, waitingInWords,
   type Group, type Item, type Order,
 } from './foryou'
 import type { Ask } from './kinds/ask'
@@ -88,6 +88,7 @@ describe('the order and the groups of the questions', () => {
     const now = new Date('2026-12-31T12:00')
     expect(['2026-12-31', '2027-01-01', '2027-01-04'].map((one) => shortDay(one, now))).toEqual(['Today', 'Tomorrow', 'Mon 4 Jan'])
     expect(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-04'].map((one) => byDay(one, now))).toEqual(['late', 'by today', 'by tomorrow', 'by Mon 4 Jan'])
+    expect([askedBy('May it go?', 'by Monday'), askedBy('Read the words.', 'By Monday')]).toEqual(['May it go? By Monday', 'Read the words, by Monday'])
     expect(['2026-12-30', '2026-12-31', '2027-01-04'].map((one) => untilDay(one, now))).toEqual(['Late, was needed by Wednesday 30 December', 'By today', 'By Monday 4 January'])
     expect(['2026-12-30', '2027-01-04', '2027-01-05'].map((one) => pressing(one, now))).toEqual([true, true, false])
     expect(['2027-01-05', '2027-01-06'].map((one) => pressing(one, new Date('2027-01-04T08:00')))).toEqual([true, false])

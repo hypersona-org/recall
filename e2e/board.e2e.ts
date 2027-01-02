@@ -11,12 +11,37 @@ const stored = (page: Page, name: string) => page.evaluate((wanted) => {
 }, name)
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name })
 
-test.describe('moving a task without dragging', () => {
-  test('the open card moves it to Working and Done, and back to anyone', async ({ page }) => {
+/** The four counts of a row on a phone. */
+const counts = (page: Page, row: string) => page.getByRole('group', { name: `${row}, by status` })
+const row = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
+const cell = (page: Page, name: string, status: string) => row(page, name).getByRole('group', { name: status, exact: true })
+const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+/** The board with projects, milestones, areas and weeks is made for this moment. */
+const openRows = async (page: Page, hash = '#/board') => {
+  await page.clock.setFixedTime(new Date('2027-01-07T10:00:00Z'))
+  await page.goto(`/?board=rows${hash}`)
+}
+
+test.describe('on a phone', () => {
+  test('each project has its counts, and a press on one shows those tasks', async ({ page }) => {
+    await openRows(page)
+    await expect(counts(page, 'Shop opens').getByRole('button')).toHaveText([/^4\s*To do$/, /^3\s*Working$/, /^1\s*In review$/, /^3\s*Done$/])
+    await expect(page.locator('.tcard')).toHaveCount(0)
+    for (const button of await counts(page, 'Shop opens').getByRole('button').all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await counts(page, 'Shop opens').getByRole('button', { name: /Working$/ }).tap()
+    await expect(page.locator('.tcard .name')).toHaveCount(3)
+    await expect(page.locator('.tcard').first()).toContainText(/HYP-5.*Mail everyone on the list.*Question 41 to you/s)
+    await fits(page)
+    await counts(page, 'Shop opens').getByRole('button', { name: /Working$/ }).tap()
+    await expect(page.locator('.tcard')).toHaveCount(0)
+    // An area is one line until it is opened.
+    await page.getByRole('button', { name: /^Server\s*2 open, 1 done/ }).tap()
+    await expect(counts(page, 'Server')).toBeVisible()
+  })
+
+  test('the open card moves it to Working and Done, to Backlog and back to anyone', async ({ page }) => {
     await page.goto('/?board=busy#/board')
-    // A phone shows one column, first the one that needs the person.
-    await expect(page.getByRole('button', { name: /^To review/ })).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('button', { name: /^To do/ }).tap()
+    await counts(page, 'Garden planner app').getByRole('button', { name: /To do$/ }).tap()
     await page.getByRole('button', { name: 'Order the seed catalogue' }).tap()
     const status = sheet(page, 'Order the seed catalogue').getByRole('group', { name: 'Status' })
     await expect(status.getByRole('button', { name: 'To do' })).toHaveAttribute('aria-pressed', 'true')
@@ -29,15 +54,22 @@ test.describe('moving a task without dragging', () => {
     await status.getByRole('button', { name: 'Done' }).tap()
     expect(await stored(page, 'Order the seed catalogue')).toMatchObject({ status: 'Done', claimedBy: 'you' })
 
+    await status.getByRole('button', { name: 'Backlog' }).tap()
+    expect(await stored(page, 'Order the seed catalogue')).toMatchObject({ status: 'Open', readiness: 'Backlog' })
+    await sheet(page, 'Order the seed catalogue').getByRole('button', { name: /^Put on hold/ }).tap()
+    expect(await stored(page, 'Order the seed catalogue')).toMatchObject({ onHold: true, readiness: 'Backlog' })
+    await sheet(page, 'Order the seed catalogue').getByRole('button', { name: 'Take off hold' }).tap()
+    expect(await stored(page, 'Order the seed catalogue')).not.toHaveProperty('onHold')
+
     await status.getByRole('button', { name: 'To do' }).tap()
     const open = await stored(page, 'Order the seed catalogue')
     expect(open).toMatchObject({ status: 'Open' })
-    expect(open).not.toHaveProperty('claimedBy')
+    for (const field of ['claimedBy', 'readiness', 'onHold']) expect(open).not.toHaveProperty(field)
   })
 
   test('pressing the status it has leaves the agent that works on it', async ({ page }) => {
     await page.goto('/?board=busy#/board')
-    await page.getByRole('button', { name: /^Working/ }).tap()
+    await counts(page, 'No project').getByRole('button', { name: /Working$/ }).tap()
     await page.getByRole('button', { name: 'Compare three quotes' }).tap()
     const before = await stored(page, 'Compare three quotes')
     await sheet(page, 'Compare three quotes').getByRole('button', { name: 'Working' }).tap()
@@ -47,91 +79,165 @@ test.describe('moving a task without dragging', () => {
 
   test('a result to review has no status to press', async ({ page }) => {
     await page.goto('/?board=busy#/board')
-    await page.getByRole('button', { name: /^To review/ }).tap()
+    await counts(page, 'No project').getByRole('button', { name: /In review$/ }).tap()
     await page.getByRole('button', { name: 'Add frost dates' }).tap()
     await expect(sheet(page, 'Add frost dates')).toBeVisible()
-    await expect(page.getByRole('group', { name: 'Status' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Status', exact: true })).toHaveCount(0)
+  })
+})
+
+test.describe('on a desktop', () => {
+  test.use({ viewport: { width: 1440, height: 960 }, isMobile: false, hasTouch: false })
+
+  test('a row for each project says when it ends and what comes next, and the areas come after', async ({ page }) => {
+    await openRows(page)
+    await expect(page.locator('.heads h2')).toHaveText([/^To do\s*7$/, /^Working\s*5$/, /^In review\s*1$/, /^Done\s*5$/])
+    await expect(page.locator('.nm a')).toHaveText(['Invoices without typing', 'Shop opens', 'Server'])
+    await expect(row(page, 'Shop opens').locator('header')).toContainText(/1 to 5 Feb.*Ready to show on 15 Jan/s)
+    // What waits for the person stands first, and what it waits for is on the card.
+    await expect(cell(page, 'Shop opens', 'To do').locator('.tcard').first()).toContainText('Question 42 to you')
+    await expect(cell(page, 'Invoices without typing', 'Working').locator('.tcard')).toContainText('Late, it was due 5 January')
+    await cell(page, 'Shop opens', 'To do').getByRole('button', { name: '2 more' }).click()
+    await expect(cell(page, 'Shop opens', 'To do').locator('.tcard')).toHaveCount(4)
+    // The area is one line, with its counts.
+    await expect(row(page, 'Server').locator('.tcard')).toHaveCount(0)
+    await row(page, 'Server').getByRole('button', { name: /Server/ }).click()
+    await expect(row(page, 'Server').locator('.tcard')).toHaveCount(2)
   })
 
-  test.describe('on a desktop', () => {
-    test.use({ viewport: { width: 1440, height: 960 }, isMobile: false, hasTouch: false })
+  test('the rows are what the person picked, also when Recall is opened again', async ({ page }) => {
+    await openRows(page)
+    const pick = async (name: RegExp) => { await page.getByRole('button', { name: /^Rows:/ }).click(); await page.getByRole('menuitemradio', { name }).click() }
+    await pick(/^Agent/)
+    await expect(page.locator('.nm')).toHaveText([/You$/, 'claude-code', 'codex', 'night-shift', 'Nobody yet'])
+    await page.reload()
+    await expect(page.locator('.nm').nth(1)).toHaveText('claude-code')
+    await pick(/^Priority/)
+    await expect(page.locator('.nm').first()).toHaveText('Urgent')
+    await pick(/^No rows/)
+    await expect(page.locator('.nm')).toHaveCount(0)
+    await expect(page.locator('.tcard')).toHaveCount(13)
+    await pick(/^Project/)
+    await page.getByRole('button', { name: /^Rows:/ }).click()
+    await page.getByRole('menu').getByText('Fold all rows to one line').click()
+    await expect(page.locator('.tcard')).toHaveCount(0)
+    await fits(page)
+  })
 
-    test('a card says what it is about, and what nobody can take yet stands last', async ({ page }) => {
-      await page.goto('/?board=results#/board')
-      const column = (name: string) => page.getByRole('region', { name, exact: true })
-      await expect(page.locator('.col h2')).toHaveText(['To do', 'Working', 'Waiting on you', 'To review', 'Done'])
-      await expect(column('To do').getByText('1 not ready')).toBeVisible()
-      await expect(column('To do').locator('.name')).toHaveText([
-        'Checkout button hides behind the keyboard', 'Pay the hosting bill', 'Explain returns in one paragraph', 'Read the pricing page', 'Send the totals to the bookkeeper',
-      ])
-      await expect(column('To do').locator('.tcard').last()).toContainText('Not ready')
-      const card = column('Waiting on you').locator('.tcard').first()
-      await expect(card).toContainText(/HYP-214.*Send a reminder.*Invoices app.*Late invoices: may the reminder go out after seven days\?/s)
-      await expect(card.getByRole('img', { name: '2 comments' })).toBeVisible()
-      await expect(card.getByRole('img', { name: 'claude-code' })).toBeVisible()
-      // A question about no task opens where it is answered.
-      await column('Waiting on you').getByRole('link', { name: /May the shop name two example customers/ }).click()
-      await expect(page.getByRole('heading', { level: 1, name: 'May the shop name two example customers?' })).toBeVisible()
-    })
+  test('the week and the four parts narrow it down', async ({ page }) => {
+    await openRows(page)
+    await page.getByRole('button', { name: /^Waits for you/ }).click()
+    await expect(page.locator('.tcard')).toHaveCount(5)
+    await page.getByRole('button', { name: /^Late/ }).click()
+    await expect(page.locator('.tcard .name')).toHaveText(['Read the hours from the calendar'])
+    await page.getByRole('button', { name: 'Everything', exact: true }).click()
+    await page.getByRole('button', { name: /^Week:/ }).click()
+    await page.getByRole('menuitemradio', { name: /^11 to 17 Jan/ }).click()
+    await expect(page.getByRole('button', { name: /^Week: 11 to 17 Jan/ })).toBeVisible()
+    await expect(page.locator('.tcard .name', { hasText: 'Mail everyone' })).toHaveCount(0)
+  })
 
-    test('the keys answer the question in the panel, and never one behind it', async ({ page }) => {
-      await page.goto('/?board=asking#/you')
-      await expect(page.getByText('1 of 4').filter({ visible: true })).toBeVisible()
-      await page.keyboard.press('/')
-      await page.getByRole('combobox').fill('floor plan for')
-      await page.getByRole('option', { name: /Choose a floor plan/ }).click()
-      const panel = sheet(page, 'Choose a floor plan for the new studio')
-      await expect(panel.getByRole('region', { name: 'Question' })).toBeVisible()
-      await page.waitForTimeout(600)
-      await page.keyboard.press('2')
-      await expect(page.getByRole('status').getByText('claude gets “The one with two rooms”')).toBeVisible()
-      // The task is open now, so a number does nothing.
-      await page.waitForTimeout(600)
-      await page.keyboard.press('1')
-      await expect(page.getByText('1 of 3').filter({ visible: true })).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(panel).toHaveCount(0)
-    })
+  test('the keys answer the question in the panel, and never one behind it', async ({ page }) => {
+    await page.goto('/?board=asking#/you')
+    await expect(page.getByText('1 of 4').filter({ visible: true })).toBeVisible()
+    await page.keyboard.press('/')
+    await page.getByRole('combobox').fill('floor plan for')
+    await page.getByRole('option', { name: /Choose a floor plan/ }).click()
+    const panel = sheet(page, 'Choose a floor plan for the new studio')
+    // The task stands first, so a number does nothing until its question is open.
+    await page.waitForTimeout(600)
+    await page.keyboard.press('2')
+    await expect(page.getByText('1 of 4').filter({ visible: true })).toBeVisible()
+    await panel.getByRole('button', { name: /^Answer: / }).click()
+    await expect(panel.getByRole('region', { name: 'Question' })).toBeVisible()
+    await page.waitForTimeout(600)
+    await page.keyboard.press('2')
+    await expect(page.getByRole('status').getByText('claude gets “The one with two rooms”')).toBeVisible()
+    await page.waitForTimeout(600)
+    await page.keyboard.press('1')
+    await expect(page.getByText('1 of 3').filter({ visible: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+  })
 
-    test('the panel leads to the question on its own page', async ({ page }) => {
-      await page.goto('/?board=results#/board')
-      await page.locator('.tcard', { hasText: 'Rounding is off' }).click()
-      await sheet(page, 'Rounding is off').getByRole('button', { name: 'Open in For you' }).click()
-      await expect(page.getByRole('dialog')).toHaveCount(0)
-      await expect(page.getByRole('region', { name: 'Result', exact: true })).toContainText('Rounding is off')
-      await expect(page).toHaveURL(/#\/review\//)
-    })
+  test('the panel leads to the result on its own page', async ({ page }) => {
+    await page.goto('/?board=results#/board')
+    await page.locator('.tcard', { hasText: 'Rounding is off' }).click()
+    await sheet(page, 'Rounding is off').getByRole('button', { name: 'Review the result' }).click()
+    await sheet(page, 'Rounding is off').getByRole('button', { name: 'Open in For you' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Result', exact: true })).toContainText('Rounding is off')
+    await expect(page).toHaveURL(/#\/review\//)
+  })
 
-    test('the heads of the columns stay in sight', async ({ page }) => {
-      await page.setViewportSize({ width: 1440, height: 420 })
-      await page.goto('/?board=results#/board')
-      await expect(page.locator('.tcard').first()).toBeVisible()
-      await page.mouse.move(700, 300)
-      await page.mouse.wheel(0, 250)
-      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200)
-      await expect(page.getByRole('heading', { name: 'Waiting on you' })).toBeInViewport({ ratio: 1 })
-      expect((await page.locator('.col header').first().boundingBox())!.y).toBe(72)
-    })
+  test('the heads of the columns stay in sight', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 420 })
+    await openRows(page)
+    await expect(page.locator('.tcard').first()).toBeVisible()
+    await page.mouse.move(700, 300)
+    await page.mouse.wheel(0, 250)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200)
+    await expect(page.getByRole('heading', { name: /^Working/ })).toBeInViewport({ ratio: 1 })
+    expect((await page.locator('.heads').boundingBox())!.y).toBe(72)
+  })
 
-    test('the keyboard alone moves it, and the focus comes back to the card', async ({ page }) => {
-      await page.goto('/?board=busy#/board')
-      await page.getByRole('button', { name: 'Order the seed catalogue' }).press('Enter')
-      await expect(page.getByRole('button', { name: 'Close' })).toBeFocused()
-      await page.keyboard.press('Tab')
-      await page.keyboard.press('Tab')
-      await page.keyboard.press('Enter')
-      expect(await stored(page, 'Order the seed catalogue')).toMatchObject({ status: 'Claimed', claimedBy: 'you' })
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('button', { name: 'Order the seed catalogue' })).toBeFocused()
-    })
+  test('the keyboard alone moves it, and the focus comes back to the card', async ({ page }) => {
+    await page.goto('/?board=busy#/board')
+    await page.getByRole('button', { name: 'Order the seed catalogue' }).press('Enter')
+    await expect(page.getByRole('button', { name: 'Close' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    expect(await stored(page, 'Order the seed catalogue')).toMatchObject({ status: 'Claimed', claimedBy: 'you' })
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Order the seed catalogue' })).toBeFocused()
+  })
 
-    test('dragging writes the same', async ({ page }) => {
-      await page.goto('/?board=busy#/board')
-      const columns = page.locator('.col')
-      await page.locator('.tcard', { hasText: 'Order the seed catalogue' }).dragTo(columns.nth(1))
-      expect(await stored(page, 'Order the seed catalogue')).toMatchObject({ status: 'Claimed', claimedBy: 'you' })
-      await page.locator('.tcard', { hasText: 'Compare three quotes' }).dragTo(columns.nth(0))
-      expect(await stored(page, 'Compare three quotes')).not.toHaveProperty('claimedBy')
-    })
+  test('dragging writes the same, and to another row also the project', async ({ page }) => {
+    await page.goto('/?board=busy#/board')
+    await page.locator('.tcard', { hasText: 'Order the seed catalogue' }).dragTo(cell(page, 'Garden planner app', 'Working'))
+    expect(await stored(page, 'Order the seed catalogue')).toMatchObject({ status: 'Claimed', claimedBy: 'you', project: 'https://pod.example/Project/1' })
+    await page.locator('.tcard', { hasText: 'Compare three quotes' }).dragTo(cell(page, 'No project', 'To do'))
+    expect(await stored(page, 'Compare three quotes')).not.toHaveProperty('claimedBy')
+    await page.locator('.tcard', { hasText: 'Compare three quotes' }).dragTo(cell(page, 'Garden planner app', 'To do'))
+    expect(await stored(page, 'Compare three quotes')).toMatchObject({ status: 'Open', project: 'https://pod.example/Project/1' })
+    // Nobody but an agent hands in a result.
+    await page.locator('.tcard', { hasText: 'Compare three quotes' }).dragTo(cell(page, 'Garden planner app', 'In review'))
+    expect(await stored(page, 'Compare three quotes')).toMatchObject({ status: 'Open' })
+  })
+
+  test('an open task takes the whole page and changes its project, milestone and what it waits for', async ({ page }) => {
+    await openRows(page)
+    await page.locator('.tcard', { hasText: 'Read the hours from the calendar' }).click()
+    const card = sheet(page, 'Read the hours from the calendar')
+    await expect(card.getByText('last heard')).toBeVisible()
+    await card.getByRole('button', { name: 'Open full' }).click()
+    expect((await card.boundingBox())!.width).toBeGreaterThan(1200)
+    await card.getByRole('button', { name: 'Open beside' }).click()
+
+    const waits = card.getByRole('region', { name: 'Waits for' })
+    const add = async (words: string, press: RegExp) => {
+      await waits.getByRole('button', { name: /^Add a question/ }).click()
+      await waits.getByRole('textbox', { name: 'What it waits for' }).fill(words)
+      await waits.getByRole('button', { name: press }).click()
+    }
+    await add('gift', /^HYP-21 Gift cards/)
+    await add('question 42', /^Question 42/)
+    await add('release 2.1', /^Wait for/)
+    await waits.getByRole('button', { name: /^Add a question/ }).click()
+    await waits.getByLabel('Not before').fill('2027-01-20')
+    await expect(waits.getByRole('listitem')).toHaveText([/Your answer to question 42/, /HYP-21 Gift cards/, /release 2\.1/, /Not before Wednesday 20 January/, /^Add/])
+    expect(await stored(page, 'Read the hours from the calendar')).toMatchObject({ blockedBy: ['https://pod.example/Task/21'], waitsForAnswers: ['https://pod.example/Ask/2'], waitsFor: ['release 2.1'], notBefore: '2027-01-20' })
+    await expect(card.getByRole('group', { name: 'Waits for you' })).toContainText('Waits for your answer')
+    for (const name of ['HYP-21 Gift cards', 'release 2.1', 'a day']) await waits.getByRole('button', { name: `Don't wait for ${name}` }).click()
+    for (const field of ['blockedBy', 'waitsFor', 'notBefore']) expect(await stored(page, 'Read the hours from the calendar')).not.toHaveProperty(field)
+
+    await card.getByRole('button', { name: /^Project: / }).click()
+    await card.getByRole('group', { name: 'Project' }).getByRole('button', { name: 'Shop opens' }).click()
+    expect(await stored(page, 'Read the hours from the calendar')).not.toHaveProperty('milestone')
+    await card.getByRole('button', { name: 'Milestone' }).click()
+    await card.getByRole('group', { name: 'Milestone' }).getByRole('button', { name: /^Ready to show/ }).click()
+    expect(await stored(page, 'Read the hours from the calendar')).toMatchObject({ project: 'https://pod.example/Project/1', milestone: 'ready' })
   })
 })

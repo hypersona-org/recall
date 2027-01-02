@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The three ways to look at the work: as a board, as a list and by project.
-defineProps<{ now: 'board' | 'tasks' | 'projects' }>()
-const VIEWS = [['board', 'Board'], ['tasks', 'List'], ['projects', 'Projects']] as const
+// The ways to look at the work: as a board, as a list, what is for later, and by project.
+defineProps<{ now: 'board' | 'tasks' | 'backlog' | 'projects' }>()
+const VIEWS = [['board', 'Board'], ['tasks', 'List'], ['backlog', 'Backlog'], ['projects', 'Projects']] as const
 </script>
 
 <template>

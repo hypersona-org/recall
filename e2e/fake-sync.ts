@@ -180,7 +180,65 @@ const ORDERED: Record<string, Record<string, unknown>[]> = {
     { ...asked(49, 'Older and closed?', {}), closed: '2027-01-03T07:10:00.000Z', closedBecause: 'merged' },
   ],
 }
-const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, half: ASKING, results: RESULTS, kept: RESULTS, crew: CREW, pictures: PICTURES, closed: PICTURES, ordered: ORDERED }
+/** The board with rows: projects with an end and milestones, areas, three weeks and a backlog, around Thursday 7 January 2027. */
+const WEEK = { before: address('Cycle/1'), now: address('Cycle/2'), next: address('Cycle/3') }
+const [SHOP, INVOICES, SPRING, SERVER, STUDIO] = [1, 2, 3, 4, 5].map((n) => address(`Project/${n}`)) as [string, string, string, string, string]
+let counted = 0
+const job = (name: string, project: string | undefined, more: Record<string, unknown> = {}) => {
+  counted += 1
+  return { name, number: counted, status: 'Open', from: 'you', priority: 'Medium', dateCreated: `2026-12-${10 + counted % 20}T09:00:00.000Z`, dateModified: `2027-01-0${1 + counted % 6}T09:00:00.000Z`, ...(project ? { project } : {}), ...more }
+}
+const inHand = (who: string) => ({ status: 'Claimed', claimedBy: who, cycle: WEEK.now })
+const finished = (who: string, week = WEEK.now) => ({ status: 'Done', claimedBy: who, cycle: week })
+const ROWS: Record<string, Record<string, unknown>[]> = {
+  ...SORTED,
+  Project: [
+    { name: 'Shop opens', from: 'you', stage: 'Building', dateCreated: '2026-12-08T09:00:00.000Z', area: STUDIO, due: '2027-02-05', description: 'The shop opens to everyone, and people order without help. Noor answers the first mails.',
+      milestones: [{ key: 'quiet', name: 'Quiet test', due: '2026-12-23', reached: '2026-12-23' }, { key: 'ready', name: 'Ready to show', due: '2027-01-15' }, { key: 'opening', name: 'Opening week', starts: '2027-02-01', due: '2027-02-05' }] },
+    { name: 'Invoices without typing', from: 'you', stage: 'Building', dateCreated: '2026-12-01T09:00:00.000Z', due: '2027-01-22', description: 'An invoice makes itself from the hours.', milestones: [{ key: 'try', name: 'Noor tries it', due: '2027-01-12' }] },
+    { name: 'A new look for spring', from: 'you', stage: 'Planning', dateCreated: '2026-12-20T09:00:00.000Z' },
+    { name: 'Server', from: 'you', ongoing: true, dateCreated: '2026-11-01T09:00:00.000Z', description: 'The machine that everything runs on.' },
+    { name: 'Studio', from: 'you', ongoing: true, dateCreated: '2026-11-01T09:00:00.000Z' },
+  ],
+  Cycle: [
+    { name: 'Week 53', starts: '2026-12-28', ends: '2027-01-03', from: 'you', dateCreated: EARLIER }, { name: 'Week 1', starts: '2027-01-04', ends: '2027-01-10', from: 'you', dateCreated: EARLIER },
+    { name: 'Week 2', starts: '2027-01-11', ends: '2027-01-17', from: 'you', dateCreated: EARLIER },
+  ],
+  Task: [
+    job('Send the invitations for the opening', SHOP, { priority: 'High', cycle: WEEK.now, for: 'you', due: '2027-01-08T00:00:00.000Z', milestone: 'ready' }),
+    job('Test paying with every card', SHOP, { priority: 'High', cycle: WEEK.now, milestone: 'ready', waitsForAnswers: [address('Ask/2')] }),
+    job('Write the page about delivery', SHOP, { cycle: WEEK.now, milestone: 'ready' }),
+    job('Choose the picture for the front page', SHOP, { cycle: WEEK.now, milestone: 'opening', blockedBy: [address('Task/3')] }),
+    job('Mail everyone on the list', SHOP, { priority: 'High', ...inHand('claude-code'), milestone: 'opening', due: '2027-01-15T00:00:00.000Z' }),
+    job('Show the price with delivery', SHOP, { ...inHand('codex'), milestone: 'ready', waitsFor: ['the new rates'] }),
+    job('Opening hours in the footer', SHOP, { ...inHand('codex'), milestone: 'ready' }),
+    job('Orders keep their number', SHOP, { priority: 'High', status: 'Review', claimedBy: 'claude-code', cycle: WEEK.now, milestone: 'ready', pullRequests: ['https://github.com/example/shop/pull/12'] }),
+    job('Address with a house number and a letter', SHOP, { ...finished('codex'), milestone: 'ready' }),
+    job('Remember the basket', SHOP, { ...finished('claude-code'), milestone: 'ready' }),
+    job('Prices with two decimals', SHOP, finished('claude-code')),
+    job('Rules for sending back', SHOP, { ...finished('codex', WEEK.before), milestone: 'quiet' }),
+    job('Read the hours from the calendar', INVOICES, { priority: 'Urgent', ...inHand('claude-code'), milestone: 'try', due: '2027-01-05T00:00:00.000Z' }),
+    job('A rate for each customer', INVOICES, { cycle: WEEK.before }),
+    job('Round once, at the end', INVOICES, finished('claude-code')),
+    job('Try three colours', SPRING, { cycle: WEEK.next, priority: 'Low' }),
+    job('Newer version of the database', SERVER, { cycle: WEEK.now }),
+    job('Clean up old copies', SERVER, inHand('night-shift')),
+    job('A warning when the disk fills up', SERVER, finished('night-shift')),
+    job('Pay the rent', undefined, { for: 'you', cycle: WEEK.now }),
+    // Nobody planned these yet.
+    job('Gift cards', SHOP, { readiness: 'Backlog', priority: 'High' }), job('A page in French', SHOP, { readiness: 'Backlog' }), job('Order by phone', SHOP, { priority: 'Low' }),
+    job('Say when it is on its way', SHOP, { readiness: 'Backlog', due: '2027-01-20T00:00:00.000Z' }), job('Show what others bought', SHOP, { readiness: 'Backlog', priority: 'Low' }), job('A list of favourites', SHOP, { readiness: 'Backlog', priority: 'Low' }), job('Wrap it as a present', SHOP, { readiness: 'Backlog', priority: 'Low' }),
+    job('Send a reminder by itself', INVOICES, { readiness: 'Backlog', priority: 'High', blockedBy: [address('Task/13')] }),
+    job('Measure how fast it answers', SERVER, { readiness: 'Backlog' }), job('A second machine', SERVER, { readiness: 'Backlog', onHold: true }), job('Move to another country', undefined, { readiness: 'Backlog', onHold: true }),
+  ],
+  Ask: [
+    asked(41, 'Read the words of the opening mail. Everyone on the list gets them.', { priority: 'High', neededBy: '2027-01-11', answerKind: 'Look', task: address('Task/5') }),
+    asked(42, 'Pay one euro with your own card?', { priority: 'High', neededBy: '2027-01-13', answerKind: 'OnlyYou' }),
+  ],
+  Update: [{ text: 'The mail is written. It waits for your look at the words.', project: SHOP, task: address('Task/5'), from: 'claude-code', dateCreated: '2027-01-07T07:51:00.000Z' }],
+  Decision: [{ text: 'Delivery is free from fifty euro.', because: 'It is what the others do.', decidedBy: 'you', project: SHOP, dateCreated: '2027-01-06T10:26:00.000Z' }],
+}
+const BOARDS: Record<string, Record<string, Record<string, unknown>[]>> = { busy: BUSY, sorted: SORTED, refused: SORTED, crowded: CROWDED, asking: ASKING, half: ASKING, results: RESULTS, kept: RESULTS, crew: CREW, pictures: PICTURES, closed: PICTURES, ordered: ORDERED, rows: ROWS }
 /** What Hypersona answers for a kind the approval leaves out. */
 const refused = (name: string) => BOARD === 'refused' && ['Label', 'Cycle', 'Numbering'].includes(name)
 

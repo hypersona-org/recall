@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The bar above the tasks: the three views and the filters, which open beside their button, and as a sheet from the bottom
+// The bar above the tasks: the views, what the page adds to them, and the filters, which open beside their button, and as a sheet from the bottom
 // on a phone. Under it stands what holds back tasks: the picked filters, and the words the search brought along.
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Icon from './Icon.vue'
@@ -7,31 +7,34 @@ import PageBar from './PageBar.vue'
 import Priority from './Priority.vue'
 import { FACETS, PRIORITIES, cyclesAround, noFilters, picked, whoHas, type Facet, type Filters } from './find'
 import TaskViews from './TaskViews.vue'
+import { byEnd } from './lanes'
 import type { TaskPriority } from './kinds/task'
 import { BY_NEED, COLUMNS, colour, tone, type Board } from './store'
+import { dayOf, weekWords, type Week } from './weeks'
 
-const props = defineProps<{ board: Board, view: 'tasks' | 'board', count: number }>()
+const props = defineProps<{ board: Board, view: 'tasks' | 'board' | 'backlog', count: number }>()
 const words = defineModel<string>('words', { required: true })
 const filters = defineModel<Filters>('filters', { required: true })
 const selecting = defineModel<boolean>('selecting', { required: true })
 
 interface Option { value: string, name: string, dot?: string, priority?: TaskPriority, face?: string }
 const byName = (a: Option, b: Option) => a.name.localeCompare(b.name, 'en', { numeric: true })
-const cycles = computed(() => cyclesAround(props.board.rows.cycles.value, new Date().toLocaleDateString('sv-SE')))
+const cycles = computed(() => cyclesAround(props.board.rows.cycles.value, dayOf(new Date())))
 /** All values of each facet, and how many to show before More: a board can have a hundred cycles. */
 const FIRST = 12
-const NAMES: Record<Facet, string> = { status: 'Status', priority: 'Priority', label: 'Label', cycle: 'Cycle', project: 'Project', who: 'Who' }
+const NAMES: Record<Facet, string> = { status: 'Status', priority: 'Priority', label: 'Label', cycle: 'Week', project: 'Project', who: 'Who' }
 const facets = computed<{ facet: Facet, name: string, all: Option[], first: Option[] }[]>(() => {
   const named = (rows: { key: string, data: { name: string } }[]) => rows.map(({ key, data }): Option => ({ value: key, name: data.name }))
   const labels = named(props.board.rows.labels.value).map((o) => ({ ...o, dot: `var(--${tone(o.name)})` })).sort(byName)
-  const projects = named(props.board.rows.projects.value).sort(byName)
+  const weeks = (rows: Week[]) => rows.map((week): Option => ({ value: week.key, name: weekWords(week) }))
+  const projects = named([...props.board.rows.projects.value].sort(byEnd))
   const who = [...new Set(props.board.rows.tasks.value.map((t) => whoHas(t.data)).filter((w): w is string => !!w))]
     .map((w): Option => ({ value: w, name: w === 'you' ? 'You' : w, face: w })).sort((a, b) => Number(a.value === 'you') - Number(b.value === 'you') || byName(a, b))
   const some = (facet: Facet, all: Option[], first = all.slice(0, FIRST)) => ({ facet, name: NAMES[facet], all, first })
   return [
     some('status', BY_NEED.map((c) => COLUMNS.find((s) => s.column === c)!).map((s) => ({ value: s.column, name: s.label, dot: s.dot }))),
     some('priority', PRIORITIES.map((p) => ({ value: p, name: p, priority: p }))),
-    some('label', labels), some('cycle', named(cycles.value.all), named(cycles.value.near)),
+    some('label', labels), some('cycle', weeks(cycles.value.all), weeks(cycles.value.near)),
     some('project', projects), some('who', who),
   ].filter((f) => f.all.length)
 })
@@ -85,11 +88,12 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
   <PageBar title="Tasks">
     <div class="finder">
     <TaskViews :now="view" />
-    <span class="grow"></span><span class="count">{{ count }} {{ count === 1 ? 'task' : 'tasks' }}</span>
+    <span class="grow"></span><span v-if="view === 'tasks'" class="count">{{ count }} {{ count === 1 ? 'task' : 'tasks' }}</span>
+    <slot />
     <div class="anchor">
       <button ref="button" type="button" class="ghost filter" :aria-label="chosen ? `Filter, ${chosen} picked` : 'Filter'" aria-haspopup="dialog" :aria-expanded="open" @click="open ? close() : show()">
         <Icon name="filter" :size="16" />
-        <span class="word">Filter</span><b v-if="chosen">{{ chosen }}</b>
+        <b v-if="chosen">{{ chosen }}</b>
       </button>
       <Teleport to="body" :disabled="!phone">
         <div v-if="open" class="scrim"></div>
@@ -129,6 +133,8 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 @media (max-width: 900px) { .count { display: none; } }
 .filter b { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 13.5px; display: grid; place-items: center; }
 .anchor { position: relative; }
+.filter { position: relative; width: 36px; flex: none; padding: 0; justify-content: center; }
+.filter b { position: absolute; top: -6px; right: -6px; }
 .panel { position: absolute; z-index: 25; top: calc(100% + 8px); right: 0; width: 600px; box-sizing: border-box; padding: 20px 24px 22px; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 48px rgb(41 31 97 / 0.16); display: grid; gap: 14px; outline: 0; }
 .panel header { display: flex; justify-content: space-between; align-items: center; }
 .facets { display: grid; gap: 14px; max-height: 56vh; overflow-y: auto; overscroll-behavior: contain; }
@@ -151,12 +157,9 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 .applied i { font-style: normal; font-size: 10px; opacity: 0.6; margin-left: 2px; }
 @media (max-width: 760px) {
   .finder { gap: 8px; }
-  .finder :deep(.segment a) { padding: 0 11px; }
-  .select { height: 44px; padding: 0 12px; }
+  .select { height: 40px; padding: 0 12px; }
   .anchor { position: static; }
-  .filter { height: 44px; width: 44px; flex: none; padding: 0; justify-content: center; position: relative; }
-  .word { display: none; }
-  .filter b { position: absolute; top: -5px; right: -5px; }
+  .filter { height: 40px; width: 40px; }
   .scrim { display: block; position: fixed; inset: 0; z-index: 49; background: rgb(23 19 41 / 0.28); }
   .panel { position: fixed; z-index: 50; inset: auto 0 0 0; width: auto; max-height: 88dvh; grid-template-rows: auto auto minmax(0, 1fr) auto; border-radius: 26px 26px 0 0; border: 0; padding: 10px 20px calc(env(safe-area-inset-bottom) + 28px); gap: 16px; }
   .facets { max-height: none; gap: 16px; }
@@ -169,10 +172,13 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
   .applied { flex-wrap: nowrap; overflow-x: auto; padding: 12px 16px 0; scrollbar-width: none; }
   .applied button { flex: none; }
 }
-/* The smallest phones give the three views a row of their own. */
-@media (max-width: 380px) {
-  .finder { flex-wrap: wrap; justify-content: flex-end; }
+/* A phone gives the four views a row of their own. */
+@media (max-width: 760px) {
+  .finder { flex-wrap: wrap; }
   .finder :deep(.segment) { flex: 1 0 100%; }
-  .finder :deep(.segment a) { flex: 1; justify-content: center; text-align: center; }
+  .finder :deep(.segment a) { flex: 1; justify-content: center; padding: 0 4px; text-align: center; }
+  .finder > .grow:not(:has(+ .count)) { display: none; }
+  .finder > .anchor { margin-left: auto; }
+  .finder :deep(.now) { height: 40px; }
 }
 </style>

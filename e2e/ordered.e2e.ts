@@ -103,6 +103,7 @@ test('keeps them as a comment when the question closes in the open task', async 
   await page.goto('/?board=ordered#/tasks')
   await page.locator('.line .name', { hasText: 'Send a reminder' }).tap()
   const task = page.getByRole('dialog')
+  await task.getByRole('button', { name: 'Answer' }).first().tap()
   await task.getByRole('textbox', { name: 'Your note or answer' }).fill('Only after the weekend')
   await page.evaluate(() => {
     const { Ask } = (window as unknown as { board: { Ask: { update(key: string, patch: object): void } } }).board
@@ -157,7 +158,9 @@ test('says on Today by when an answer is needed, and opens a question from a tas
   await expect(waits.locator('.line').first()).toContainText('claude-code · late')
   await expect(waits.locator('.line').nth(1)).toContainText('claude-code · by Mon 11 Jan · 2 tasks wait')
   await page.goto('/?board=ordered#/board')
+  await page.getByRole('group', { name: 'Invoices app, by status' }).getByRole('button', { name: /To do$/ }).tap()
   await page.getByRole('button', { name: /Export invoices for the accountant/ }).first().tap()
   const task = page.getByRole('dialog', { name: 'Export invoices for the accountant' })
+  await task.getByRole('region', { name: 'Waits for' }).getByRole('button', { name: /^Your answer to question/ }).first().tap()
   await expect(task.getByRole('heading', { name: 'Read the words about late invoices.' })).toBeVisible()
 })
