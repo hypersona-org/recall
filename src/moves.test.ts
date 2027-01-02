@@ -31,6 +31,15 @@ describe('moving a task', () => {
     expect(moved('Open', now, { ...held, readiness: 'Waiting', onHold: undefined })).not.toHaveProperty('readiness')
   })
 
+  test('back to To do keeps work without a week in the one that runs', () => {
+    const weeks = { now: 'w2', has: (week?: string) => week === 'w1' || week === 'w2' }
+    const inHand = { name: 'A', status: 'Claimed', from: 'you', dateCreated: dateModified } as const
+    expect(moved('Open', now, inHand, weeks)).toMatchObject({ cycle: 'w2' })
+    expect(moved('Open', now, { ...inHand, cycle: 'gone' }, weeks)).toMatchObject({ cycle: 'w2' })
+    for (const [task, some] of [[{ ...inHand, cycle: 'w1' }, weeks], [{ ...inHand, status: 'Open', readiness: 'Backlog' }, weeks], [inHand, { ...weeks, now: undefined }]] as const) expect(moved('Open', now, task, some)).not.toHaveProperty('cycle')
+    for (const to of ['Backlog', 'Working', 'Done'] as const) expect(moved(to, now, inHand, weeks)).not.toHaveProperty('cycle')
+  })
+
   test('goes to the columns a person fills, never to an ask or a review', () => {
     expect(MOVES.map((move) => move.label)).toEqual(['Backlog', 'To do', 'Working', 'Done'])
     expect(['Backlog', 'Open', 'Working', 'Done'].every(canMoveTo)).toBe(true)

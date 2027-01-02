@@ -106,19 +106,19 @@ function grouped(tasks: Kept<Task>[], keysOf: (task: Kept<Task>) => (string | un
 export function lanesOf(tasks: Kept<Task>[], by: RowsBy, { projects, labels }: { projects: Kept<Project>[], labels: Kept<Label>[] }): Lane[] {
   const known = new Map(projects.map((project) => [project.key, project]))
   const going = projects.filter(({ data }) => data.stage !== 'Finished').sort(byEnd)
+  /** What goes on, and what is finished as long as there is work of it here. */
+  const withWork = (of: Map<string, Kept<Task>[]>) => [...going, ...projects.filter(({ key, data }) => data.stage === 'Finished' && of.has(key))]
   const last = (name: string, of: Map<string, Kept<Task>[]>): Lane[] => (of.has('') ? [{ id: '', name, tasks: of.get('')! }] : [])
   if (by === 'none') return [{ id: '', name: 'Everything', tasks }]
   if (by === 'project') {
     const of = grouped(tasks, ({ data }) => [known.has(data.project ?? '') ? data.project : undefined])
-    // A project that is finished still has its row as long as the week has work of it.
-    const all = [...going, ...projects.filter(({ key, data }) => data.stage === 'Finished' && of.has(key))]
-    const lanes = all.map((project): Lane => ({ id: project.key, name: project.data.name, area: !!project.data.ongoing, project, tasks: of.get(project.key) ?? [] }))
+    const lanes = withWork(of).map((project): Lane => ({ id: project.key, name: project.data.name, area: !!project.data.ongoing, project, tasks: of.get(project.key) ?? [] }))
     return [...lanes.filter((one) => !one.area), ...last('No project', of), ...lanes.filter((one) => one.area)]
   }
   if (by === 'area') {
-    const areaOf = (project: Kept<Project> | undefined) => (project?.data.ongoing ? project.key : known.get(project?.data.area ?? '')?.key)
+    const areaOf = (project: Kept<Project> | undefined) => [project, known.get(project?.data.area ?? '')].find((one) => one?.data.ongoing)?.key
     const of = grouped(tasks, ({ data }) => [areaOf(known.get(data.project ?? ''))])
-    return [...going.filter(({ data }) => data.ongoing).map((project): Lane => ({ id: project.key, name: project.data.name, project, tasks: of.get(project.key) ?? [] })), ...last('No area', of)]
+    return [...withWork(of).filter(({ data }) => data.ongoing).map((project): Lane => ({ id: project.key, name: project.data.name, project, tasks: of.get(project.key) ?? [] })), ...last('No area', of)]
   }
   if (by === 'priority') {
     const of = grouped(tasks, ({ data }) => [PRIORITIES.find((one) => one === data.priority)])

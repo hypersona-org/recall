@@ -8,6 +8,7 @@ import Icon from './Icon.vue'
 import Priority from './Priority.vue'
 import TaskCard from './TaskCard.vue'
 import { isFolded, turn, type Boarding } from './boarding'
+import { choicesOf } from './choices'
 import { changed, whoHas } from './find'
 import { words } from './finding'
 import { cellsOf, endWords, lanesOf, nextMilestone, progressOf, STANDS, standOf, type Lane, type Sign, type Stand } from './lanes'
@@ -21,6 +22,7 @@ const props = defineProps<{ board: Board, tasks: Row<Task>[], signs: Map<string,
 const boarding = defineModel<Boarding>('boarding', { required: true })
 const { rows } = props.board
 const narrow = useNarrow()
+const { planning } = choicesOf(props.board)
 const FEW = 2
 /** More agents than this stand together on one line. */
 const AGENTS = 5
@@ -83,15 +85,25 @@ const faces = (tasks: Row<Task>[]) => [...new Set(tasks.map((task) => whoHas(tas
 const open = (lane: Drawn) => lane.count - lane.cells.Done.length
 
 const picked = computed(() => opened.value && keyNow(props.board, 'tasks', opened.value))
-const dragged = ref<string>()
-/** A card that is put in another row goes to that project or gets that priority; the other rows are not the person's to set. */
+/** The card in hand, and the row it was picked up from. */
+const dragged = ref<{ key: string, from: string }>()
+/** Anything else that is dragged, such as the name of a project or some words, is no card. */
+function pickUp({ target }: DragEvent) {
+  const card = target instanceof Element ? target.closest<HTMLElement>('[data-task]') : null
+  const row = card?.closest<HTMLElement>('[data-row]')
+  dragged.value = card && row ? { key: card.dataset.task!, from: row.dataset.row! } : undefined
+}
+/** A card that is put in another row goes to that project or gets that priority; the other rows are not the person's to set.
+ * In its own row it keeps what it has, also when that is a project or priority this device does not know (yet). */
 function drop(lane: Drawn, stand: Stand) {
-  const task = props.board.rows.tasks.value.find(({ key }) => key === dragged.value)
+  const card = dragged.value
   dragged.value = undefined
+  const task = card && props.board.rows.tasks.value.find(({ key }) => key === props.board.tasks.currentKey(card.key))
   if (!task || (stand !== standOf(task.data) && !canMoveTo(stand))) return
-  const patch: Partial<Task> = stand !== standOf(task.data) && canMoveTo(stand) ? moved(stand, new Date(), task.data) : {}
-  if (boarding.value.rows === 'project' && lane.id !== (task.data.project ?? '')) Object.assign(patch, { project: lane.id || undefined, milestone: undefined })
-  if (boarding.value.rows === 'priority' && lane.priority !== task.data.priority) Object.assign(patch, { priority: lane.priority })
+  const patch: Partial<Task> = stand !== standOf(task.data) && canMoveTo(stand) ? moved(stand, new Date(), task.data, planning.value) : {}
+  const another = lane.id !== card.from
+  if (another && boarding.value.rows === 'project' && lane.id !== (task.data.project ?? '')) Object.assign(patch, { project: lane.id || undefined, milestone: undefined })
+  if (another && boarding.value.rows === 'priority' && lane.priority !== task.data.priority) Object.assign(patch, { priority: lane.priority })
   if (Object.keys(patch).length) props.board.tasks.update(task.key, { dateModified: new Date().toISOString(), ...patch })
 }
 </script>
@@ -123,14 +135,14 @@ function drop(lane: Drawn, stand: Stand) {
     </template>
   </div>
 
-  <div v-else class="board" :class="{ plain: boarding.rows === 'none' }">
+  <div v-else class="board" :class="{ plain: boarding.rows === 'none' }" @dragstart="pickUp" @dragend="dragged = undefined">
     <div class="line heads">
       <span v-if="boarding.rows !== 'none'"></span>
       <h2 v-for="s in STANDS" :key="s.stand"><i class="spot" :style="{ background: s.dot }"></i>{{ s.label }} <small>{{ heads[s.stand].length }}</small></h2>
     </div>
     <template v-for="lane in lanes" :key="lane.id">
       <h2 v-if="lane === firstArea" class="areas">Areas, work that goes on</h2>
-      <section class="line" :class="{ flat: folded(lane) }" :aria-label="lane.name">
+      <section class="line" :class="{ flat: folded(lane) }" :aria-label="lane.name" :data-row="lane.id">
         <header v-if="boarding.rows !== 'none'">
           <div class="nm" :class="{ wide: boarding.rows === 'agent' && !isRest(lane) }">
             <button type="button" class="fold" :aria-expanded="!folded(lane)" :aria-label="folded(lane) ? `Open ${lane.name}` : `Fold ${lane.name}`" @click="fold(lane)">
@@ -151,13 +163,13 @@ function drop(lane: Drawn, stand: Stand) {
             <p v-else-if="boarding.rows === 'agent'" class="does">{{ doing(lane) }}</p>
           </template>
         </header>
-        <div v-for="s in STANDS" :key="s.stand" class="cell" :class="{ done: s.stand === 'Done' }" :data-stand="s.stand" role="group" :aria-label="s.label" @dragover.prevent @drop="drop(lane, s.stand)">
+        <div v-for="s in STANDS" :key="s.stand" class="cell" :class="{ done: s.stand === 'Done' }" :data-stand="s.stand" role="group" :aria-label="s.label" @dragover="dragged && $event.preventDefault()" @drop="drop(lane, s.stand)">
           <template v-if="folded(lane)">
             <span v-if="lane.cells[s.stand].length" class="number">{{ lane.cells[s.stand].length }}<span v-if="s.stand !== 'Done'" class="who"><span v-for="who in faces(lane.cells[s.stand])" :key="who" class="face" :class="{ me: who === 'you' }" :title="who === 'you' ? 'You' : who" :style="who === 'you' ? {} : { background: colour(who) }">{{ who === 'you' ? board.name[0]?.toUpperCase() : '' }}</span></span></span>
           </template>
           <template v-else>
-            <template v-if="s.stand === 'Done'"><button v-for="t in few(lane, s.stand)" :key="t.key" type="button" class="tick" :data-task="t.key" draggable="true" @dragstart="dragged = t.key" @click="opened = t.key"><Icon name="check" :size="15" /><span>{{ t.data.name }}</span></button></template>
-            <TaskCard v-for="t in few(lane, s.stand)" v-else :key="t.key" :board="board" :task="t" :sign="signs.get(t.key)" :project="projectOf(t)" :faceless="boarding.rows === 'agent'" :picked="picked === t.key" draggable="true" @dragstart="dragged = t.key" @open="opened = t.key" />
+            <template v-if="s.stand === 'Done'"><button v-for="t in few(lane, s.stand)" :key="t.key" type="button" class="tick" :data-task="t.key" draggable="true" @click="opened = t.key"><Icon name="check" :size="15" /><span>{{ t.data.name }}</span></button></template>
+            <TaskCard v-for="t in few(lane, s.stand)" v-else :key="t.key" :board="board" :task="t" :sign="signs.get(t.key)" :project="projectOf(t)" :faceless="boarding.rows === 'agent'" :picked="picked === t.key" draggable="true" @open="opened = t.key" />
             <button v-if="lane.cells[s.stand].length > few(lane, s.stand).length" type="button" class="rest" @click="whole = [...whole, cell(lane, s.stand)]">{{ lane.cells[s.stand].length - few(lane, s.stand).length }} more{{ s.stand === 'Done' && last ? ` ${last}` : '' }}</button>
           </template>
         </div>

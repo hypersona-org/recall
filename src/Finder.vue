@@ -5,12 +5,13 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Icon from './Icon.vue'
 import PageBar from './PageBar.vue'
 import Priority from './Priority.vue'
+import { useDay } from './day'
 import { FACETS, PRIORITIES, cyclesAround, noFilters, picked, whoHas, type Facet, type Filters } from './find'
 import TaskViews from './TaskViews.vue'
 import { byEnd } from './lanes'
 import type { TaskPriority } from './kinds/task'
 import { BY_NEED, COLUMNS, colour, tone, type Board } from './store'
-import { dayOf, weekWords, type Week } from './weeks'
+import { weekWords, type Week } from './weeks'
 
 const props = defineProps<{ board: Board, view: 'tasks' | 'board' | 'backlog', count: number }>()
 const words = defineModel<string>('words', { required: true })
@@ -19,7 +20,8 @@ const selecting = defineModel<boolean>('selecting', { required: true })
 
 interface Option { value: string, name: string, dot?: string, priority?: TaskPriority, face?: string }
 const byName = (a: Option, b: Option) => a.name.localeCompare(b.name, 'en', { numeric: true })
-const cycles = computed(() => cyclesAround(props.board.rows.cycles.value, dayOf(new Date())))
+const today = useDay()
+const cycles = computed(() => cyclesAround(props.board.rows.cycles.value, today.value))
 /** All values of each facet, and how many to show before More: a board can have a hundred cycles. */
 const FIRST = 12
 const NAMES: Record<Facet, string> = { status: 'Status', priority: 'Priority', label: 'Label', cycle: 'Week', project: 'Project', who: 'Who' }

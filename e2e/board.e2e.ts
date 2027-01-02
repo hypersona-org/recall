@@ -22,6 +22,13 @@ const openRows = async (page: Page, hash = '#/board') => {
   await page.goto(`/?board=rows${hash}`)
 }
 
+const at = (kind: string, n: number) => `https://pod.example/${kind}/${n}`
+/** Puts a task on the made-up board, as another device would. */
+const add = (page: Page, name: string, data: Record<string, unknown>) => page.evaluate((said) => {
+  (window as unknown as { board: { Task: { insert(data: unknown): unknown } } }).board.Task.insert(said)
+}, { name, status: 'Open', from: 'codex', dateCreated: '2026-12-10T09:00:00.000Z', ...data })
+const rowsBy = async (page: Page, name: RegExp) => { await page.getByRole('button', { name: /^Rows:/ }).click(); await page.getByRole('menuitemradio', { name }).click() }
+
 test.describe('on a phone', () => {
   test('each project has its counts, and a press on one shows those tasks', async ({ page }) => {
     await openRows(page)
@@ -205,6 +212,67 @@ test.describe('on a desktop', () => {
     // Nobody but an agent hands in a result.
     await page.locator('.tcard', { hasText: 'Compare three quotes' }).dragTo(cell(page, 'Garden planner app', 'In review'))
     expect(await stored(page, 'Compare three quotes')).toMatchObject({ status: 'Open' })
+  })
+
+  test('a card keeps what this device does not know, and stays in the week when it goes back to To do', async ({ page }) => {
+    await openRows(page)
+    await add(page, 'Of a project not read yet', { status: 'Open', cycle: at('Cycle', 2), project: at('Project', 77), milestone: 'ready', priority: 'Critical' })
+    await page.locator('.tcard', { hasText: 'Of a project not read yet' }).dragTo(cell(page, 'No project', 'Working'))
+    expect(await stored(page, 'Of a project not read yet')).toMatchObject({ status: 'Claimed', project: at('Project', 77), milestone: 'ready' })
+    await rowsBy(page, /^Priority/)
+    await page.locator('.tcard', { hasText: 'Of a project not read yet' }).dragTo(cell(page, 'No priority', 'To do'))
+    expect(await stored(page, 'Of a project not read yet')).toMatchObject({ status: 'Open', priority: 'Critical' })
+    await rowsBy(page, /^Area/)
+    await add(page, 'Without a week', { status: 'Claimed', claimedBy: 'codex' })
+    await page.locator('.tcard', { hasText: 'Without a week' }).dragTo(cell(page, 'No area', 'To do'))
+    expect(await stored(page, 'Without a week')).toMatchObject({ status: 'Open', cycle: at('Cycle', 2) })
+    await expect(page.locator('.heads h2').first()).toHaveText(/^To do\s*9$/)
+  })
+
+  test('a card that was let go is not moved by what is dragged after it', async ({ page }) => {
+    await openRows(page)
+    await page.locator('.tcard', { hasText: 'Read the hours from the calendar' }).evaluate((card) => {
+      card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() }))
+      card.dispatchEvent(new DragEvent('dragend', { bubbles: true }))
+    })
+    const before = await stored(page, 'Read the hours from the calendar')
+    await page.locator('.nm a', { hasText: 'Shop opens' }).dragTo(cell(page, 'Shop opens', 'Done'))
+    expect(await stored(page, 'Read the hours from the calendar')).toEqual(before)
+  })
+
+  test('says so when a filter only leaves tasks of another week, and goes on to the new week at night', async ({ page }) => {
+    await page.clock.install({ time: new Date('2027-01-07T10:00:00Z') })
+    await page.goto('/?board=rows#/board')
+    await expect(page.getByRole('button', { name: /^Week: 4 to 10 Jan/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Filter' }).click()
+    await page.getByRole('group', { name: 'Project' }).getByRole('button', { name: 'A new look for spring' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('status').filter({ hasText: 'No task for 4 to 10 January matches. Clear a filter to see more.' })).toBeVisible()
+    await page.getByRole('button', { name: 'Clear', exact: true }).click()
+    await page.clock.fastForward(4 * 86_400_000)
+    await expect(page.getByRole('button', { name: /^Week: 11 to 17 Jan/ })).toBeVisible()
+  })
+
+  test('a number typed in Waits for is that task, and a week takes a task out of the backlog', async ({ page }) => {
+    await openRows(page)
+    for (const n of [210, 211, 212, 213]) await add(page, `Another ${n}`, { number: n, priority: 'Urgent' })
+    await page.locator('.tcard', { hasText: 'Read the hours from the calendar' }).click()
+    const card = sheet(page, 'Read the hours from the calendar')
+    const waits = card.getByRole('region', { name: 'Waits for' })
+    await waits.getByRole('button', { name: /^Add a question/ }).click()
+    const field = waits.getByRole('textbox', { name: 'What it waits for' })
+    await field.fill('hyp-21')
+    await expect(waits.getByRole('button', { name: /^HYP-/ }).first()).toHaveText('HYP-21 Gift cards')
+    await field.press('Enter')
+    expect(await stored(page, 'Read the hours from the calendar')).toMatchObject({ blockedBy: [at('Task', 21)] })
+    expect(await stored(page, 'Read the hours from the calendar')).not.toHaveProperty('waitsFor')
+
+    await waits.getByRole('button', { name: /^HYP-21/ }).click()
+    const idea = sheet(page, 'Gift cards')
+    await idea.getByRole('button', { name: /^Week/ }).click()
+    await idea.getByRole('group', { name: 'Week' }).getByRole('button', { name: /^4 to 10 Jan/ }).click()
+    expect(await stored(page, 'Gift cards')).toMatchObject({ cycle: at('Cycle', 2) })
+    expect(await stored(page, 'Gift cards')).not.toHaveProperty('readiness')
   })
 
   test('an open task takes the whole page and changes its project, milestone and what it waits for', async ({ page }) => {

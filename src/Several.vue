@@ -13,7 +13,7 @@ const emit = defineEmits<{ stop: [fromBar: boolean] }>()
 
 interface Option { name: string, change: Change, now?: boolean }
 interface Action { name: string, icon: string, options: Option[] }
-const { labels, cycles, projects, agents } = choicesOf(props.board)
+const { labels, cycles, projects, agents, planning } = choicesOf(props.board)
 const actions = computed<Action[]>(() => {
   const named = (what: 'label' | 'cycle' | 'project', rows: { key: string, data: { name: string } }[]): Option[] =>
     rows.map(({ key, data }) => ({ name: data.name, change: { what, to: key, name: data.name } }))
@@ -47,7 +47,7 @@ const leave = () => { hold(); timer = setTimeout(() => { note.value = undefined 
 const tell = (text: string, steps: Step[] = []) => { note.value = { text, steps }; leave() }
 
 function apply(change: Change) {
-  const { steps, waiting } = plan(props.selected, (task) => column(task, props.board.waiting.value), change)
+  const { steps, waiting } = plan(props.selected, (task) => column(task, props.board.waiting.value), change, new Date(), planning.value)
   for (const { key, patch } of steps) props.board.tasks.update(key, patch)
   tell(told(change, steps.length, waiting), steps)
   stop()

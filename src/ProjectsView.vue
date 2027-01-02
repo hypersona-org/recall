@@ -26,7 +26,7 @@ function cardOf(project: Row<Project>) {
   const end = endOf(data)
   return {
     key, name: data.name, spot: `var(--spot-${tone(data.name)})`, about: data.description && splitQuestion(data.description).title,
-    progress: progressOf(tasks), open: open.length, late: !!end && end < today && data.stage !== 'Finished',
+    progress: progressOf(tasks), open: open.length, late: !!end && end < today.value && data.stage !== 'Finished',
     when: data.ongoing ? '' : endWords(data), next: next && `${next.name}${next.due ? ` on ${dayWords(next.due)}` : ''}`,
     you: open.filter((task) => signs.value.get(task.key)?.kind === 'you').length,
     agents: [...new Set(open.filter((task) => task.data.status !== 'Open').map((task) => whoHas(task.data)).filter((who): who is string => !!who && who !== 'you'))],

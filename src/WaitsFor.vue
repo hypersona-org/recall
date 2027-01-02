@@ -4,13 +4,14 @@
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, nextTick, ref } from 'vue'
 import Icon from './Icon.vue'
+import { useDay } from './day'
 import { byPriority, taskNumber } from './find'
 import { dayIn } from './foryou'
 import { STANDS, standOf } from './lanes'
 import { splitQuestion } from './questions'
 import { asksOf, type Ask, type Board, type Task } from './store'
 import { wholeDay } from './text'
-import { dayOf, dayWords, weekdayWords } from './weeks'
+import { dayWords, weekdayWords } from './weeks'
 
 const props = defineProps<{ board: Board, task: Row<Task> }>()
 const emit = defineEmits<{ open: [string], answer: [string] }>()
@@ -23,7 +24,7 @@ const waiting = computed(() => asksOf(props.task, props.board.waiting.value))
 const answered = computed(() => props.board.rows.asks.value.filter(({ key }) => props.task.data.waitsForAnswers?.includes(key) && !waiting.value.some((ask) => ask.key === key)))
 const others = computed(() => (props.task.data.blockedBy ?? []).flatMap((key) => props.board.rows.tasks.value.filter((task) => task.key === key)))
 const over = ({ data }: Row<Task>) => data.status === 'Done' || data.status === 'Dropped'
-const today = dayOf(new Date())
+const today = useDay()
 const day = computed(() => props.task.data.notBefore?.slice(0, 10))
 const nameOf = (task: Row<Task>) => [taskNumber(task.data.number, props.board.prefix.value), task.data.name].filter(Boolean).join(' ')
 
@@ -34,21 +35,25 @@ const add = ref<HTMLButtonElement>()
 async function start() { adding.value = true; await nextTick(); field.value?.focus() }
 async function stop() { adding.value = false; words.value = ''; await nextTick(); add.value?.focus() }
 const wanted = computed(() => words.value.trim().toLowerCase())
+/** The task that is typed as its number, `HYP-12` or `12`, also when it is done already. */
+const exact = computed(() => props.board.rows.tasks.value.find(({ data }) => data.number !== undefined && data.status !== 'Dropped' && [String(data.number), taskNumber(data.number, props.board.prefix.value).toLowerCase()].includes(wanted.value)))
 /** The open questions and tasks that fit what is typed, a few of each. */
 const found = computed(() => {
   const fits = (text: string) => wanted.value.split(/\s+/).every((part) => text.toLowerCase().includes(part))
   const { key: own, data } = props.task
   const asks = props.board.waiting.value.filter((ask) => !waiting.value.includes(ask) && fits(`question ${ask.data.number ?? ''} ${ask.data.question}`)).slice(0, 3)
-  const tasks = props.board.rows.tasks.value.filter((task) => task.key !== own && !over(task) && !data.blockedBy?.includes(task.key) && fits(nameOf(task))).sort(byPriority).slice(0, 4)
+  const tasks = props.board.rows.tasks.value.filter((task) => task.key !== own && (task === exact.value || !over(task)) && !data.blockedBy?.includes(task.key) && fits(nameOf(task)))
+    .sort((a, b) => Number(b === exact.value) - Number(a === exact.value) || byPriority(a, b)).slice(0, 4)
   return { asks, tasks }
 })
 function put(patch: Partial<Task>) { change(patch); void stop() }
 const putWords = () => { const text = words.value.trim(); if (text) put({ waitsFor: [...new Set([...(props.task.data.waitsFor ?? []), text])] }) }
-/** Enter takes the task or question that is typed as its number, and else the words as they are. */
+/** Enter takes the task that is typed as its number, and else the words as they are. A number never stays as words: nothing
+ * would ever end them. */
 function enter() {
-  const [task] = found.value.tasks
-  if (task && taskNumber(task.data.number, props.board.prefix.value).toLowerCase() === wanted.value) put({ blockedBy: [...(props.task.data.blockedBy ?? []), task.key] })
-  else putWords()
+  const task = exact.value
+  if (!task) putWords()
+  else if (task.key !== props.task.key) put({ blockedBy: [...new Set([...(props.task.data.blockedBy ?? []), task.key])] })
 }
 const setDay = (event: Event) => { const picked = wholeDay((event.target as HTMLInputElement).value); if (picked) put({ notBefore: picked }) }
 </script>

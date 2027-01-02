@@ -48,8 +48,8 @@ const weekChoices = computed((): Choice[] => {
 const weekName = computed(() => (shownWeek.value ? (narrow.value ? dayWords(shownWeek.value.data.starts) : weekWords(shownWeek.value)) : 'All'))
 const lastly = computed(() => (shown.value === weeks.value.now?.key ? 'this week' : shownWeek.value ? 'that week' : ''))
 const onBoard = computed(() => tasks.value.filter((task) => shows(task, shownWeek.value)))
-const parts = computed(() => PARTS.map((one) => ({ ...one, count: onBoard.value.filter((task) => isIn(one.part, task, signs.value.get(task.key), today)).length })))
-const inPart = computed(() => onBoard.value.filter((task) => isIn(part.value, task, signs.value.get(task.key), today)))
+const parts = computed(() => PARTS.map((one) => ({ ...one, count: onBoard.value.filter((task) => isIn(one.part, task, signs.value.get(task.key), today.value)).length })))
+const inPart = computed(() => onBoard.value.filter((task) => isIn(part.value, task, signs.value.get(task.key), today.value)))
 
 /** The tasks to change at once, by key. Only those the list shows count, so nobody changes a task they cannot see. */
 const selecting = ref(false)
@@ -101,7 +101,8 @@ const missing = computed(() => props.board.sortingRefused.value && every.value.s
     <p v-else-if="!tasks.length && view === 'backlog'" class="empty">Nothing waits for a later week. A task that nobody has to start yet goes here: open it and press Backlog.</p>
     <p v-else-if="!tasks.length" class="empty">No tasks yet. <button type="button" class="link" @click="$emit('make', 'task')">Add a task</button></p>
     <template v-else-if="view === 'board'">
-      <p v-if="!onBoard.length" class="empty">Nothing is planned for {{ shownWeek ? weekWords(shownWeek, true) : 'now' }}. <a class="link" href="#/backlog">Open the backlog</a></p>
+      <p v-if="!onBoard.length && looking" class="empty" role="status">No task {{ shownWeek ? `for ${weekWords(shownWeek, true)}` : 'on the board' }} matches. Clear {{ picked(filters) ? 'a filter' : 'the search' }} to see more.</p>
+      <p v-else-if="!onBoard.length" class="empty">Nothing is planned for {{ shownWeek ? weekWords(shownWeek, true) : 'now' }}. <a class="link" href="#/backlog">Open the backlog</a></p>
       <p v-else-if="!inPart.length" class="empty" role="status">{{ part === 'you' ? 'Nothing waits for you here.' : part === 'late' ? 'Nothing is late.' : 'No task can start now.' }} <button type="button" class="link" @click="part = 'all'">Show everything</button></p>
       <TaskBoard v-else v-model:boarding="boarding" :board="board" :tasks="inPart" :signs="signs" :last="lastly" />
     </template>

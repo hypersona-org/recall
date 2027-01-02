@@ -21,12 +21,12 @@ import { askedBy, dayIn } from './foryou'
 import type { TaskPriority } from './kinds/task'
 import { milestonesOf, standOf } from './lanes'
 import { linksIn, type Named } from './markdown'
-import { MOVES, moved, type MoveTo } from './moves'
+import { MOVES, moved, planned, type MoveTo } from './moves'
 import { splitQuestion } from './questions'
 import { plan } from './several'
 import { asksOf, CLIENT_ID, COLUMNS, ago, clock, colour, column, commentsOn, isToday, lineOf, memoryText, passes, runsOf, safeLink, snapshot, tone, type Attachment, type Board, type Task } from './store'
 import { wholeDay } from './text'
-import { daysWords, dayWords, inBacklog, weekdayWords, weekWords } from './weeks'
+import { dayOf, daysWords, dayWords, inBacklog, weekdayWords, weekWords } from './weeks'
 import { useWritten } from './written'
 
 const props = defineProps<{ board: Board, task: Row<Task> }>()
@@ -73,11 +73,12 @@ const stand = computed(() => (inBacklog(props.task.data) ? 'Backlog' : standOf(p
 /** The status as five steps. Only a result brings a task in review, and its own review takes it out again. */
 const STEPS = [...MOVES.slice(0, 3), { to: 'Review' as const, label: 'In review', dot: 'var(--violet)' }, ...MOVES.slice(3)]
 /** The same moves as dragging a card, for touch and the keyboard. */
-const move = (to: MoveTo) => { if (to !== stand.value) props.board.tasks.update(props.task.key, moved(to, new Date(), props.task.data)) }
-const hold = (on: boolean) => change({ onHold: on || undefined, readiness: 'Backlog' })
+const move = (to: MoveTo) => { if (to !== stand.value) props.board.tasks.update(props.task.key, moved(to, new Date(), props.task.data, planning.value)) }
+/** Off hold it goes back to its week, or to the backlog when it has none or that one is over. */
+const hold = (on: boolean) => change({ onHold: on || undefined, readiness: on || !cycle.value || cycle.value.data.ends < dayOf(new Date()) ? 'Backlog' : undefined })
 
 // The details, each a chip that opens what it can be set to.
-const { labels, cycles, agents, projects } = choicesOf(props.board)
+const { labels, cycles, agents, projects, planning } = choicesOf(props.board)
 const change = (patch: Partial<Task>) => props.board.tasks.update(props.task.key, { ...patch, dateModified: new Date().toISOString() })
 const who = computed(() => whoHas(props.task.data))
 const nameOf = (name: string | undefined) => (name === 'you' ? 'You' : name ?? 'Any agent')
@@ -109,7 +110,7 @@ const heard = computed(() => {
 })
 const labelOptions = computed((): Option<string>[] => labels.value.map((l) => ({ name: l.data.name, value: l.key, dot: `var(--${tone(l.data.name)})`, on: !!props.task.data.labels?.includes(l.key) })))
 function give(to: string | undefined) {
-  const [step] = plan([props.task], () => where.value, { what: 'give', to }).steps
+  const [step] = plan([props.task], () => where.value, { what: 'give', to }, new Date(), planning.value).steps
   if (step) props.board.tasks.update(step.key, step.patch)
 }
 function toggleLabel(key: string) {
@@ -275,7 +276,7 @@ const KIND_ICON: Record<string, string> = { Document: '▤', Deck: '▭', Photo:
             <Pick plain class="milestone" label="Milestone" :now="milestone?.name" :options="milestoneOptions" @pick="change({ milestone: $event })"><Icon name="flag" :size="16" /><span class="cut">{{ milestone ? `${milestone.name}${milestone.due ? `, ${daysWords(milestone.starts, milestone.due, true)}` : ''}` : 'No milestone' }}</span></Pick>
           </template>
         </dd>
-        <template v-if="cycles.length"><dt>Week</dt><dd><Pick plain label="Week" :now="cycle && weekWords(cycle, true)" :options="cycleOptions" @pick="change({ cycle: $event })">{{ cycle ? weekWords(cycle, true) : 'None' }}</Pick></dd></template>
+        <template v-if="cycles.length"><dt>Week</dt><dd><Pick plain label="Week" :now="cycle && weekWords(cycle, true)" :options="cycleOptions" @pick="change(planned(task.data, $event))">{{ cycle ? weekWords(cycle, true) : 'None' }}</Pick></dd></template>
         <dt>Priority</dt><dd><Pick plain label="Priority" :now="task.data.priority" :options="priorities" @pick="change({ priority: $event })"><Priority :priority="task.data.priority" aria-hidden="true" />{{ task.data.priority ?? 'None' }}</Pick></dd>
         <template v-if="canGive || who">
           <dt>{{ who === 'you' ? 'Who' : 'Agent' }}</dt>

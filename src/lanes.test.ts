@@ -4,7 +4,7 @@ import type { Ask } from './kinds/ask'
 import type { Label } from './kinds/label'
 import type { Project } from './kinds/project'
 import type { Task } from './kinds/task'
-import { byEnd, cellsOf, endOf, endWords, isIn, lanesOf, milestonesOf, nextMilestone, progressOf, signOf, standOf, type Around } from './lanes'
+import { byEnd, cellsOf, endOf, endWords, isIn, lanesOf, milestonesOf, nextMilestone, progressOf, ROWS, signOf, standOf, type Around } from './lanes'
 
 const dateCreated = '2026-12-01T09:00:00Z'
 const task = (key: string, data: Partial<Task> = {}): Kept<Task> => ({ key, data: { name: key, status: 'Open', from: 'you', dateCreated, ...data } })
@@ -51,6 +51,13 @@ describe('the rows', () => {
   })
   it('keep a finished project while there is work of it', () => expect(names([task('a', { project: 'old' })], 'project')).toContain('old 1'))
   it('count a project under its area', () => expect(names([task('a', { project: 'shop' }), task('b', { project: 'server' }), task('c', { project: 'bills' })], 'area')).toEqual(['server 2', 'No area 1']))
+  it('hold every task, whatever became of its project, area, priority or label', () => {
+    const area = (key: string) => [project(`${key} going`, { ongoing: true }), project(`${key} over`, { ongoing: true, stage: 'Finished' })]
+    const odd = [...area('a'), project('in one that is over', { area: 'a over' }), project('in one that is gone', { area: 'gone' }), project('in no area', { area: 'in one that is over' }), project('over', { stage: 'Finished' })]
+    const tasks = [...odd.map(({ key }) => task(key, { project: key })), task('gone', { project: 'gone', priority: 'Critical' as 'Low', labels: ['gone'] }), task('bare')]
+    for (const { by } of ROWS) expect(new Set(lanesOf(tasks, by, { projects: odd, labels }).flatMap((lane) => lane.tasks.map(({ key }) => key))), by).toEqual(new Set(tasks.map(({ key }) => key)))
+    expect(lanesOf(tasks, 'area', { projects: odd, labels }).map((lane) => `${lane.name} ${lane.tasks.length}`)).toEqual(['a going 1', 'a over 2', 'No area 5'])
+  })
   it('put the person first and then who has most in hand', () => {
     expect(names([task('a', { claimedBy: 'codex', status: 'Claimed' }), task('b', { claimedBy: 'claude', status: 'Claimed' }), task('c', { claimedBy: 'claude', status: 'Review' }), task('d', { for: 'you' }), task('e')], 'agent')).toEqual(['You 1', 'claude 2', 'codex 1', 'Nobody yet 1'])
   })

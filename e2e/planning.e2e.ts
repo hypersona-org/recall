@@ -107,6 +107,16 @@ test.describe('on a desktop', () => {
     await fits(page)
   })
 
+  test('takes a task without a milestone, also when it has none yet', async ({ page }) => {
+    await open(page, project(1))
+    await page.evaluate(() => {
+      const { board } = window as unknown as { board: { Task: { rows: { toArray: (Stored & { key: string })[] }, update(key: string, data: unknown): void } } }
+      for (const { key, data } of board.Task.rows.toArray) if (!data.milestone) board.Task.update(key, { project: undefined })
+    })
+    await page.getByRole('region', { name: 'Without a milestone' }).getByRole('button', { name: 'Add' }).click()
+    await expect(page.getByRole('dialog', { name: 'New task' })).toBeVisible()
+  })
+
   test('changes its end and area, and finishing it takes it off the board', async ({ page }) => {
     await open(page, project(3))
     await page.getByRole('button', { name: 'No date yet' }).click()

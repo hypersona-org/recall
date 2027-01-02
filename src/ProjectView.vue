@@ -45,7 +45,7 @@ const loose = computed(() => tasks.value.filter(({ data }) => !steps.value.some(
 function noteOf(step: Milestone, some: Row<Task>[]) {
   if (step.reached) return `Done ${dayWords(step.reached, true)}`
   const day = step.due ? (step.starts && step.starts !== step.due ? daysWords(step.starts, step.due, true) : weekdayWords(step.due)) : 'No date yet'
-  return `${step.due && step.due < today ? `${day}, late` : day}, ${open(some)} open`
+  return `${step.due && step.due < today.value ? `${day}, late` : day}, ${open(some)} open`
 }
 interface Draft { key?: string, name: string, due: string }
 const draft = ref<Draft>()
@@ -195,7 +195,7 @@ const started = computed(() => project.value && dayWords(project.value.data.star
           <header class="over-part"><h2>Projects in this area</h2></header>
           <nav class="card within" aria-label="Projects in this area"><a v-for="p in within" :key="p.key" :href="`#/project/${encodeURIComponent(p.key)}`"><i class="spot" :style="{ background: `var(--spot-${tone(p.data.name)})` }"></i><b class="grow">{{ p.data.name }}</b><small>{{ endWords(p.data, true) }}</small><Icon name="next" :size="16" /></a></nav>
         </template>
-        <TaskRows v-if="loose.length || !steps.length" :key="`${isArea}`" class="loose" :board="board" :name="steps.length ? 'Without a milestone' : 'Tasks'" :note="`${open(loose)} open`" :tasks="loose" :signs="signs" :start="!steps.length || open(loose) > 0">
+        <TaskRows :key="`${isArea}`" class="loose" :board="board" :name="steps.length ? 'Without a milestone' : 'Tasks'" :note="`${open(loose)} open`" :tasks="loose" :signs="signs" :start="!steps.length || open(loose) > 0">
           <template #acts><button type="button" class="add" @click="making = { task: here }">Add</button></template>
         </TaskRows>
 
