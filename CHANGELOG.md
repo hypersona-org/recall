@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/hypersona-org/recall/compare/v1.9.0...v1.10.0) (2027-01-02)
+
+
+### Features
+
+* **questions:** give questions a priority, a date and an order of your choice ([#110](https://github.com/hypersona-org/recall/issues/110)) ([c9070fb](https://github.com/hypersona-org/recall/commit/c9070fb29faaef74a5ce793d37113dddf8cfbe4e))
+
 ## [1.9.0](https://github.com/hypersona-org/recall/compare/v1.8.0...v1.9.0) (2026-12-31)
 
 
