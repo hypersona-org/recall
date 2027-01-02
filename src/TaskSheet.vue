@@ -73,12 +73,12 @@ const stand = computed(() => (inBacklog(props.task.data) ? 'Backlog' : standOf(p
 /** The status as five steps. Only a result brings a task in review, and its own review takes it out again. */
 const STEPS = [...MOVES.slice(0, 3), { to: 'Review' as const, label: 'In review', dot: 'var(--violet)' }, ...MOVES.slice(3)]
 /** The same moves as dragging a card, for touch and the keyboard. */
-const move = (to: MoveTo) => { if (to !== stand.value) props.board.tasks.update(props.task.key, moved(to, new Date(), props.task.data, planning.value)) }
+const move = (to: MoveTo) => { if (to !== stand.value) props.board.tasks.update(props.task.key, moved(to, new Date(), props.task.data, running.value)) }
 /** Off hold it goes back to its week, or to the backlog when it has none or that one is over. */
 const hold = (on: boolean) => change({ onHold: on || undefined, readiness: on || !cycle.value || cycle.value.data.ends < dayOf(new Date()) ? 'Backlog' : undefined })
 
 // The details, each a chip that opens what it can be set to.
-const { labels, cycles, agents, projects, planning } = choicesOf(props.board)
+const { labels, cycles, agents, projects, running } = choicesOf(props.board)
 const change = (patch: Partial<Task>) => props.board.tasks.update(props.task.key, { ...patch, dateModified: new Date().toISOString() })
 const who = computed(() => whoHas(props.task.data))
 const nameOf = (name: string | undefined) => (name === 'you' ? 'You' : name ?? 'Any agent')
@@ -110,7 +110,7 @@ const heard = computed(() => {
 })
 const labelOptions = computed((): Option<string>[] => labels.value.map((l) => ({ name: l.data.name, value: l.key, dot: `var(--${tone(l.data.name)})`, on: !!props.task.data.labels?.includes(l.key) })))
 function give(to: string | undefined) {
-  const [step] = plan([props.task], () => where.value, { what: 'give', to }, new Date(), planning.value).steps
+  const [step] = plan([props.task], () => where.value, { what: 'give', to }, new Date(), running.value).steps
   if (step) props.board.tasks.update(step.key, step.patch)
 }
 function toggleLabel(key: string) {

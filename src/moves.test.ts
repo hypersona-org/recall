@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { MOVES, canMoveTo, moved } from './moves'
+import { MOVES, canMoveTo, moved, planned } from './moves'
 
 const now = new Date('2026-12-22T10:00:00Z')
 const dateModified = '2026-12-22T10:00:00.000Z'
@@ -32,12 +32,17 @@ describe('moving a task', () => {
   })
 
   test('back to To do keeps work without a week in the one that runs', () => {
-    const weeks = { now: 'w2', has: (week?: string) => week === 'w1' || week === 'w2' }
     const inHand = { name: 'A', status: 'Claimed', from: 'you', dateCreated: dateModified } as const
-    expect(moved('Open', now, inHand, weeks)).toMatchObject({ cycle: 'w2' })
-    expect(moved('Open', now, { ...inHand, cycle: 'gone' }, weeks)).toMatchObject({ cycle: 'w2' })
-    for (const [task, some] of [[{ ...inHand, cycle: 'w1' }, weeks], [{ ...inHand, status: 'Open', readiness: 'Backlog' }, weeks], [inHand, { ...weeks, now: undefined }]] as const) expect(moved('Open', now, task, some)).not.toHaveProperty('cycle')
-    for (const to of ['Backlog', 'Working', 'Done'] as const) expect(moved(to, now, inHand, weeks)).not.toHaveProperty('cycle')
+    expect(moved('Open', now, inHand, 'w2')).toMatchObject({ cycle: 'w2' })
+    // A week that this device does not know stays too.
+    for (const [task, some] of [[{ ...inHand, cycle: 'not read yet' }, 'w2'], [{ ...inHand, status: 'Open', readiness: 'Backlog' }, 'w2'], [inHand, undefined]] as const) expect(moved('Open', now, task, some)).not.toHaveProperty('cycle')
+    for (const to of ['Backlog', 'Working', 'Done'] as const) expect(moved(to, now, inHand, 'w2')).not.toHaveProperty('cycle')
+  })
+
+  test('a week takes a task out of the backlog, but never off hold', () => {
+    const idea = { name: 'A', status: 'Open', from: 'you', dateCreated: dateModified, readiness: 'Backlog' } as const
+    expect(Object.keys(planned(idea, 'w2'))).toEqual(['cycle', 'readiness'])
+    for (const [task, week] of [[{ ...idea, onHold: true }, 'w2'], [idea, undefined]] as const) expect(Object.keys(planned(task, week))).toEqual(['cycle'])
   })
 
   test('goes to the columns a person fills, never to an ask or a review', () => {

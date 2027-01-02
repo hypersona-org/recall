@@ -1,7 +1,7 @@
 // Changing several tasks at once, and taking it back. No browser or SDK here, so the screens and the tests share it.
 import type { Kept } from './find'
 import type { Task, TaskPriority } from './kinds/task'
-import { canMoveTo, keptInWeek, moved, planned, type MoveTo, type Weeks } from './moves'
+import { canMoveTo, keptInWeek, moved, planned, type MoveTo } from './moves'
 
 /** What the person picked for all selected tasks. `name` is how the screens call the picked thing. */
 export type Change =
@@ -18,37 +18,37 @@ type Patch = Partial<Task>
 export interface Step { key: string, patch: Patch, before: Patch }
 
 /** What one task needs for a change. `waits` when it cannot change like this, and nothing when it is like this already. */
-function patchFor(task: Task, column: string, change: Change, now: Date, weeks?: Weeks): Patch | 'waits' | undefined {
+function patchFor(task: Task, column: string, change: Change, now: Date, running?: string): Patch | 'waits' | undefined {
   const dateModified = now.toISOString()
   switch (change.what) {
     case 'week':
     case 'cycle':
-      return task.cycle === change.to && task.readiness !== 'Backlog' ? undefined : { ...planned(task, change.to), dateModified }
+      return task.cycle === change.to && (task.readiness !== 'Backlog' || task.onHold) ? undefined : { ...planned(task, change.to), dateModified }
     case 'project':
       // A milestone is one of a project, so another project takes it off.
       return task.project === change.to ? undefined : { project: change.to, milestone: undefined, dateModified }
     case 'status':
       if (column === change.to) return undefined
       // An ask or a result waits for its own answer, as in the open card.
-      return canMoveTo(column) ? moved(change.to, now, task, weeks) : 'waits'
+      return canMoveTo(column) ? moved(change.to, now, task, running) : 'waits'
     case 'label':
       return task.labels?.includes(change.to) ? undefined : { labels: [...(task.labels ?? []), change.to], dateModified }
     case 'give':
       if (!canMoveTo(column) || column === 'Done') return 'waits'
       if (column === 'Working' ? !!change.to && task.claimedBy === change.to : task.for === change.to) return undefined
       // Whoever works on it now lets go, and the agent it is for claims it next.
-      return { status: 'Open', for: change.to, claimedBy: undefined, dateModified, ...keptInWeek(task, weeks) }
+      return { status: 'Open', for: change.to, claimedBy: undefined, dateModified, ...keptInWeek(task, running) }
     case 'priority':
       return task.priority === change.to ? undefined : { priority: change.to, dateModified }
   }
 }
 
 /** The changes to make, and how many tasks stay as they are because they wait for an answer, a review, or are done. */
-export function plan(tasks: Kept<Task>[], columnOf: (task: Kept<Task>) => string, change: Change, now = new Date(), weeks?: Weeks): { steps: Step[], waiting: number } {
+export function plan(tasks: Kept<Task>[], columnOf: (task: Kept<Task>) => string, change: Change, now = new Date(), running?: string): { steps: Step[], waiting: number } {
   const steps: Step[] = []
   let waiting = 0
   for (const task of tasks) {
-    const patch = patchFor(task.data, columnOf(task), change, now, weeks)
+    const patch = patchFor(task.data, columnOf(task), change, now, running)
     if (patch === 'waits') waiting++
     else if (patch) steps.push({ key: task.key, patch, before: only(task.data, patch) })
   }

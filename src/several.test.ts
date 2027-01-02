@@ -32,9 +32,8 @@ describe('changing several tasks', () => {
     expect(other!.before).toMatchObject({ project: 'p1', milestone: 'm1' })
   })
   it('keeps work that is given to another agent in the week that runs', () => {
-    const weeks = { now: 'w2', has: (week?: string) => week === 'w1' }
     const tasks = [task('a', { status: 'Claimed', claimedBy: 'claude' }), task('b', { status: 'Claimed', claimedBy: 'claude', cycle: 'w1' }), task('c')]
-    expect(plan(tasks, columnOf, { what: 'give', to: 'codex' }, NOW, weeks).steps.map(({ patch }) => patch.cycle)).toEqual(['w2', undefined, undefined])
+    expect(plan(tasks, columnOf, { what: 'give', to: 'codex' }, NOW, 'w2').steps.map(({ patch }) => patch.cycle)).toEqual(['w2', undefined, undefined])
   })
   it('adds a label and keeps the others', () => {
     expect(patches([task('a', { labels: ['bug'] }), task('b'), task('c', { labels: ['docs'] })], { what: 'label', to: 'docs', name: 'Docs' }))

@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { useDay } from './day'
 import { cyclesAround, whoHas } from './find'
 import { byEnd } from './lanes'
-import type { Weeks } from './moves'
 import type { Board } from './store'
 import { weekWords } from './weeks'
 
@@ -17,8 +16,8 @@ export function choicesOf(board: Board) {
     projects: computed(() => [...projects.value].sort(byEnd)),
     /** The weeks around today by their days, and which of them runs now. */
     cycles: computed(() => cyclesAround(cycles.value, today.value).near.map(({ key, data }) => ({ key, data: { ...data, name: weekWords({ key, data }) }, now: data.starts <= today.value && today.value <= data.ends }))),
-    /** The weeks as a move sees them. */
-    planning: computed((): Weeks => ({ now: cycles.value.find(({ data }) => data.starts <= today.value && today.value <= data.ends)?.key, has: (week) => cycles.value.some(({ key }) => key === week) })),
+    /** The week that runs now, which work in hand stays in. */
+    running: computed(() => cycles.value.find(({ data }) => data.starts <= today.value && today.value <= data.ends)?.key),
     /** The agents that have or had work here. */
     agents: computed(() => [...new Set(tasks.value.map((t) => whoHas(t.data)).filter((who): who is string => !!who && who !== 'you'))].sort((a, b) => a.localeCompare(b))),
   }

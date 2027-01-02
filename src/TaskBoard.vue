@@ -22,7 +22,7 @@ const props = defineProps<{ board: Board, tasks: Row<Task>[], signs: Map<string,
 const boarding = defineModel<Boarding>('boarding', { required: true })
 const { rows } = props.board
 const narrow = useNarrow()
-const { planning } = choicesOf(props.board)
+const { running } = choicesOf(props.board)
 const FEW = 2
 /** More agents than this stand together on one line. */
 const AGENTS = 5
@@ -100,7 +100,7 @@ function drop(lane: Drawn, stand: Stand) {
   dragged.value = undefined
   const task = card && props.board.rows.tasks.value.find(({ key }) => key === props.board.tasks.currentKey(card.key))
   if (!task || (stand !== standOf(task.data) && !canMoveTo(stand))) return
-  const patch: Partial<Task> = stand !== standOf(task.data) && canMoveTo(stand) ? moved(stand, new Date(), task.data, planning.value) : {}
+  const patch: Partial<Task> = stand !== standOf(task.data) && canMoveTo(stand) ? moved(stand, new Date(), task.data, running.value) : {}
   const another = lane.id !== card.from
   if (another && boarding.value.rows === 'project' && lane.id !== (task.data.project ?? '')) Object.assign(patch, { project: lane.id || undefined, milestone: undefined })
   if (another && boarding.value.rows === 'priority' && lane.priority !== task.data.priority) Object.assign(patch, { priority: lane.priority })

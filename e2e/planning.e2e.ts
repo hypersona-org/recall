@@ -31,6 +31,21 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('checkbox', { name: 'Choose Gift cards' })).toHaveCount(0)
   })
 
+  test('the backlog has its buttons on one line, and says why nothing can be planned without a week', async ({ page }) => {
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 800 })
+      await open(page, '#/backlog')
+      const top = async (name: RegExp) => (await page.getByRole('button', { name }).first().boundingBox())!.y
+      expect(await top(/^Filter/)).toBe(await top(/^Group/))
+    }
+    await page.evaluate(() => {
+      const { board } = window as unknown as { board: { Cycle: { rows: { toArray: { key: string }[] }, remove(key: string): void } } }
+      for (const { key } of board.Cycle.rows.toArray) board.Cycle.remove(key)
+    })
+    await page.getByRole('checkbox', { name: 'Choose Gift cards' }).tap()
+    await expect(page.locator('.bottom')).toContainText('No week to plan yet')
+  })
+
   test('a project says how far it is, and a step on the way is added and reached', async ({ page }) => {
     await open(page, '#/projects')
     const shop = page.getByRole('region', { name: 'Projects', exact: true }).getByRole('link', { name: /Shop opens/ })

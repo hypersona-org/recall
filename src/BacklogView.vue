@@ -139,6 +139,7 @@ const picked = computed(() => opened.value && keyNow(props.board, 'tasks', opene
       </div>
     </aside>
     <div v-if="chosen.length && week" class="bottom"><span class="grow"><b>{{ chosen.length }} chosen</b><small>{{ load!.together }} together {{ title === 'A later week' ? 'that week' : title.toLowerCase() }}</small></span><button type="button" class="primary" @click="planThem">Plan for {{ title === 'A later week' ? dayWords(week.data.starts) : title.toLowerCase() }}</button></div>
+    <div v-else-if="chosen.length" class="bottom"><span><b>No week to plan yet</b><small>Weeks are made by your agents. Ask one: “Add next week to the board.”</small></span></div>
   </div>
 </template>
 

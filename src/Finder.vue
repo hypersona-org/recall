@@ -176,11 +176,12 @@ onUnmounted(() => { narrow.removeEventListener('change', resized); removeEventLi
 }
 /* A phone gives the four views a row of their own. */
 @media (max-width: 760px) {
-  .finder { flex-wrap: wrap; }
+  .finder { flex-wrap: wrap; gap: 8px 6px; }
   .finder :deep(.segment) { flex: 1 0 100%; }
   .finder :deep(.segment a) { flex: 1; justify-content: center; padding: 0 4px; text-align: center; }
   .finder > .grow:not(:has(+ .count)) { display: none; }
   .finder > .anchor { margin-left: auto; }
-  .finder :deep(.now) { height: 40px; }
+  .finder :deep(.now) { gap: 6px; height: 40px; }
 }
+@media (max-width: 389px) { .finder :deep(.lead) { display: none; } }
 </style>
